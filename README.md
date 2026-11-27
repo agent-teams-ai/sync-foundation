@@ -17,6 +17,8 @@ Hosts. Fully Local products retain their independent authority.
 | Purpose | Document |
 | --- | --- |
 | Design and implementation order | [Initial implementation plan](docs/plans/initial-implementation-plan.md) |
+| First component and PowerSync implementation sequence | [First relational profile](docs/architecture/first-relational-profile.md) |
+| SDK, public exports, developer experience and multi-language tooling | [SDK design](docs/integration/sdk-design.md) |
 | Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
 | Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
 | Agent instructions | [AGENTS](AGENTS.md) |
