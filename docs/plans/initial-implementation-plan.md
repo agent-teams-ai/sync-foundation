@@ -395,11 +395,12 @@ qualification remain separate owning profile E2Es.
 - Independent Target transfer, local execution evidence, federation and
   delegated authority only via separate owner decisions. No shared task claims,
   global quota or grant modification under partition.
-- Common SDK tooling is a distinct development-time extraction candidate:
-  reuse Buf/Connect and existing Foundation/Stack for service APIs, OpenAPI
-  generators for actual REST APIs, and WIT/UniFFI only for a concrete native
-  implementation. Never create a general-purpose IDL compiler or require
-  RPC generation for an embedded library. See [SDK design](../integration/sdk-design.md).
+- Common SDK tooling is now an independent, owner-directed workstream in
+  [Engineering Foundation #491](https://github.com/agent-teams-ai/engineering-foundation/pull/491).
+  Its embedded-library profile reuses current Foundation/Stack gates; service
+  generation and native binding qualification progress independently. Sync
+  P1/P2 does not depend on a new shared generator, a Foundation release, or
+  a native component. No runtime Foundation import. See [SDK design](../integration/sdk-design.md).
 
 ## 11. Consumption, publication and definition of done
 
