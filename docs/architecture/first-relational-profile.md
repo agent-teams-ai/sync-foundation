@@ -56,10 +56,14 @@ No reusable business model is shared between fixtures.
   out of the first slice.
 - Server identifies scope and principal from verified credentials and owner
   state. Scope selector is untrusted. Receipt key follows the actual owner
-  command family/authority rule. Reuse existing product IDs and receipts;
-  [Orchestrator ADR-0061](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0061-command-family-scoped-durable-operations.md)
-  supersedes the earlier project-wide command identity. Do not impose the
-  fixture's key shape on other products.
+  command/authority rule. Reuse existing product IDs and receipts. Current
+  [Orchestrator ADR-0071](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0071-separate-request-id-and-routed-operation-identity.md)
+  supersedes ADR-0061, which superseded ADR-0018: canonical scope + server-owned
+  command descriptor + caller requestId deduplicates, while a server-generated
+  opaque Operation name identifies accepted durable work. Pending-request and
+  accepted-Operation handles are separate; clients never derive or parse the
+  Operation name. The fixture needs no new long-running Operation service.
+  Do not impose its simpler receipt key on other products.
 - Distinguish accepted, conflict, terminal denial, unsupported version,
   retryable pre-commit failure and unknown outcome. Do not derive terminal
   state merely from HTTP status or transport errors. A conflict preserves
@@ -150,7 +154,10 @@ checkpoint dependency merely to improve a demo.
    per-intent business oracle. Keep accepted overlay/expected revision
    until the relevant authorized projection catches up or current denial/
    deletion is explicit. Test real lost response, crash, rehydrate and
-   stable ID. No "last write wins" assumption.
+   stable ID. No "last write wins" assumption. Preserve denied/deleted scope
+   as distinct from a not-yet-replicated value. A later successful newer owner
+   revision can supersede an observed accepted revision; never require an exact
+   stale row value forever.
 
 If the upstream contract cannot meet durable custody, authorization or
 settlement without duplicate engine mechanisms, stop at the first falsified
