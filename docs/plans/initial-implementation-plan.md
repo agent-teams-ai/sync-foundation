@@ -324,8 +324,9 @@ No test count/LOC target. Reliability is target, not measurement.
 | P2 | Independently wired second Host, pack/export split, GM conformance and bounded LMU seam/profile | 350–850 | 500–1,000 | 7 / 8 / 6 |
 
 First relational foundation total: **950–1,950 production LOC and
-1,200–2,300 test LOC** (same central P1/P2 estimate). The first public embedded SDK and runnable quickstart are part of P1/P2,
-not another SDK runtime package. The bounded LMU
+1,200–2,300 test LOC** (same central P1/P2 estimate). The first curated
+embedded SDK and runnable quickstart are part of P1/P2, not another SDK
+runtime package. The bounded LMU
 integration assumes available upstream artifacts; revise this estimate if
 actual lifetime/compatibility evidence adds a material risk. Product adoption,
 future native targets, alternative DB, CRDT, attachment, federation and
@@ -439,7 +440,6 @@ remain open; no merge or production certification requested by this checkpoint.
 | Published research and evolution PRs | A selected root does not identify all affected consumers; plugin target is stronger than a finite replacement | Full graph/binding/custody boundary, modes and mixed versions; separate complete installed-plugin/stream/realm profile, no new runtime mechanism |
 | PowerSync exact public API | Batch can split transactions; checkpoint mode and queue drain do not prove business receipt; unknown FIFO head may block | One uploadable command/transaction, stable supported checkpoint, durable terminal-before-complete, truthful blocked-head and observed revision |
 | SDK ergonomics and portability | Universal generator or protocol would conflate embedded code, service SDK and native offline engine | Actual embedded curated API and runnable example, explicit ownership, upstream language SDK and product wire contracts; shared generation tooling separately scoped |
-
 | Accepted ADR chain | ADR-0061 was itself superseded by ADR-0071; a request identity is not an Operation resource | Clarify fixture request key vs server-owned Operation, current owner resolver, distinct retention and opaque Operation handle |
 
 These are author review passes and document corrections, not independent approval,
