@@ -20,6 +20,10 @@ at [853b709](https://github.com/agent-teams-ai/.github/tree/853b7097ca3f3556f423
 Keep the owner-local implementation plan here; do not copy those full studies.
 Use [BOOTSTRAP](../../BOOTSTRAP.md) for exact foundation preparation and
 [consumer readiness](../integration/consumer-readiness.md) for product handoffs.
+The [first relational profile](../architecture/first-relational-profile.md)
+specifies component ownership, exact implementation steps, SDK queue and
+recovery laws; [SDK design](../integration/sdk-design.md) specifies the
+usable public API, cross-language path and optional common tooling research.
 
 Preserve [Orchestrator ADR-0048](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0048-single-persistence-authority-and-logical-transfer.md),
 [ADR-0114](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0114-canonical-backend-stack-and-distributed-role-adoption.md),
@@ -32,6 +36,18 @@ SQLite is not a replacement for it. Fully Local needs no cloud account,
 Identity, mandatory sync service or hidden hosted/local fallback.
 Continuous multi-device sync is separately qualified; local V1 stays required.
 
+The [competitive-plugin owner follow-through](https://github.com/agent-teams-ai/engineering-research/blob/main/docs/lessons/preimplementation-decisions.md#owner-follow-through-for-competitive-plugins)
+is now published (Research #31, GM #260, EF #71/#72, LMU main f38f2e63,
+Runtime #264, Orchestrator #112/#113, Platform #66, Foundation #489).
+Apply its actual ownership and relevant lifecycle/capacity requirements at
+sync seams. Coordinate with open [evolution #472](https://github.com/agent-teams-ai/.github/pull/472),
+[bootstrap #448](https://github.com/agent-teams-ai/.github/pull/448),
+[Stack #474](https://github.com/agent-teams-ai/.github/pull/474),
+[LMU #12](https://github.com/agent-teams-ai/live-module-updates/pull/12),
+Orchestrator #111/#114, Runtime #265, Platform #67 and Identity #2.
+Open proposals are inputs, not accepted new contracts or dependency pins;
+do not edit their branches or duplicate their work.
+
 ## 2. First delivery and strict non-scope
 
 | In first useful delivery | Not in first delivery |
@@ -41,7 +57,7 @@ Continuous multi-device sync is separately qualified; local V1 stays required.
 | One allowed offline draft edit through ordinary domain command + receipt | Generic row mutation, all product tables, shared Run/task claims |
 | Node backend, actual Chromium client, independently wired second Host | Native iOS/Android/Electron support claims before target E2E |
 | GM module assembly, FMS/source checks, lifecycle and LMU seam | Replace every implementation at runtime; cross-process or offline LMU |
-| Exact packed private test artifact, integration instructions | Npm publication now, production rollout or product dependency migration |
+| Exact packed private test artifact, runnable embedded TS SDK and integration quickstart | Npm publication now, generated multi-language SDKs, production rollout or product dependency migration |
 | Preserve pending data and current auth at receiver | Global multi-master, P2P, E2EE, quota escrow, federation |
 | Design optional document/file/API-only profiles | Implement speculative adapters, empty packages, unused abstractions |
 
@@ -50,7 +66,10 @@ and a protected per-workspace read projection. Use CAS for title edits,
 not CRDT yet. The owner persists original command identity, payload fingerprint,
 revision, result and necessary outbox in the actual transaction where needed.
 Keep the fixture aggregate local to the fixture; it must not leak into the
-library. Second fixture: separately authored template metadata in an independent
+library. First profile admits one pending immutable mutation per resource;
+subsequent unsent text can remain a separate draft, no silent changed payload
+or loss. Uncertain FIFO head may defer other writes; terminal known conflicts
+must not poison later independent work. Second fixture: separately authored template metadata in an independent
 Host/composition using the same installed artifact and the same semantic laws,
 not the same application instantiated twice. A separate client instance of the
 first Host establishes multi-device behavior, not library independence.
@@ -177,7 +196,9 @@ operation identity uniqueness is scoped to the owning authority and defined
 actor/operation scope, not an untrusted caller's assertion. A verified
 principal and a stable origin/scope determine that identity across credential
 refresh; changing account or Target must not move a pending intent into a
-new authority. Never log secrets or raw protected payloads in sync diagnostics. Host establishes
+new authority. Never log secrets or raw protected payloads in sync diagnostics. Use the owner
+command identity rule (Orchestrator ADR-0061 supersedes ADR-0018), not a second
+global idempotency identity. Host establishes
 current auth through actual transport/owner adapters. Reject same identity
 with different payload or target; unknown receipt readback/retry uses original
 identity; don't synthesize a new operation. Do not create a second receipt
@@ -265,6 +286,15 @@ Resources cleanup and existing contract laws. Test no loss of draft or pending
 work, no duplicate upload, generation fencing and eventual resource cleanup.
 A paused caller is not stopped work. An update with incompatible data schema
 refuses or uses explicit owner migration; rollback cannot undo accepted data.
+Use GM old/new complete plan and changed binding facts, including affected
+siblings and borrowed resources outside a selected root. Keep state/receipt
+custody and generation/authority/compatibility horizons separate. Seal/drain
+exclusive uploader ownership before handoff; a late disposer cannot clear a
+new generation. Whole-cohort update is enough for the first qualified profile.
+For future stream or installed-plugin profiles use actual consumption lifetime,
+independent self-update, bounded realm/retention/control budgets, EF trust and
+complete install/use/update/disable/uninstall/restart evidence. Do not implement
+these stronger profiles in P1/P2. See [selected modes](../architecture/first-relational-profile.md#5-evolution-ready-ownership-and-selected-lmu-mode).
 
 LMU's selected cooperative envelope is one Node/Chromium realm with finite
 trusted calls, not a durable offline/stream/cross-process migration proof.
@@ -291,7 +321,8 @@ No test count/LOC target. Reliability is target, not measurement.
 | P2 | Independently wired second Host, pack/export split, GM conformance and bounded LMU seam/profile | 350–850 | 500–1,000 | 7 / 8 / 6 |
 
 First relational foundation total: **950–1,950 production LOC and
-1,200–2,300 test LOC** (same central P1/P2 estimate). The bounded LMU
+1,200–2,300 test LOC** (same central P1/P2 estimate). The first public embedded SDK and runnable quickstart are part of P1/P2,
+not another SDK runtime package. The bounded LMU
 integration assumes available upstream artifacts; revise this estimate if
 actual lifetime/compatibility evidence adds a material risk. Product adoption,
 future native targets, alternative DB, CRDT, attachment, federation and
@@ -313,6 +344,8 @@ consumers may use reviewed local pack or immutable artifact before publication.
 No products wait for P2 to implement ordinary owner-local architecture.
 No runtime code until bootstrap/selected dependency and first semantic
 contracts are resolved; no speculative scaffold presented as readiness.
+Follow the step-by-step [first profile](../architecture/first-relational-profile.md#3-powersync-integration-sequence).
+Record exact observed engine/API gaps before choosing a fallback.
 
 ## 9. Minimal risk-based verification
 
@@ -329,7 +362,7 @@ No coverage quota, duplicate runner or framework. Reuse upstream conformance.
 | Durable offline edit | Two clients, edit offline, kill/restart, reconnect, compare actual owner row + receipt + both projections; drop ACK and retry same ID; changed fingerprint refuses |
 | Conflicts and recovery | Two offline edits with same expected revision, one accepts one visible conflict; retained authorized draft; terminal failure does not block independent intent; disk/eviction or old schema refuses false durable save |
 | Scope and deletion | Two workspaces, revoked grant while disconnected, stale intent denied, forbidden projection absent; delete then stale resume cannot resurrect; logout/account switch cannot leak |
-| Independent composition + update | Same packed semantic entry in two independently wired Hosts with actual GM profile; negative missing/incompatible dependency; qualified LMU compatible replacement keeps canonical state and queue owner, rejects stale generation and retains cleanup receipt |
+| Independent composition + update | Same packed SDK in independently wired Hosts with runnable quickstart; negative missing/incompatible GM dependency; qualified LMU compatible replacement keeps canonical state, shared owner and queue, denies stale effects and retains actual cleanup receipt |
 
 Use actual service/database and actual browser; do not substitute mock network
 or in-memory durable storage. For one real fault boundary a deterministic
@@ -358,6 +391,11 @@ qualification remain separate owning profile E2Es.
 - Independent Target transfer, local execution evidence, federation and
   delegated authority only via separate owner decisions. No shared task claims,
   global quota or grant modification under partition.
+- Common SDK tooling is a distinct development-time extraction candidate:
+  reuse Buf/Connect and existing Foundation/Stack for service APIs, OpenAPI
+  generators for actual REST APIs, and WIT/UniFFI only for a concrete native
+  implementation. Never create a general-purpose IDL compiler or require
+  RPC generation for an embedded library. See [SDK design](../integration/sdk-design.md).
 
 ## 11. Consumption, publication and definition of done
 
@@ -395,6 +433,9 @@ remain open; no merge or production certification requested by this checkpoint.
 | Crash/authorization | Durable receipt, queue settlement and observed projection have different completion boundaries; account switch can accidentally rebind pending work | Ordered idempotent settlement, stable scope, current receiver authorization, explicit observation/overlay recovery; test actual upstream SDK |
 | Composition/lifetime | Hot replacing a long-lived sync stream could create competing uploaders; static profile cannot prove LMU | One Host-owned queue/state, finite compatible LMU fixture and fenced effect, static qualification separately named |
 | Tests/release | Test-per-file, broad native target claims and implicit private-to-public publish inflate scope | Five critical journeys, existing required gates, independent packed Hosts; separate release issue and public exposure review |
+| Published research and evolution PRs | A selected root does not identify all affected consumers; plugin target is stronger than a finite replacement | Full graph/binding/custody boundary, modes and mixed versions; separate complete installed-plugin/stream/realm profile, no new runtime mechanism |
+| PowerSync exact public API | Batch can split transactions; checkpoint mode and queue drain do not prove business receipt; unknown FIFO head may block | One uploadable command/transaction, stable supported checkpoint, durable terminal-before-complete, truthful blocked-head and observed revision |
+| SDK ergonomics and portability | Universal generator or protocol would conflate embedded code, service SDK and native offline engine | Actual embedded curated API and runnable example, explicit ownership, upstream language SDK and product wire contracts; shared generation tooling separately scoped |
 
 These are author review passes and document corrections, not independent approval,
 executed native checks or qualification. Unresolved first-slice decisions: exact
