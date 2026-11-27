@@ -82,7 +82,30 @@ Start with the smallest materialized platform-library module for the
 relational sync capability; exact physical package/module boundaries come
 from the adopted FMS profile. Logical roles below are not a list of mandatory
 directories or empty npm packages. Extract package boundaries only when
-independent dependency closure or consumption requires them.
+independent dependency closure or consumption requires them. The closest
+reference is LMU's [actual FMS source profile](https://github.com/agent-teams-ai/live-module-updates/blob/f38f2e634e7b9e28e4294f1ea8f7ead909e35ab9/architecture/feature-module-profile.json).
+Start with one package workspace/module and curated entries where dependency
+closure permits. Illustrative initial ownership:
+
+```text
+src/
+  index.ts                      # portable public surface
+  features/relational-sync/     # one cohesive capability
+    application/                # used contracts, coordination, owned ports
+    adapters/                   # actual PowerSync bindings
+    composition/                # explicit factories and optional GM entry
+    testing/                    # only reusable laws that have actual callers
+  ...                           # platform-specific curated entry files
+fixtures/                      # two independent Host compositions, not product code
+```
+
+Keep a separate adapter package when a mandatory SDK dependency would leak
+into the ordinary root or its installation/declaration closure. Browser and
+Node entries must be independently importable, not a barrel that loads both.
+Create only occupied directories and actual public exports. A separate domain
+layer is justified only if the library has its own deterministic invariants;
+consumer aggregate rules never move here. Add source and FMS profile coverage
+for every materialized role in the same change.
 
 | Role | Owns | Must not own |
 | --- | --- | --- |
@@ -125,7 +148,10 @@ module or abstraction for a private helper. See BOOTSTRAP and upstream
 
 Keep owner ports in each consumer. Shared types emerge from both concrete
 fixtures, not from a generic SyncEntity schema. No forced change to existing
-product ID, wire or version policy.
+product ID, wire or version policy. The illustrative shape is not a new
+wire/API commitment or a mandatory DTO: owner contracts may already express
+all three fields. Derive exact shared types from first real SDK and both
+consumer seams.
 
 ```ts
 // Candidate semantic shape; no new global wire protocol.
@@ -148,7 +174,10 @@ type Submission<Accepted, Conflict> =
 Owner-specific payload/schema, principal, tenant/workspace scope, expected
 revision and fingerprint bind the actual command/receipt at the receiver;
 operation identity uniqueness is scoped to the owning authority and defined
-actor/operation scope, not an untrusted caller's assertion. Host establishes
+actor/operation scope, not an untrusted caller's assertion. A verified
+principal and a stable origin/scope determine that identity across credential
+refresh; changing account or Target must not move a pending intent into a
+new authority. Never log secrets or raw protected payloads in sync diagnostics. Host establishes
 current auth through actual transport/owner adapters. Reject same identity
 with different payload or target; unknown receipt readback/retry uses original
 identity; don't synthesize a new operation. Do not create a second receipt
@@ -187,14 +216,22 @@ scope and qualification gate and add narrow contracts when actually selected.
    or deterministically recoverable from the sole SDK queue. Confirm actual
    SDK semantics, not merely a local-only row. Use upstream connector and
    queue APIs, mapping to ordinary application command; no direct SQL CRUD
-   endpoint. Server validates current authority and persists receipt.
+   endpoint. Confirm the SDK's exact uploadable-row and transaction boundaries
+   in the first spike: local-only rows must not be assumed to upload. Server
+   validates current authority and persists receipt.
 4. On terminal conflict or denial, persist visible terminal outcome before
    completing SDK queue; on transport error or unknown commit retain original
    intent identity. Handle independently admitted later work; if upstream FIFO
    cannot provide the required settlement/recovery semantics without a duplicate
    queue, reject this profile or use a supported single-owner route.
-5. Accepted receipt is distinct from checkpoint/observed projection and
-   independent backup. Use native checkpoint mechanisms and actual readback.
+5. If the durable terminal record and SDK queue completion cannot commit
+   together, use ordered, idempotent settlement: persist the terminal outcome
+   first, retry the same command or read its authorized receipt after a crash,
+   then complete the original queue entry. Prove that overlay cleanup cannot
+   hide a conflict or revert to a stale projection; keep a receipt/expected
+   revision until the correct observation (or an explicit denial) is known.
+   Do not introduce a competing queue. Accepted receipt is distinct from
+   checkpoint/observed projection and independent backup. Use native checkpoint mechanisms and actual readback.
    Test queue settlement after crash, resnapshot, account switch and migration.
 6. On logout/target switch close or fence active callbacks/subscriptions;
    partition local storage by verified principal, target and scope. Before
@@ -268,8 +305,10 @@ fixture behavior. Keep direct local/no sync executable; run real PostgreSQL.
 P1b: acquire selected exact OSS service and SDK, prove one offline/reconnect
 journey and queue/error laws; use existing GM composition with real entries.
 P2: reuse packed implementation in separately composed second Host, qualify
-actual target builds and optional bounded LMU profile when admissible, run
-native quality and release-candidate checks. Pin exact archive integrity;
+actual target builds and run native quality and release-candidate checks.
+Qualify bounded LMU as a named, separately evidenced part of P2 when its
+artifact is admissible; if not, only the static relational profile may be
+qualified, and LMU remains an explicit outstanding capability. Pin exact archive integrity;
 consumers may use reviewed local pack or immutable artifact before publication.
 No products wait for P2 to implement ordinary owner-local architecture.
 No runtime code until bootstrap/selected dependency and first semantic
@@ -331,9 +370,10 @@ Use existing package/release/registry checks and immutable archive digests.
 An exact private artifact can be consumed before public npm release only
 within its qualified scope; deployment distribution and public SPI are separate.
 
-Publication is an explicit follow-up milestone, not forgotten: open a
-tracking issue for public 0.x release when exact packed qualification exists;
-check package names/scope and ownership, license and public exposure decision,
+Publication is an explicit follow-up milestone tracked in
+[issue #2](https://github.com/agent-teams-ai/sync-foundation/issues/2).
+After exact packed qualification, check package names/scope and ownership,
+license and public exposure decision,
 provenance/SBOM, registry auth, tarball contents, migration/changelog and fresh
 external install. The repository is currently private; publication requires
 explicit review of what becomes public. Do not publish or expose private
@@ -344,3 +384,21 @@ First design checkpoint: Draft PR contains this plan, BOOTSTRAP, local agent
 routes, consumer guidance and recorded self-review. Actual P1/P2 implementation,
 native admission, independent review, source-bound E2E and package release
 remain open; no merge or production certification requested by this checkpoint.
+
+## 12. Author review corrections (planning evidence only)
+
+| Pass | Finding | Resolution |
+| --- | --- | --- |
+| Ownership and source policy | Identity is a service, not a suitable layout template for neutral library code | Use actual LMU platform-library role and optional adapter boundaries; keep FMS/CMS and complete applicable bootstrap, no empty roles |
+| Dependency/toolchain | Newer Stack/Foundation graphs are not yet automatically recognized by accepted central checker | Read #447/#474 and native tooling at P1; explicit qualification, no stale forked versions or bypass |
+| Scope/minimalism | A common query engine, generic row commands or predeclared future interfaces would recreate engines | One meaningful relational slice, upstream queue/query/checkpoint, feature-owned ports, only actual entries |
+| Crash/authorization | Durable receipt, queue settlement and observed projection have different completion boundaries; account switch can accidentally rebind pending work | Ordered idempotent settlement, stable scope, current receiver authorization, explicit observation/overlay recovery; test actual upstream SDK |
+| Composition/lifetime | Hot replacing a long-lived sync stream could create competing uploaders; static profile cannot prove LMU | One Host-owned queue/state, finite compatible LMU fixture and fenced effect, static qualification separately named |
+| Tests/release | Test-per-file, broad native target claims and implicit private-to-public publish inflate scope | Five critical journeys, existing required gates, independent packed Hosts; separate release issue and public exposure review |
+
+These are author review passes and document corrections, not independent approval,
+executed native checks or qualification. Unresolved first-slice decisions: exact
+admitted toolchain graph, SDK durable queue/terminal settlement behavior,
+authorized projection design and first compatible LMU artifact. Resolve each
+before claiming its profile, not by broadening the library or blocking unrelated
+product work.
