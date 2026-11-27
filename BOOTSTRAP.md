@@ -60,6 +60,13 @@ the public observation dashboard.
   direct pg is a documented owner contingency if appropriate.
 - Reuse GM's public compatible package family and actual CMS pin; LMU/EF
   private TEST artifact and stable production admission are separate.
+  Inspect published competitive-plugin owner handoffs (Research #31) and
+  the still-open [LMU #12](https://github.com/agent-teams-ai/live-module-updates/pull/12)
+  current-tooling/module-reuse proposal before selecting exact supported
+  Resources/Observation/Effect/LMU paths. Observation is a latest-state
+  projection, not a durable command/event/receipt bus. Native Effect is
+  opt-in when the selected concrete host owns that lifecycle; no extra adapter
+  or deep imports without a real supported profile.
   No dependency on a floating branch, unpublished registry package name,
   moving container tag or guessed exported API.
 - Do not install an entire backend catalog for a library. No mandatory
@@ -104,13 +111,18 @@ without treating that open proposal as accepted.
    commands are reachable. Add only proportionate critical E2E, no tests for
    every generated file. Make hosted required CI run the complete appropriate
    route unconditionally with immutable action/caller pins.
-6. Render central repository-admission and commit identity callers from
+6. For SDK/public surfaces reuse actual Foundation public API, release and
+   pack/install checks; qualify optional adapter and peer closure. Read
+   [SDK design](docs/integration/sdk-design.md) for existing owner IDL and
+   local code generation route if a service contract is actually needed.
+   No separate SDK tooling package or generated cross-language SDK in P1/P2.
+7. Render central repository-admission and commit identity callers from
    the actual reviewed immutable defining source, using its existing render
    route. Verify caller contents, installed source, exact native check and
    separate hosted required-check enforcement. No bypass, conditional green
    check or assumption that organization defaults install workflows. Follow
    [authorship policy](https://github.com/agent-teams-ai/.github/blob/main/GOVERNANCE.md#commit-and-pull-request-authorship).
-7. Execute real source checks, frozen install and build; independent fixture
+8. Execute real source checks, frozen install and build; independent fixture
    E2E, packed artifact install/export closure and narrow negative controls.
    Record exact head, selected versions/digests, actual tests and supported
    targets. Configured_not_qualified is not admitted; separate source review,
