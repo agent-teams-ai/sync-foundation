@@ -175,7 +175,7 @@ consumer seams.
 ```ts
 // Candidate semantic shape; no new global wire protocol.
 type Intent<Command> = Readonly<{
-  operationId: string; // stable across reconnect/restart
+  requestId: string;   // owner-defined stable request identity
   targetId: string;    // exact owner authority, never fallback
   command: Command;    // owner-versioned, validated at receiver
 }>;
@@ -197,8 +197,11 @@ actor/operation scope, not an untrusted caller's assertion. A verified
 principal and a stable origin/scope determine that identity across credential
 refresh; changing account or Target must not move a pending intent into a
 new authority. Never log secrets or raw protected payloads in sync diagnostics. Use the owner
-command identity rule (Orchestrator ADR-0061 supersedes ADR-0018), not a second
-global idempotency identity. Host establishes
+command identity rule (current Orchestrator ADR-0071 supersedes ADR-0061,
+which superseded ADR-0018). The caller request ID and a server-owned durable
+Operation identity have different lifetimes. Persist original request handle
+before dispatch and separate returned Operation handle after acceptance;
+never derive an Operation name from a retry key. No global idempotency registry. Host establishes
 current auth through actual transport/owner adapters. Reject same identity
 with different payload or target; unknown receipt readback/retry uses original
 identity; don't synthesize a new operation. Do not create a second receipt
@@ -436,6 +439,8 @@ remain open; no merge or production certification requested by this checkpoint.
 | Published research and evolution PRs | A selected root does not identify all affected consumers; plugin target is stronger than a finite replacement | Full graph/binding/custody boundary, modes and mixed versions; separate complete installed-plugin/stream/realm profile, no new runtime mechanism |
 | PowerSync exact public API | Batch can split transactions; checkpoint mode and queue drain do not prove business receipt; unknown FIFO head may block | One uploadable command/transaction, stable supported checkpoint, durable terminal-before-complete, truthful blocked-head and observed revision |
 | SDK ergonomics and portability | Universal generator or protocol would conflate embedded code, service SDK and native offline engine | Actual embedded curated API and runnable example, explicit ownership, upstream language SDK and product wire contracts; shared generation tooling separately scoped |
+
+| Accepted ADR chain | ADR-0061 was itself superseded by ADR-0071; a request identity is not an Operation resource | Clarify fixture request key vs server-owned Operation, current owner resolver, distinct retention and opaque Operation handle |
 
 These are author review passes and document corrections, not independent approval,
 executed native checks or qualification. Unresolved first-slice decisions: exact
