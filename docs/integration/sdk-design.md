@@ -196,49 +196,30 @@ to generate every language on every change.
 
 ## 6. Ecosystem-wide SDK engineering — tool, not universal runtime
 
-Recommendation: **standardize generation/verification, not business SDKs**.
+Owner direction: **standardize SDK engineering in Engineering Foundation**,
+with independent embedded, service and native profiles.
+[Engineering Foundation #491](https://github.com/agent-teams-ai/engineering-foundation/pull/491)
+owns the common development-tooling implementation plan. Use its existing
+library recipe, Public API, Buf qualification, quality gate runner and release
+mechanisms; Stack owns applicable tool pins. The Sync Foundation library
+owns its public API, implementation, adapters, consumer semantics and release.
 
-| Owner | Responsibility |
-| --- | --- |
-| Product/library repo | One canonical feature-owned IDL (if network API), public facade, semantic mappings, retry/deadline and error policy, fixtures and package release |
-| Existing Engineering Foundation tooling | Candidate reusable development-only generation/pack/drift/compatibility recipes and checks; use existing scaffold, release and executable-specification route |
-| Existing Stack/Catalog | Exact supported generator/plugin/runtime versions and channels; no second version authority |
-| Research/organization guide | Reusable comparison and authoring directions, owner references, not an extra executable checker |
-| Optional future standalone SDK tooling repo | Only if actual reusable mechanism needs independent release/dependencies or external distribution beyond existing owners |
+The two workstreams proceed in parallel. E1 (embedded SDK) uses existing
+Foundation tooling; it is part of the first useful Sync Foundation artifact.
+S1 (real Buf TS/Go generation/drift observation) and N1 (one native UniFFI
+binding fixture) belong to Foundation #491, not this library's P1/P2.
+Do not wait for a new generator or new Foundation release to implement
+ordinary typed library contracts with an already admitted toolchain.
+No separate SDK repository, runtime Foundation dependency, universal IDL,
+generic generator, or duplicated plan.
 
-Do not create one repository containing all product SDKs or a runtime
-dependency that imports every product's contracts. Do not create a generic
-IDL compiler, unified error taxonomy, universal transport factory,
-JSON-to-Protobuf translator or own generator. Do not create a new
-standalone repo solely for templates that fit existing Foundation.
-If a genuinely independent common SDK tool proves useful, proposed
-name `sdk-toolchain` (working name only); retain neutral ownership and
-development-only usage. No repository creation is necessary to start.
-
-### Bounded common-tool extraction candidate
-
-First compare actual generation/validation in Identity and Orchestrator
-(the latter's accepted plan and existing executable evidence, not an assumed
-fully implemented SDK). Payments SDK is an embedded negative-control case:
-ordinary library exports and packaging may reuse release checks, not RPC
-code generation. Do not retrofit unrelated repos or make their implementation
-wait on this experiment.
-
-Use Buf's native declarative local plugin generation and breaking checks;
-if a second real REST profile appears use its own existing generator.
-The potential shared recipe only binds schema input, exact tool pins,
-output directories, owner baseline, declared language targets and package
-check steps. Prefer existing repository commands and package recipes first.
-Use local executable plugins (reviewed binaries/dependencies), frozen
-input/lock, generated output in bounded paths, clean regeneration/drift
-checks, no network/cloud dependency at generation once artifacts are
-available. No generated file hand-edits. Separate generation from publish.
-
-Proposed commands are conventional consumer scripts, not a new CLI:
-`sdk:generate`, `sdk:check` (lint, compatibility against accepted baseline,
-regenerate and compare) and the existing native package/release route.
-Adopt only if the shared implementation reduces duplication. No mandatory
-new global gate or scripts in products without a relevant SDK.
+Use the existing consumer scripts and gates; the proposed
+`sdk:generate` convention only applies to actual generated surfaces.
+`sdk:check` may compose existing compile/API/pack/native checks.
+Names are conventions, not a new universal CLI or a claim of implemented
+tooling. Sync Foundation's first embedded SDK need not generate a wire API.
+Any later service or native profile needs an actual owner contract and
+separate target qualification.
 
 A service SDK should keep generated types/transport behind feature-owned
 mappers and language-idiomatic facade. Preserve existing owner command
@@ -269,17 +250,8 @@ and release gates; no generator-per-language test matrix beyond advertised
 targets. Protobuf source/wire compatibility is not semantic authorization
 or offline durability proof.
 
-| Optional future slice | Authored production/tool LOC | Authored test LOC | Complexity / reliability target / confidence |
-| --- | ---: | ---: | --- |
-| Compare and document existing native SDK scripts and two owners | 0 | 0 | 3 / 8 / 8 |
-| Extract narrow shared generation/verification recipe only if needed | 150–400 | 100–250 | 4 / 8 / 7 |
-| Add one compatible language facade and meaningful real consumer fixture, per service | 100–350 | 100–300 | 5 / 8 / 6 |
-
-Generated clients are excluded; estimates are provisional and do not include
-new service API, native FFI/engine, additional registries or all consumer
-migrations. Existing tools may eliminate the extraction entirely.
-This is a separate future workstream, not an additive dependency or
-mandatory deliverable of the first Sync Foundation slice.
+The common-tool scope, qualification and estimates now belong to Foundation
+#491. Do not maintain a second implementation estimate here.
 
 ## 7. Exit condition
 
@@ -288,5 +260,6 @@ packed closure, runnable onboarding and important semantic E2E in the
 existing implementation estimate. Document future cross-language seams;
 do not promise implemented SDKs for other languages or publish new APIs.
 Record the first public npm release in [#2](https://github.com/agent-teams-ai/sync-foundation/issues/2).
-A later common-tool extraction or actual native/service SDK gets its own
-scoped proposal and owner qualification; do not block first delivery on it.
+Foundation #491 is the separate authorized common-tool proposal. Any
+Sync-specific native/service SDK still requires owner qualification; do not
+block first embedded delivery on it.
