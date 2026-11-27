@@ -64,7 +64,12 @@ separately from library fixture qualification.
 
 LMU: keep canonical state, durable pending work and receipt custody outside
 replaceable implementation; qualify the actual admitted generation and
-cleanup policy. No implicit live SDK/data migration. Optional document/file
+cleanup policy. Compare old/new whole GM plans and affected/shared owners,
+not just the selected root. Preserve current receiver grants, actual retained
+work, old reader/writer compatibility and safe stop of the exclusive uploader.
+No implicit live SDK/data migration or implicit erasure on uninstall.
+See [first profile](../architecture/first-relational-profile.md) and
+[SDK design](sdk-design.md). Optional document/file
 profiles have distinct contracts; no mandatory extra adapter dependencies.
 
 The public 0.x release remains a tracked follow-up after qualification.
