@@ -50,7 +50,8 @@ only when a concrete independently hosted API actually needs one.
   already owns development-time package scaffolding, source policy,
   public API/release and conformance mechanisms; Stack owns tooling.
   Extend an existing applicable mechanism instead of a parallel
-  framework. FMS/CMS and LMU apply to actual composition/lifecycle scope,
+  framework. The existing `package.public-api-compatibility` capability
+  owns released TypeScript API evidence; do not implement another API-diff tool. FMS/CMS and LMU apply to actual composition/lifecycle scope,
   not to generated client DTOs or every pure helper.
 
 ## 3. Open-source tool comparison
@@ -96,20 +97,25 @@ ergonomics, not names, code, types or registry packages already available.
 ```ts
 // Application-owned config and credentials, selected engine injected at edge.
 // Names are illustrative; exact API is derived from P1 and P2.
-const sync = createSyncClient({
+const sync = createPowerSyncClient({
   target,
-  storage: selectedDurableStore,
-  adapter: selectedEngineAdapter,
+  database: hostOwnedDatabase, // explicitly borrowed in this example
+  credentials: scopedCredentialProvider,
   submit: ownerCommandClient.submit,
 });
 try {
-  const outcome = await sync.submit(intent);
-  // outcome distinguishes local durable admission from remote settlement.
-  // A feature owns its query shape and maps the result into its view model.
+  await sync.start();
+  const admission = await sync.enqueue(intent);
+  // admission means local durable commit, not remote acceptance.
+  // Owner feature supplies the query/read-model mapping.
   const subscription = sync.watchStatus(onStatus);
-  subscription.close();
+  try {
+    // Observe local pending, owner receipt, and replicated revision.
+  } finally {
+    await subscription.close();
+  }
 } finally {
-  await sync.close();
+  await sync.close(); // releases own subscription/connection, not borrowed DB
 }
 ```
 
@@ -236,10 +242,20 @@ new global gate or scripts in products without a relevant SDK.
 
 A service SDK should keep generated types/transport behind feature-owned
 mappers and language-idiomatic facade. Preserve existing owner command
-identity and unknown result recovery; retry only safe reads or explicitly
+identity and unknown result recovery. For Orchestrator use its current
+[ADR-0071](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0071-separate-request-id-and-routed-operation-identity.md):
+request ID and opaque server-owned Operation handle are distinct. Use the
+owner's existing resolution API and retention, never derive an Operation ID
+from a request. Retry only safe reads or explicitly
 admitted idempotent commands, reuse IDs and budget, respect retry guidance.
 A client wait timeout/cancel is not remote cancellation. Version API/schema,
 SDK package, storage format, replica epoch and module generation separately.
+For each supported wire target check absent vs explicit default, unknown enum,
+64-bit integer/decimal precision, byte/time encoding and stable error metadata
+using existing owner vectors. Do not convert protocol-specific numeric or
+unknown values through a lossy common JSON model. Source/wire compatibility
+and SDK facade compatibility are different gates; preserve current owner
+baseline, deprecation and migration rules.
 No secrets in config logs; credential retrieval at appropriate scope,
 typed current receiver authority, no endpoint downgrade or token reuse.
 Pagination/streams expose native cancellation, close and supported resume
