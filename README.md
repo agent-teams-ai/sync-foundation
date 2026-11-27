@@ -1,7 +1,30 @@
 # Sync Foundation
 
-Reusable offline-first and synchronization mechanisms for Agent Teams products.
+Reusable, offline-first synchronization foundation for Agent Teams and other
+applications. One neutral library, independently consumable client/server
+adapters, existing open-source synchronization engines, and explicit product
+ownership.
 
-Repository initialization only. Architecture, implementation and admission will be
-reviewed through a Draft PR. No package, supported runtime profile or release is
-claimed.
+## Current status
+
+Planning only. No runtime package, qualified sync profile, npm release or
+product adoption yet. First target: real self-hosted PowerSync + PostgreSQL,
+durable offline intent and authorized projection, independent Node/Chromium
+Hosts. Fully Local products retain their independent authority.
+
+## Start here
+
+| Purpose | Document |
+| --- | --- |
+| Design and implementation order | [Initial implementation plan](docs/plans/initial-implementation-plan.md) |
+| Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
+| Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
+| Agent instructions | [AGENTS](AGENTS.md) |
+
+The broader ecosystem design and engine comparison are in
+[organization proposal #475](https://github.com/agent-teams-ai/.github/pull/475).
+This repository owns its implementation plan; existing product contracts,
+organization standards and upstream library owners retain authority.
+
+The first library artifact can be consumed privately after exact packed
+qualification. Public npm publication is a separate tracked release milestone.
