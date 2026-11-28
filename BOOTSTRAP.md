@@ -1,8 +1,9 @@
 # Sync Foundation bootstrap
 
-Status: implemented candidate; central admission remains pending. The owner selected this repository as the independent
-synchronization library. Intended classification: organization-owned production
-library, Foundation consumer, not a governance/controller producer.
+Status: implemented private TEST candidate; the bootstrap caller is pinned to an
+accepted immutable central checker. The owner selected this repository as the
+independent synchronization library. Intended classification: organization-owned
+production library, Foundation consumer, not a governance/controller producer.
 Native tools, the adopted FMS/CMS profile and executable quality gates are
 materialized. Central registration, managed Docs admission, remote required-check
 enforcement and package release are separate claims. The
@@ -46,13 +47,14 @@ the public observation dashboard.
   TypeScript 7.0.2 or newer; no standalone competing compiler/tool pins.
   Node 26 tooling and Node 24 compatibility follow the current organization
   profile and actual package support. Use one exact native manager and lock.
-- Central [#447](https://github.com/agent-teams-ai/.github/pull/447) at
-  4049391 proposes recognition of Foundation/FMS/Stack graphs
-  4.0.2/0.4.3/0.3.1 and 4.0.3/0.4.4/0.4.0. Current main's older checker
-  recognizes the older Stack 0.1.1 route. A candidate being tested or released
-  does not mean its protected admission is active. At P1 verify the actual
-  central successor and newest eligible compatible graph; never weaken
-  gates, invent a compatibility field, copy an old config or silently downgrade.
+- The accepted successor delivered by Central
+  [#447](https://github.com/agent-teams-ai/.github/pull/447) recognizes the
+  selected Foundation/FMS/Stack graph. The adopted immutable revision is pinned
+  in `.github/workflows/repository-admission.yml`; actual source-bound hosted
+  results are recorded in [PR #1 checks](https://github.com/agent-teams-ai/sync-foundation/pull/1/checks).
+  For later dependency changes, verify the accepted checker and eligible
+  compatible graph; never weaken gates, invent compatibility fields or silently
+  downgrade.
 - Use the latest qualified compatible PostgreSQL/source driver and PowerSync
   Open Edition for the fixture, after exact compatibility/license verification.
   If a fixture uses Drizzle, follow the catalog's selected 1.0 RC channel
@@ -135,6 +137,7 @@ check:static` owns source/FMS/CMS and strict compilation; `pnpm check` also runs
 the installed artifact through native, PostgreSQL/PowerSync and Chromium
 journeys. Services and exact Chromium are provisioned by the qualification
 workflow. A machine without them can run the independent local routes but must
-not report the full gate as passed. Keep the current central caller unchanged
-until its existing protected successor is accepted; do not substitute an open
+not report the full gate as passed. Caller updates must select an accepted
+immutable central revision and follow the reviewed consumer adoption route.
+Assess the actual hosted result for each source head; never substitute an open
 PR pin or downgrade the selected development graph.

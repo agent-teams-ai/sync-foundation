@@ -7,7 +7,7 @@ explicit product ownership.
 
 ## Current status
 
-Private candidate runtime package with portable, PowerSync and optional Get
+Private TEST candidate runtime package with portable, PowerSync and optional Get
 Modular exports. The qualification route builds one archive and installs it
 into independent note and template Hosts, then exercises native SQLite,
 PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
@@ -15,9 +15,12 @@ replacement. See the [qualification guide](docs/integration/qualification.md)
 for actual commands, evidence and limits; source presence is not a passing run.
 
 The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
-by the native gates. Central admission remains dependent on the accepted
-upstream checker; no npm release or product adoption is claimed. Fully Local
-products retain their independent authority.
+by the native gates. The central bootstrap caller is pinned to an accepted
+immutable checker revision; the [qualification guide](docs/integration/qualification.md)
+and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/1/checks)
+distinguish configuration recognition from actual execution. No npm release or
+product adoption is claimed. Fully Local products retain their independent
+authority.
 
 ## Start here
 

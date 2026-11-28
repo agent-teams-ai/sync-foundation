@@ -103,14 +103,19 @@ durable queue are not replaced by LMU. Browser LMU, process-loss LMU recovery,
 streams, hostile extensions, durable plugin installation and incompatible data
 migration remain outside this finite single-process join.
 
-## Remaining admission boundary
+## Central bootstrap caller and evidence
 
-The existing central caller still references the accepted older admission
-checker. [Central PR #447](https://github.com/agent-teams-ai/.github/pull/447)
-recognizes the selected Foundation/FMS/Stack graph but retains its separate
-protected-source delivery procedure. It depends on its existing upstream lane;
-native SDK qualification does not waive that procedure. Do not pin its open
-branch, remove a check, fabricate a successful receipt or silently downgrade.
-After its ordinary protected merge and resulting-main verification, update the
-consumer's immutable caller through its own reviewed adoption and rerun
-admission. Until then, native qualification and central admission are distinct.
+`.github/workflows/repository-admission.yml` pins the accepted immutable central
+checker delivered through [Central PR #447](https://github.com/agent-teams-ai/.github/pull/447).
+Its bounded reader recognizes the selected Foundation/FMS/Stack configuration
+and declared native command route without executing consumer code.
+
+Actual hosted bootstrap and native qualification results are recorded separately
+in [PR #1 checks](https://github.com/agent-teams-ai/sync-foundation/pull/1/checks),
+bound to the Sync source head. Read those results before claiming a successful
+run; installing the caller does not establish its execution result.
+
+The checker's `configured_not_qualified` result means configuration recognition.
+Central registration, managed Docs admission, required-check enforcement,
+production adoption and public release retain their separate owner requirements.
+Caller changes must follow reviewed adoption of an accepted immutable revision.

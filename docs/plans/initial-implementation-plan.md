@@ -1,7 +1,7 @@
 # Sync Foundation — initial implementation plan
 
-Status: owner-directed plan, 2026-11-27; implemented candidate qualification
-continued on 2026-11-28. The original design checkpoint below is historical.
+Status: owner-directed plan, 2026-11-27; implemented private TEST candidate
+qualification continued on 2026-11-28. The original design checkpoint below is historical.
 See [current qualification](../integration/qualification.md) for the private
 package, executable journeys and exact evidence boundaries. Production
 admission, benchmarks, npm publication and product adoption remain separate.
@@ -431,7 +431,7 @@ now uses the same PR. Its current source-bound native and installed-package
 E2E, independent review, upstream admission and merge evidence are tracked by
 the [qualification guide](../integration/qualification.md) and PR checks.
 The historical checkpoint is not a claim that implementation is absent, or a
-substitute for the remaining actual admission and release gates.
+substitute for the separate production admission and release gates.
 
 ## 12. Author review corrections (planning evidence only)
 
@@ -452,5 +452,6 @@ These are author review passes and document corrections, not independent approva
 executed native checks or qualification. Those planning questions now have
 concrete selected toolchain, queue/settlement, projection and LMU artifact
 implementations in this PR. The [qualification guide](../integration/qualification.md)
-separates their actual native evidence from the remaining protected central
-admission. Every claimed profile still requires its own successful execution.
+records their source-bound native evidence and the accepted immutable bootstrap
+caller route. Actual hosted results remain attached to the exact source head in
+PR checks. Every claimed profile still requires its own successful execution.

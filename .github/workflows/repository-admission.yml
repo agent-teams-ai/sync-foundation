@@ -7,4 +7,4 @@ permissions:
   contents: read
 jobs:
   admission:
-    uses: agent-teams-ai/.github/.github/workflows/repository-admission-check.yml@89b5d7c512d9c4b5ae63709857a0d71cb2e6d178
+    uses: agent-teams-ai/.github/.github/workflows/repository-admission-check.yml@57e3f5b91a9a0699b50d3553009b13112e0b1823
