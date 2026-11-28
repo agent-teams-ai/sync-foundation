@@ -23,15 +23,24 @@ await test("finite admission retains native command bytes under duplicate resour
   try {
     await assert.rejects(enqueue(db, { ...boundedIntent(), title: "x".repeat(maximumTitleLength + 1) }), /admitted command shape/);
     assert.equal((await db.getUploadQueueStats()).count, 0);
-    const first = boundedIntent();
+    const first = { ...boundedIntent(), noteId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" };
     await enqueue(db, first);
     admitted.push(first);
     const original = await db.getCrudBatch(maximumPendingCommands);
     assert.ok(original !== null);
     await assert.rejects(enqueue(db, { ...first, requestId: randomUUID(), title: "changed pending draft" }), /pending immutable command/);
+    await assert.rejects(enqueue(db, { ...first, requestId: randomUUID(), noteId: first.noteId.toUpperCase() }), /pending immutable command/);
     assert.equal((await db.getUploadQueueStats()).count, 1);
     assert.deepEqual((await db.getCrudBatch(maximumPendingCommands))?.crud, original.crud);
-    for (let index = 1; index < maximumPendingCommands - 1; index += 1) {
+    const uppercase = { ...boundedIntent(), noteId: "BBBBBBBB-CCCC-4DDD-8EEE-FFFFFFFFFFFF" };
+    await enqueue(db, uppercase);
+    admitted.push(uppercase);
+    const withUppercase = await db.getCrudBatch(maximumPendingCommands);
+    assert.ok(withUppercase !== null);
+    await assert.rejects(enqueue(db, { ...uppercase, requestId: randomUUID(), noteId: uppercase.noteId.toLowerCase() }), /pending immutable command/);
+    assert.equal((await db.getUploadQueueStats()).count, 2);
+    assert.deepEqual((await db.getCrudBatch(maximumPendingCommands))?.crud, withUppercase.crud);
+    for (let index = admitted.length; index < maximumPendingCommands - 1; index += 1) {
       const intent = boundedIntent();
       await enqueue(db, intent);
       admitted.push(intent);
@@ -70,29 +79,35 @@ await test("finite admission retains native command bytes under duplicate resour
   }
 });
 
-await test("unknown persisted command schema refuses upload after reopen without losing draft or receipt custody", async () => {
-  const root = await mkdtemp(join(tmpdir(), "sync-version-"));
-  const filename = join(root, "client.sqlite");
-  let db = await openClient(filename);
-  const intent = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "future saved draft" };
-  try {
-    await db.writeTransaction(async (tx) => {
-      await tx.execute("INSERT INTO command_intents (id, schema_version, note_id, expected_revision, title) VALUES (?, 2, ?, ?, ?)",
-        [intent.requestId, intent.noteId, intent.expectedRevision, intent.title]);
-    });
-    const before = await db.getNextCrudTransaction();
-    assert.ok(before !== null);
-    await db.close();
-    db = await openClient(filename);
-    await assert.rejects(uploadOne(db, async () => { assert.fail("Unknown schema must not reach authority"); }), /Unsupported command schema version/);
-    const retained = await db.getNextCrudTransaction();
-    assert.deepEqual(retained?.crud, before.crud);
-    assert.equal(retained.crud[0]?.opData?.title, intent.title);
-    assert.equal((await db.getUploadQueueStats()).count, 1);
-    assert.deepEqual(await db.getAll("SELECT id FROM receipts"), []);
-  } finally {
-    await db.close();
-    await rm(root, { recursive: true, force: true });
+await test("unknown schema or invalid persisted revision retains draft and receipt custody after reopen", async () => {
+  for (const invalid of [
+    { schemaVersion: 2, expectedRevision: 1, error: /Unsupported command schema version/ },
+    { schemaVersion: 1, expectedRevision: 0, error: /Invalid command payload/ },
+    { schemaVersion: 1, expectedRevision: -1, error: /Invalid command payload/ },
+  ]) {
+    const root = await mkdtemp(join(tmpdir(), "sync-version-"));
+    const filename = join(root, "client.sqlite");
+    let db = await openClient(filename);
+    const intent = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: invalid.expectedRevision, title: "retained saved draft" };
+    try {
+      await db.writeTransaction(async (tx) => {
+        await tx.execute("INSERT INTO command_intents (id, schema_version, note_id, expected_revision, title) VALUES (?, ?, ?, ?, ?)",
+          [intent.requestId, invalid.schemaVersion, intent.noteId, intent.expectedRevision, intent.title]);
+      });
+      const before = await db.getNextCrudTransaction();
+      assert.ok(before !== null);
+      await db.close();
+      db = await openClient(filename);
+      await assert.rejects(uploadOne(db, async () => { assert.fail("Malformed persisted command must not reach authority"); }), invalid.error);
+      const retained = await db.getNextCrudTransaction();
+      assert.deepEqual(retained?.crud, before.crud);
+      assert.equal(retained.crud[0]?.opData?.title, intent.title);
+      assert.equal((await db.getUploadQueueStats()).count, 1);
+      assert.deepEqual(await db.getAll("SELECT id FROM receipts"), []);
+    } finally {
+      await db.close();
+      await rm(root, { recursive: true, force: true });
+    }
   }
 });
 

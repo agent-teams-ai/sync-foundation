@@ -77,5 +77,7 @@ export async function readModuleProfile() {
   assert.equal(standard.id, STANDARD.id);
   assert.equal(standard.version, STANDARD.version);
   assert.equal(standard.digest, STANDARD.digest);
-  return array(profile.modules).map(module);
+  const modules = array(profile.modules);
+  assert.ok(modules.length > 0, "The owned production root requires at least one FMS module");
+  return modules.map(module);
 }

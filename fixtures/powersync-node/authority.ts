@@ -11,7 +11,7 @@ function parseIntent(value: unknown): RenameIntent {
       !("noteId" in value) || !("expectedRevision" in value) || !("title" in value) ||
       typeof value.requestId !== "string" || !uuid.test(value.requestId) ||
       typeof value.noteId !== "string" || !uuid.test(value.noteId) ||
-      typeof value.expectedRevision !== "number" || !Number.isSafeInteger(value.expectedRevision) ||
+      typeof value.expectedRevision !== "number" || !Number.isSafeInteger(value.expectedRevision) || value.expectedRevision < 1 ||
       typeof value.title !== "string" || value.title.length > 256) {
     throw new Error("Invalid rename command");
   }

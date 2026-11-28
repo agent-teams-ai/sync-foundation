@@ -44,7 +44,8 @@ export async function enqueue(db: CommonPowerSyncDatabase, intent: RenameIntent)
       throw new Error("Native command queue is full");
     }
     const pending = await db.getCrudBatch(maximumPendingCommands);
-    if (pending !== null && pending.crud.some((entry) => entry.table === "command_intents" && entry.opData?.note_id === intent.noteId)) {
+    if (pending !== null && pending.crud.some((entry) => entry.table === "command_intents" &&
+        typeof entry.opData?.note_id === "string" && entry.opData.note_id.toLowerCase() === intent.noteId.toLowerCase())) {
       throw new Error("Resource already has a pending immutable command");
     }
     await db.writeTransaction(async (tx) => {
@@ -66,7 +67,8 @@ export function uploadOptions(submit: (intent: RenameIntent) => Promise<Outcome>
           !("note_id" in payload) || !("expected_revision" in payload) || !("title" in payload) ||
           typeof payload.note_id !== "string" ||
           typeof payload.expected_revision !== "number" ||
-          !Number.isSafeInteger(payload.expected_revision) || typeof payload.title !== "string") {
+          !Number.isSafeInteger(payload.expected_revision) || payload.expected_revision < 1 ||
+          typeof payload.title !== "string") {
         throw new Error("Invalid command payload; leave it pending");
       }
       // The sole legacy shape had these same validated fields and no version.

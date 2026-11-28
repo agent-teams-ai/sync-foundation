@@ -21,7 +21,10 @@ architecture/ADR (no new central per-field registry):
   meaningful user-authored class has an explicit recovery and sharing policy;
   sync is not backup. Preserve permission/authority separation.
 - Feature-owned headless client ports for query/watch and command/draft
-  operations; explicit local-durable/pending/accepted/observed/failed states.
+  operations; feature-owned semantics distinguish local durability, pending work,
+  uncertain outcomes with an explicit recovery or retry policy, acceptance and
+  observation, business conflict or denial, and terminal failure. A lost
+  acknowledgement does not prove failure.
   Rendering and temporary UI state are separate. Keep durable state and
   retry ownership outside replaceable module instances.
 - Real composition seam under adopted FMS/CMS: ordinary direct API, local Host

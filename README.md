@@ -1,9 +1,9 @@
 # Sync Foundation
 
 Reusable, offline-first synchronization foundation for Agent Teams and other
-applications. One neutral library, independently consumable client/server
-adapters, existing open-source synchronization engines, and explicit product
-ownership.
+applications. One neutral library with a portable command-settlement API,
+optional PowerSync and Get Modular entries, existing open-source engines, and
+explicit product ownership.
 
 ## Current status
 

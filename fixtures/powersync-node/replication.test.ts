@@ -31,6 +31,18 @@ await test("offline device reopens, retries lost commit acknowledgement and conv
   const transport = connector(authority.api, authority.session);
   try {
     await pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, $2, $3, 1)", [noteId, "fixture-owner", "original"]);
+    for (const expectedRevision of [0, -1]) {
+      const malformed = { ...intent, requestId: randomUUID(), expectedRevision };
+      const rejected = await fetch(new URL("/rename", authority.api), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${authority.session}`, "Content-Type": "application/json" },
+        body: JSON.stringify(malformed),
+      });
+      assert.equal(rejected.ok, false, "invalid revision must be rejected before authority mutation");
+      assert.equal(authority.attempts.has(malformed.requestId), false, "invalid shape never reaches rename");
+      assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [malformed.requestId])).rowCount, 0);
+      assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows, [{ title: "original", revision: 1 }]);
+    }
     await b.connect(transport);
     await eventually(async () => (await b.getAll("SELECT id FROM notes WHERE id = ?", [noteId])).length === 1, "initial replica");
     await enqueue(a, intent); // A has not connected to any service.
