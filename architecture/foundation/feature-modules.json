@@ -42,10 +42,6 @@
           "root": "packages/sync-foundation/src/features/command-upload",
           "layers": [
             {
-              "role": "contracts",
-              "root": "packages/sync-foundation/src/features/command-upload/contracts"
-            },
-            {
               "role": "application",
               "root": "packages/sync-foundation/src/features/command-upload/application"
             },
@@ -61,9 +57,6 @@
         }
       ],
       "surfaces": {
-        "public": [
-          "packages/sync-foundation/src/features/command-upload/contracts/upload.ts"
-        ],
         "compositionContract": [
           "packages/sync-foundation/src/features/command-upload/composition/upload.contracts.ts"
         ],

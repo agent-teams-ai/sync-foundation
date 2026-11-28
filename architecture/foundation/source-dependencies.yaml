@@ -17,34 +17,17 @@
   ],
   "boundaries": [
     {
-      "id": "sync.contracts",
-      "roots": [
-        "packages/sync-foundation/src/features/command-upload/contracts"
-      ],
-      "entrypoints": [
-        "packages/sync-foundation/src/features/command-upload/contracts/upload.ts"
-      ],
-      "dependencyMode": "runtime",
-      "allow": {
-        "boundaries": [],
-        "packages": [],
-        "builtins": [],
-        "runtimeReferences": []
-      }
-    },
-    {
       "id": "sync.application",
       "roots": [
         "packages/sync-foundation/src/features/command-upload/application"
       ],
       "entrypoints": [
-        "packages/sync-foundation/src/features/command-upload/application/use-cases/settle-upload.ts"
+        "packages/sync-foundation/src/features/command-upload/application/use-cases/settle-upload.ts",
+        "packages/sync-foundation/src/features/command-upload/application/ports/upload.ts"
       ],
       "dependencyMode": "runtime",
       "allow": {
-        "boundaries": [
-          "sync.contracts"
-        ],
+        "boundaries": [],
         "packages": [],
         "builtins": [],
         "runtimeReferences": []
@@ -115,7 +98,6 @@
       ],
       "allow": {
         "boundaries": [
-          "sync.contracts",
           "sync.composition"
         ],
         "packages": [],
