@@ -13,12 +13,5 @@
   },
   "budgetMs": 300000,
   "nativeChecks": [],
-  "assets": [
-    {
-      "path": "fixtures/powersync-node/init.sql",
-      "kind": "sql-migration",
-      "boundaryId": "sync.fixture",
-      "script": "test:replication"
-    }
-  ]
+  "assets": []
 }
