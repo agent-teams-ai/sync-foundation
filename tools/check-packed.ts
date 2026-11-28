@@ -108,7 +108,10 @@ async function installedHosts(root: string, archivePath: string, archiveBytes: U
   const importer = record(importers[fixturePath]);
   importers[fixturePath] = { ...importer, dependencies: without(record(importer.dependencies), [sdk]) };
   await writeFile(join(host, "pnpm-lock.yaml"), stringify({ ...original, importers }));
-  run(host, ["install", "--store-dir", storePath, "--offline", "--lockfile-only", "--no-frozen-lockfile", "--ignore-scripts"]);
+  // A frozen source install populates package content, not every registry
+  // metadata record needed to replace this one edge. Native pnpm may obtain
+  // missing metadata; the next comparison rejects any registry graph change.
+  run(host, ["install", "--store-dir", storePath, "--prefer-offline", "--lockfile-only", "--no-frozen-lockfile", "--ignore-scripts"]);
   preserveRegistryGraph(original, await lockAt(host), archiveBytes);
   const frozenLock = await readFile(join(host, "pnpm-lock.yaml"));
   run(host, ["install", "--store-dir", storePath, "--offline", "--frozen-lockfile"]);

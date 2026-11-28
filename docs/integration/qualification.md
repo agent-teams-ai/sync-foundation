@@ -51,7 +51,9 @@ note Host alone are not the independent-library-consumer evidence.
 `tools/check-packed.ts` creates one SDK archive, checks its installed `dist`
 bytes, rejects checkout symlinks/source leakage, and compares every unchanged
 registry lock record and non-SDK importer edge. Only the SDK workspace edge
-becomes the exact file artifact. Its derived install is frozen before execution.
+becomes the exact file artifact. Native pnpm may fetch missing registry metadata
+while deriving that edge; the complete unchanged graph must still compare equal.
+The resulting lock is frozen and its actual isolated installation is offline.
 The strictly checked `portable-consumer.ts` is copied alone into the minimal
 portable installation. It performs a real file-backed local SQLite command
 and atomic receipt transaction, closes and reopens its store, and verifies both
