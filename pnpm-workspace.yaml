@@ -4,6 +4,9 @@ packages:
 allowBuilds:
   better-sqlite3: true
   bun: false
+# GHSA-g3hv-75wg-m249: preserve Stack's ESLint pin and replace only its vulnerable edge.
+overrides:
+  "eslint@10.3.0>minimatch": 11.0.9
 packageExtensions:
   "@powersync/shared-internals@1.6.0":
     dependencies:
