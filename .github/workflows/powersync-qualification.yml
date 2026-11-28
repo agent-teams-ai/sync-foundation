@@ -24,17 +24,13 @@ jobs:
         with:
           version: "11.20.0"
           run_install: false
-      - name: Resolve the upstream missing declaration dependency
-        run: |
-          pnpm install --lockfile-only --ignore-scripts
-          printf 'SYNC_LOCK_BASE64:%s\n' "$(base64 -w0 pnpm-lock.yaml)"
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
       - name: Start actual PostgreSQL and PowerSync
         run: |
-          docker pull journeyapps/powersync-service:1.29.1
-          image="$(docker image inspect --format '{{index .RepoDigests 0}}' journeyapps/powersync-service:1.29.1)"
+          image="journeyapps/powersync-service@sha256:4c6c2c4312e7339206dfbc5cc385ae2a6e29e2908fa0b2a2d669f07f3c959635"
+          docker pull "$image"
           printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
           key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
           echo "::add-mask::$key"
