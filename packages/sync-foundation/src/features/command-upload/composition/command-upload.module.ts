@@ -10,9 +10,9 @@ export function createUploadEntry<Command, Receipt>(
 ) {
   return implement<SyncCapabilities>()(declaration, () => {
     const connector = createPowerSyncConnector(options);
-    return {
+    return Promise.resolve({
       instance: connector,
       capabilities: { [PowerSyncConnectorContract.id]: connector },
-    };
+    });
   });
 }
