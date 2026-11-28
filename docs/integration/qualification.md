@@ -26,9 +26,14 @@ The full gate requires the disposable services in `fixtures/powersync-node/compo
 the exact service image and test JWT key configured by
 `.github/workflows/powersync-qualification.yml`, and its pinned Playwright
 Chromium. The workflow runs on the exact PR head and on resulting `main` pushes.
-Missing services or browser are not successful skips. The browser fixture
-reloads its app shell online before inspecting the still-disconnected queue;
-offline app-shell distribution is outside this profile.
+Missing services or browser are not successful skips. Fresh app-shell,
+module-worker and WASM assets load online in this browser TEST profile, before
+the disconnected queue is inspected. During account switching, the original
+intent is enqueued offline and its database is closed first. Network access is
+then restored to open the other account's store; its empty projection, receipts
+and queue are checked before connecting that account. This qualifies pending
+queue isolation across account switches. Offline asset distribution is outside
+this profile.
 
 ## Independent expected results
 

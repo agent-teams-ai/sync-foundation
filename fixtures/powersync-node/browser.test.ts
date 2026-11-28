@@ -21,7 +21,7 @@ async function eventually(predicate: () => Promise<boolean>, label: string) {
 // Browser callbacks must be self-contained when serialized by Playwright.
 type BrowserGlobal = typeof globalThis & { readonly syncFixture: BrowserFixture };
 
-await test("Chromium OPFS reopens offline intent; authorized streams isolate owners", { timeout: 300_000 }, async () => {
+await test("Chromium OPFS reopens offline intent; authorized streams isolate owners", { timeout: 300_000 }, async (t) => {
   const key = process.env.PS_CLIENT_AUTH_KEY;
   assert.ok(key !== undefined && key.length > 0, "Run the isolated service fixture");
   const pool = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture" });
@@ -37,6 +37,8 @@ await test("Chromium OPFS reopens offline intent; authorized streams isolate own
     },
   });
   const browser = await chromium.launch();
+  // A cancelled test must close Chromium to release a stalled page evaluation.
+  t.after(() => browser.close());
   const owner = await browser.newContext();
   const stranger = await browser.newContext();
   try {
@@ -111,11 +113,15 @@ await test("Chromium OPFS reopens offline intent; authorized streams isolate own
       await fixture.enqueue(command);
       await fixture.close();
     }, retained);
+    t.diagnostic("Account switch: pending owner command persisted and its database closed");
+    // A new database loads its worker/WASM assets; app-shell caching is outside
+    // this profile. The closed owner's queue remains offline and untouched.
+    await owner.setOffline(false);
     await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.open("other", session), authority.otherSession);
+    t.diagnostic("Account switch: other database opened before connecting its account");
     assert.deepEqual(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.notes()), []);
     assert.deepEqual(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.receipts()), []);
     assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.pending()), false);
-    await owner.setOffline(false);
     await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.connect());
     await eventually(async () => page.evaluate(async (id) =>
       (await (globalThis as BrowserGlobal).syncFixture.notes()).some((note) => note.id === id), hiddenId), "switched account's projection");
