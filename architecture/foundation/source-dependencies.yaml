@@ -2,12 +2,7 @@
   "schemaVersion": 3,
   "workspace": {
     "kind": "pnpm",
-    "manifest": "pnpm-workspace.yaml",
-    "rootPackage": true,
-    "packageRoots": [
-      "packages",
-      "fixtures"
-    ]
+    "manifest": "pnpm-workspace.yaml"
   },
   "governedRoots": [
     "packages/sync-foundation/src",
@@ -193,5 +188,10 @@
         "runtimeReferences": []
       }
     }
+  ],
+  "rootPackage": true,
+  "packageRoots": [
+    "packages",
+    "fixtures"
   ]
 }
