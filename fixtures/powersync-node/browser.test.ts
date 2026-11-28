@@ -12,7 +12,7 @@ import type { BrowserFixture } from "./browser.ts";
 async function eventually(predicate: () => Promise<boolean>, label: string) {
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
-    if (await predicate()) return;
+    if (await predicate()) { return; }
     await sleep(250);
   }
   throw new Error("Timed out: " + label);
@@ -21,9 +21,9 @@ async function eventually(predicate: () => Promise<boolean>, label: string) {
 // Browser callbacks must be self-contained when serialized by Playwright.
 type BrowserGlobal = typeof globalThis & { readonly syncFixture: BrowserFixture };
 
-test("Chromium OPFS reopens offline intent; authorized streams isolate owners", { timeout: 300_000 }, async () => {
+await test("Chromium OPFS reopens offline intent; authorized streams isolate owners", { timeout: 300_000 }, async () => {
   const key = process.env.PS_CLIENT_AUTH_KEY;
-  assert.ok(key, "Run the isolated service fixture");
+  assert.ok(key !== undefined && key.length > 0, "Run the isolated service fixture");
   const pool = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture" });
   const authority = await startAuthority(pool, "http://127.0.0.1:8080", Buffer.from(key, "base64url"));
   const vite = await createServer({

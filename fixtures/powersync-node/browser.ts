@@ -14,13 +14,13 @@ export interface BrowserFixture {
 
 let database: PowerSyncDatabase | undefined;
 function current(): PowerSyncDatabase {
-  if (!database) throw new Error("Browser database not open");
+  if (database === undefined) { throw new Error("Browser database not open"); }
   return database;
 }
 
 const syncFixture: BrowserFixture = {
   async open() {
-    if (database) throw new Error("Already open");
+    if (database !== undefined) { throw new Error("Already open"); }
     database = new PowerSyncDatabase({
       schema,
       database: {

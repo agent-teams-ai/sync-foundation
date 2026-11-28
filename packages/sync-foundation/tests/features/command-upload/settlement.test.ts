@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { settleUpload } from "@agent-teams/sync-foundation";
 
-test("receipt durability precedes completion; unknown transport and receipt failure retain work", async () => {
+await test("receipt durability precedes completion; unknown transport and receipt failure retain work", async () => {
   const phases: string[] = [];
   const pending = { command: "edit", async complete() { phases.push("complete"); } };
   const owner = {

@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 import type { Pool } from "pg";
@@ -6,7 +7,7 @@ import type { Outcome, RenameIntent } from "./notes.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function parseIntent(value: unknown): RenameIntent {
-  if (!value || typeof value !== "object" || !("requestId" in value) ||
+  if (typeof value !== "object" || value === null || !("requestId" in value) ||
       !("noteId" in value) || !("expectedRevision" in value) || !("title" in value) ||
       typeof value.requestId !== "string" || !uuid.test(value.requestId) ||
       typeof value.noteId !== "string" || !uuid.test(value.noteId) ||
@@ -33,7 +34,7 @@ async function rename(pool: Pool, actor: string, command: RenameIntent): Promise
         "SELECT fingerprint, status FROM command_receipts WHERE actor = $1 AND request_id = $2",
         [actor, command.requestId],
       )).rows[0];
-      if (!previous || previous.fingerprint !== fingerprint) throw new Error("Request identity reused");
+      if (previous === undefined || previous.fingerprint !== fingerprint) { throw new Error("Request identity reused"); }
       await client.query("COMMIT");
       return previous.status;
     }
@@ -65,7 +66,7 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
   const otherSession = randomUUID();
   const attempts = new Map<string, number>();
   let loseNextCommit = true;
-  const server = createServer(async (req, res) => {
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
       const actor = req.headers.authorization === `Bearer ${session}`
         ? "fixture-owner"
@@ -89,9 +90,10 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
       const chunks: Buffer[] = [];
       let length = 0;
       for await (const chunk of req) {
-        const data = Buffer.from(chunk);
+        const data: unknown = chunk;
+        if (!Buffer.isBuffer(data)) { throw new Error("Invalid command body"); }
         length += data.length;
-        if (length > 4096) throw new Error("Command too large");
+        if (length > 4096) { throw new Error("Command too large"); }
         chunks.push(data);
       }
       const command = parseIntent(JSON.parse(Buffer.concat(chunks).toString("utf8")));
@@ -106,15 +108,24 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
     } catch {
       res.writeHead(500).end();
     }
+  }
+  const server = createServer((req, res) => {
+    void handle(req, res).catch((error: unknown) => {
+      res.destroy(error instanceof Error ? error : new Error("Fixture HTTP failure"));
+    });
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
   });
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("No HTTP fixture address");
+  if (address === null || typeof address === "string") { throw new Error("No HTTP fixture address"); }
   return {
     session, otherSession, attempts, api: `http://127.0.0.1:${address.port}`,
-    close: () => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
+    close: () => new Promise<void>((resolve, reject) => {
+      server.close((error) => {
+        if (error !== undefined) { reject(error); } else { resolve(); }
+      });
+    }),
   };
 }

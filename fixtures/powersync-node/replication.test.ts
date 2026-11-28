@@ -12,15 +12,15 @@ import { startAuthority } from "./authority.ts";
 async function eventually(predicate: () => Promise<boolean>, label: string) {
   const end = Date.now() + 90_000;
   while (Date.now() < end) {
-    if (await predicate()) return;
+    if (await predicate()) { return; }
     await sleep(250);
   }
   throw new Error(`Timed out: ${label}`);
 }
 
-test("offline device reopens, retries lost commit acknowledgement and converges with second replica", { timeout: 300_000 }, async () => {
+await test("offline device reopens, retries lost commit acknowledgement and converges with second replica", { timeout: 300_000 }, async () => {
   const key = process.env.PS_CLIENT_AUTH_KEY;
-  assert.ok(key, "Run the isolated service fixture");
+  assert.ok(key !== undefined && key.length > 0, "Run the isolated service fixture");
   const pool = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture" });
   const root = await mkdtemp(join(tmpdir(), "sync-service-"));
   const authority = await startAuthority(pool, "http://127.0.0.1:8080", Buffer.from(key, "base64url"));

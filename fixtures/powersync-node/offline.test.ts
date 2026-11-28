@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { enqueue, openClient, uploadOne } from "./client.ts";
 
-test("native PowerSync persists queued intent across reopen and retains unknown outcomes", async () => {
+await test("native PowerSync persists queued intent across reopen and retains unknown outcomes", async () => {
   const root = await mkdtemp(join(tmpdir(), "sync-native-"));
   const filename = join(root, "device.db");
   const intent = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "offline" };

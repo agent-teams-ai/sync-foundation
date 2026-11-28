@@ -9,7 +9,7 @@
     "pnpm": "11.20.0"
   },
   "scripts": {
-    "build": "stack-toolchain compile --project packages/sync-foundation/tsconfig.json",
+    "build": "stack-toolchain compile --project packages/sync-foundation/tsconfig.build.json",
     "typecheck": "stack-toolchain compile --project tsconfig.quality.json",
     "test": "node --test packages/sync-foundation/tests/features/command-upload/settlement.test.ts && pnpm --filter @agent-teams/sync-powersync-qualification test",
     "test:replication": "pnpm --filter @agent-teams/sync-powersync-qualification test:replication",

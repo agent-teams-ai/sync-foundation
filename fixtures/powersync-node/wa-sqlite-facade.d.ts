@@ -6,26 +6,25 @@
  * Remove when upstream publishes the missing declaration.
  */
 declare module "@journeyapps/wa-sqlite/src/FacadeVFS.js" {
-  export interface FacadeVFS extends SQLiteVFS {}
-  export class FacadeVFS {
-    constructor(name: string, module: object);
-    getFilename(file: number): string;
-    jOpen(name: string | null, file: number, flags: number, outFlags: DataView): number | Promise<number>;
-    jDelete(name: string, syncDir: number): number | Promise<number>;
-    jAccess(name: string, flags: number, result: DataView): number | Promise<number>;
-    jFullPathname(name: string, out: Uint8Array): number | Promise<number>;
-    jGetLastError(out: Uint8Array): number | Promise<number>;
-    jClose(file: number): number | Promise<number>;
-    jRead(file: number, data: Uint8Array, offset: number): number | Promise<number>;
-    jWrite(file: number, data: Uint8Array, offset: number): number | Promise<number>;
-    jTruncate(file: number, size: number): number | Promise<number>;
-    jSync(file: number, flags: number): number | Promise<number>;
-    jFileSize(file: number, size: DataView): number | Promise<number>;
-    jLock(file: number, lock: number): number | Promise<number>;
-    jUnlock(file: number, lock: number): number | Promise<number>;
-    jCheckReservedLock(file: number, result: DataView): number | Promise<number>;
-    jFileControl(file: number, operation: number, argument: DataView): number | Promise<number>;
-    jSectorSize(file: number): number | Promise<number>;
-    jDeviceCharacteristics(file: number): number | Promise<number>;
-  }
+  type FacadeInstance = SQLiteVFS & {
+    readonly getFilename: (file: number) => string;
+    readonly jOpen: (name: string | null, file: number, flags: number, outFlags: DataView) => number | Promise<number>;
+    readonly jDelete: (name: string, syncDir: number) => number | Promise<number>;
+    readonly jAccess: (name: string, flags: number, result: DataView) => number | Promise<number>;
+    readonly jFullPathname: (name: string, out: Uint8Array) => number | Promise<number>;
+    readonly jGetLastError: (out: Uint8Array) => number | Promise<number>;
+    readonly jClose: (file: number) => number | Promise<number>;
+    readonly jRead: (file: number, data: Uint8Array, offset: number) => number | Promise<number>;
+    readonly jWrite: (file: number, data: Uint8Array, offset: number) => number | Promise<number>;
+    readonly jTruncate: (file: number, size: number) => number | Promise<number>;
+    readonly jSync: (file: number, flags: number) => number | Promise<number>;
+    readonly jFileSize: (file: number, size: DataView) => number | Promise<number>;
+    readonly jLock: (file: number, lock: number) => number | Promise<number>;
+    readonly jUnlock: (file: number, lock: number) => number | Promise<number>;
+    readonly jCheckReservedLock: (file: number, result: DataView) => number | Promise<number>;
+    readonly jFileControl: (file: number, operation: number, argument: DataView) => number | Promise<number>;
+    readonly jSectorSize: (file: number) => number | Promise<number>;
+    readonly jDeviceCharacteristics: (file: number) => number | Promise<number>;
+  };
+  export const FacadeVFS: new (name: string, module: object) => FacadeInstance;
 }

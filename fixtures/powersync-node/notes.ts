@@ -64,18 +64,18 @@ export function connector(api: string, session: string): PowerSyncBackendConnect
       const response = await fetch(new URL("/rename", api), {
         method: "POST", headers, body: JSON.stringify(intent),
       });
-      if (!response.ok) throw new Error("Unknown command outcome; retry same request");
+      if (!response.ok) { throw new Error("Unknown command outcome; retry same request"); }
       const result: unknown = await response.json();
-      if (result !== "committed" && result !== "conflict" && result !== "denied") throw new Error("Invalid receipt");
+      if (result !== "committed" && result !== "conflict" && result !== "denied") { throw new Error("Invalid receipt"); }
       return result;
     }),
     async fetchCredentials() {
       const response = await fetch(new URL("/credentials", api), { headers });
-      if (!response.ok) throw new Error("Credentials unavailable");
+      if (!response.ok) { throw new Error("Credentials unavailable"); }
       const result: unknown = await response.json();
-      if (!result || typeof result !== "object" || !("endpoint" in result) ||
+      if (typeof result !== "object" || result === null || !("endpoint" in result) ||
           !("token" in result) || typeof result.endpoint !== "string" ||
-          typeof result.token !== "string") throw new Error("Invalid credentials");
+          typeof result.token !== "string") { throw new Error("Invalid credentials"); }
       return { endpoint: result.endpoint, token: result.token };
     },
   });

@@ -23,7 +23,7 @@ const host = implement<SyncCapabilities>()(hostDeclaration, async (deps) => ({
   capabilities: {},
 }));
 
-test("independent template host composes the SDK with real GM and a SQLite authority", async () => {
+await test("independent template host composes the SDK with real GM and a SQLite authority", async () => {
   const root = await mkdtemp(join(tmpdir(), "sync-template-"));
   const authority = new DatabaseSync(join(root, "owner.sqlite"));
   authority.exec("CREATE TABLE templates (id TEXT PRIMARY KEY, label TEXT NOT NULL); CREATE TABLE applied (id TEXT PRIMARY KEY);");
@@ -79,10 +79,8 @@ test("independent template host composes the SDK with real GM and a SQLite autho
       roots: { templates: host },
     });
     assert.equal(selected.status, "prepared");
-    if (selected.status !== "prepared") throw new Error("Template composition rejected");
     const outcome = await selected.prepared.run({ signal: new AbortController().signal });
     assert.equal(outcome.status, "succeeded");
-    if (outcome.status !== "succeeded") throw new Error("Template composition did not start");
     await outcome.roots.templates.uploadData(database);
     assert.equal((authority.prepare("SELECT label FROM templates WHERE id = ?").get(templateId))?.label, "new template");
     assert.deepEqual(await database.getAll("SELECT status FROM template_receipts WHERE id = ?", [requestId]), [{ status: "created" }]);

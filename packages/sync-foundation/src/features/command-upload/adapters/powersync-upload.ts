@@ -1,3 +1,4 @@
+import { UpdateType } from "@powersync/common";
 import type { CommonPowerSyncDatabase } from "@powersync/common";
 import { settleUpload } from "../application/use-cases/settle-upload.js";
 
@@ -18,13 +19,13 @@ export function createPowerSyncUploader<Command, Receipt>(
 ): (database: CommonPowerSyncDatabase) => Promise<void> {
   return async (database) => {
     const transaction = await database.getNextCrudTransaction();
-    if (transaction === null) return;
+    if (transaction === null) { return; }
     const entry = transaction.crud[0];
     if (
       transaction.crud.length !== 1 ||
       entry === undefined ||
       entry.table !== options.table ||
-      entry.op !== "PUT" ||
+      entry.op !== UpdateType.PUT ||
       entry.opData === undefined
     ) {
       throw new Error("Unrecognized command transaction; leave it pending");
