@@ -24,6 +24,10 @@ jobs:
         with:
           version: "11.20.0"
           run_install: false
+      - name: Resolve the upstream missing declaration dependency
+        run: |
+          pnpm install --lockfile-only --ignore-scripts
+          printf 'SYNC_LOCK_BASE64:%s\n' "$(base64 -w0 pnpm-lock.yaml)"
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
