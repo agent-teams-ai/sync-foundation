@@ -15,3 +15,6 @@ export function createPowerSyncConnector<Command, Receipt>(
     uploadData: createPowerSyncUploader(options),
   };
 }
+
+export { createPowerSyncUploader };
+export type { PowerSyncUploadOptions };

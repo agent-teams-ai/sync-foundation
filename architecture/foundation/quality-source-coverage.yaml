@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 5,
+  "sourcePolicyPath": "architecture/foundation/source-dependencies.yaml",
+  "suppressionPolicyPath": "architecture/foundation/suppression-governance.yaml",
+  "topologyPath": "architecture/foundation/quality-source-topology.json",
+  "lintConfigPath": ".oxlintrc.type-aware.json",
+  "toolchainConfigPath": "toolchain.config.json",
+  "scripts": {
+    "fast": "check:fast",
+    "full": "check",
+    "scope": "quality:coverage:scope",
+    "typed": "quality:coverage"
+  },
+  "budgetMs": 300000,
+  "nativeChecks": [],
+  "assets": [
+    {
+      "path": "fixtures/powersync-node/init.sql",
+      "kind": "sql-migration",
+      "boundaryId": "sync.fixture",
+      "script": "test:replication"
+    }
+  ]
+}

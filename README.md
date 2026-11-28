@@ -7,8 +7,10 @@ ownership.
 
 ## Current status
 
-Planning only. No runtime package, qualified sync profile, npm release or
-product adoption yet. First target: real self-hosted PowerSync + PostgreSQL,
+Private candidate runtime package; Node/SQLite and PostgreSQL/PowerSync
+qualification passed on the preceding implementation. No npm release or
+product adoption yet. The owned [FMS profile](architecture/foundation/feature-modules.json)
+is checked by the candidate's native gates; central admission is separate. First target: real self-hosted PowerSync + PostgreSQL,
 durable offline intent and authorized projection, independent Node/Chromium
 Hosts. Fully Local products retain their independent authority.
 

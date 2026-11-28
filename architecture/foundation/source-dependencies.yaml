@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 3,
+  "workspace": {
+    "kind": "pnpm",
+    "manifest": "pnpm-workspace.yaml",
+    "rootPackage": true,
+    "packageRoots": [
+      "packages",
+      "fixtures"
+    ]
+  },
+  "governedRoots": [
+    "packages/sync-foundation/src",
+    "packages/sync-foundation/tests",
+    "fixtures/powersync-node",
+    "tools"
+  ],
+  "boundaries": [
+    {
+      "id": "sync.contracts",
+      "roots": [
+        "packages/sync-foundation/src/features/command-upload/contracts"
+      ],
+      "entrypoints": [
+        "packages/sync-foundation/src/features/command-upload/contracts/upload.ts"
+      ],
+      "dependencyMode": "runtime",
+      "allow": {
+        "boundaries": [],
+        "packages": [],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.application",
+      "roots": [
+        "packages/sync-foundation/src/features/command-upload/application"
+      ],
+      "entrypoints": [
+        "packages/sync-foundation/src/features/command-upload/application/use-cases/settle-upload.ts"
+      ],
+      "dependencyMode": "runtime",
+      "allow": {
+        "boundaries": [
+          "sync.contracts"
+        ],
+        "packages": [],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.adapters",
+      "roots": [
+        "packages/sync-foundation/src/features/command-upload/adapters"
+      ],
+      "entrypoints": [
+        "packages/sync-foundation/src/features/command-upload/adapters/powersync-upload.ts"
+      ],
+      "dependencyMode": "runtime",
+      "allow": {
+        "boundaries": [
+          "sync.application"
+        ],
+        "packages": [
+          "@powersync/common"
+        ],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.composition",
+      "roots": [
+        "packages/sync-foundation/src/features/command-upload/composition"
+      ],
+      "entrypoints": [
+        "packages/sync-foundation/src/features/command-upload/composition/connector.ts",
+        "packages/sync-foundation/src/features/command-upload/composition/portable.ts",
+        "packages/sync-foundation/src/features/command-upload/composition/upload.contracts.ts",
+        "packages/sync-foundation/src/features/command-upload/composition/upload.group.ts"
+      ],
+      "dependencyMode": "runtime",
+      "allow": {
+        "boundaries": [
+          "sync.adapters",
+          "sync.application"
+        ],
+        "packages": [
+          "@powersync/common",
+          "@get-modular/assembly"
+        ],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.api",
+      "roots": [
+        "packages/sync-foundation/src/index.ts",
+        "packages/sync-foundation/src/powersync.ts",
+        "packages/sync-foundation/src/get-modular.ts"
+      ],
+      "entrypoints": [
+        "packages/sync-foundation/src/index.ts",
+        "packages/sync-foundation/src/powersync.ts",
+        "packages/sync-foundation/src/get-modular.ts"
+      ],
+      "dependencyMode": "runtime",
+      "packageExports": [
+        ".",
+        "./powersync",
+        "./get-modular"
+      ],
+      "allow": {
+        "boundaries": [
+          "sync.contracts",
+          "sync.composition"
+        ],
+        "packages": [],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.tests",
+      "roots": [
+        "packages/sync-foundation/tests"
+      ],
+      "entrypoints": [],
+      "dependencyMode": "development",
+      "allow": {
+        "boundaries": [
+          "sync.api"
+        ],
+        "packages": [
+          "@agent-teams/sync-foundation"
+        ],
+        "builtins": [
+          "node:test",
+          "node:assert/strict"
+        ],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.fixture",
+      "roots": [
+        "fixtures/powersync-node"
+      ],
+      "entrypoints": [],
+      "dependencyMode": "development",
+      "allow": {
+        "boundaries": [
+          "sync.api"
+        ],
+        "packages": [
+          "@agent-teams/sync-foundation",
+          "@powersync/node",
+          "@powersync/common",
+          "better-sqlite3",
+          "pg",
+          "jose",
+          "@get-modular/assembly",
+          "@get-modular/core"
+        ],
+        "builtins": [
+          "node:assert/strict",
+          "node:test",
+          "node:crypto",
+          "node:fs/promises",
+          "node:os",
+          "node:path",
+          "node:http",
+          "node:sqlite",
+          "node:timers/promises",
+          "node:process"
+        ],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.tools",
+      "roots": [
+        "tools"
+      ],
+      "entrypoints": [],
+      "dependencyMode": "development",
+      "allow": {
+        "boundaries": [],
+        "packages": [
+          "@agent-teams/engineering-foundation",
+          "@agent-teams/feature-module-standard",
+          "@get-modular/conformance"
+        ],
+        "builtins": [
+          "node:assert/strict",
+          "node:fs/promises",
+          "node:path",
+          "node:os",
+          "node:child_process",
+          "node:process"
+        ],
+        "runtimeReferences": []
+      }
+    }
+  ]
+}

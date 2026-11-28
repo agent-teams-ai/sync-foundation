@@ -18,6 +18,10 @@ jobs:
         with:
           version: "11.20.0"
           install: false
+      - name: Resolve candidate lock once
+        run: |
+          pnpm install --lockfile-only --ignore-scripts
+          printf 'SYNC_LOCK_BASE64:%s\n' "$(base64 -w0 pnpm-lock.yaml)"
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - name: Start actual PostgreSQL and PowerSync

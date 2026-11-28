@@ -14,10 +14,24 @@
     "test": "node --test packages/sync-foundation/tests/features/command-upload/settlement.test.ts && pnpm --filter @agent-teams/sync-powersync-qualification test",
     "test:replication": "pnpm --filter @agent-teams/sync-powersync-qualification test:replication",
     "test:packed": "node tools/check-packed.ts",
-    "check": "pnpm build && pnpm typecheck && pnpm test && pnpm test:packed"
+    "check": "pnpm build && pnpm check:static && pnpm test && pnpm test:packed",
+    "toolchain:doctor": "stack-toolchain doctor",
+    "foundation:check": "agent-teams-foundation check --consumer .",
+    "foundation:assert-dev-only": "agent-teams-foundation assert-dev-only",
+    "foundation:assert-registry": "agent-teams-foundation assert-registry",
+    "architecture:check": "node tools/check-feature-modules.ts",
+    "quality:coverage:scope": "agent-teams-foundation quality check --consumer . --scope-only",
+    "quality:coverage": "agent-teams-foundation quality check --consumer .",
+    "lint:typed": "stack-toolchain lint",
+    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
+    "check:fast": "pnpm check:static"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
-    "stack-toolchain": "0.4.0"
+    "stack-toolchain": "0.4.0",
+    "@agent-teams/engineering-foundation": "4.0.3",
+    "@agent-teams/feature-module-standard": "0.4.4",
+    "@get-modular/conformance": "0.5.2",
+    "eslint": "10.3.0"
   }
 }

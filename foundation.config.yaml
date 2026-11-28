@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "project": {
+    "id": "sync-foundation"
+  },
+  "capabilities": {
+    "architecture.source-dependencies": {
+      "configPath": "architecture/foundation/source-dependencies.yaml"
+    },
+    "quality.source-coverage": {
+      "configPath": "architecture/foundation/quality-source-coverage.yaml"
+    },
+    "quality.suppression-governance": {
+      "configPath": "architecture/foundation/suppression-governance.yaml"
+    }
+  }
+}
