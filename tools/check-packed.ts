@@ -10,13 +10,13 @@ try {
   const consumer = join(root, "consumer");
   await mkdir(archives);
   await mkdir(consumer);
-  execFileSync("pnpm", ["--filter", "@agent-teams/sync-foundation", "pack", "--pack-destination", archives], { stdio: "inherit" });
+  execFileSync("pnpm", ["--dir", "packages/sync-foundation", "pack", "--pack-destination", archives], { stdio: "inherit" });
   const files = await readdir(archives);
   assert.equal(files.length, 1);
   const archive = files[0];
   assert.ok(archive?.endsWith(".tgz"));
   await writeFile(join(consumer, "package.json"), JSON.stringify({
-    name: "sync-packed-consumer", private: true, type: "module",
+    name: "sync-packed-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
     dependencies: { "@agent-teams/sync-foundation": "file:" + join(archives, archive) },
   }));
   execFileSync("pnpm", ["install", "--offline", "--ignore-scripts", "--no-frozen-lockfile"], { cwd: consumer, stdio: "inherit" });

@@ -17,7 +17,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
         with:
           version: "11.20.0"
-          run_install: false
+          install: false
       - name: Resolve candidate workspace graph once
         run: |
           pnpm install --lockfile-only --ignore-scripts

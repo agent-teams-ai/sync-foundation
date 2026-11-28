@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { settleUpload } from "../../../src/index.js";
+import { settleUpload } from "@agent-teams/sync-foundation";
 
 test("receipt durability precedes completion; unknown transport and receipt failure retain work", async () => {
   const phases: string[] = [];
