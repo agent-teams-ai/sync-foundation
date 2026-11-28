@@ -1,11 +1,13 @@
 # Sync Foundation bootstrap
 
-Status: proposed. The owner selected this repository as the independent
+Status: implemented candidate; central admission remains pending. The owner selected this repository as the independent
 synchronization library. Intended classification: organization-owned production
 library, Foundation consumer, not a governance/controller producer.
-Central registration, managed Docs admission, installed tools, required checks
-and package release are not claimed. This planning-only checkpoint does not
-materialize empty production modules.
+Native tools, the adopted FMS/CMS profile and executable quality gates are
+materialized. Central registration, managed Docs admission, remote required-check
+enforcement and package release are separate claims. The
+[qualification guide](docs/integration/qualification.md) records the current
+installed SDK and bounded LMU fixture route.
 
 ## 1. Read the shared owners
 
@@ -128,10 +130,11 @@ without treating that open proposal as accepted.
    targets. Configured_not_qualified is not admitted; separate source review,
    central registry and managed Docs, runtime and release evidence.
 
-The planning PR has no native executable gate yet; verify changed Markdown,
-local navigation and committed bytes only. Current execution environment
-does not supply the selected native Node/pnpm/PostgreSQL/service test stack.
-Do not claim P1 started, use Node 22 as a substitute or make an untested
-runtime scaffold. Next implementation task starts by resolving the current
-admission/installed dependency profile, then builds the one meaningful
-vertical fixture. Keep future upgrades explicit and narrowly scoped.
+The implementation uses the declared Node/pnpm pins and native lock. `pnpm
+check:static` owns source/FMS/CMS and strict compilation; `pnpm check` also runs
+the installed artifact through native, PostgreSQL/PowerSync and Chromium
+journeys. Services and exact Chromium are provisioned by the qualification
+workflow. A machine without them can run the independent local routes but must
+not report the full gate as passed. Keep the current central caller unchanged
+until its existing protected successor is accepted; do not substitute an open
+PR pin or downgrade the selected development graph.

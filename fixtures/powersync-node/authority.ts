@@ -18,6 +18,8 @@ function parseIntent(value: unknown): RenameIntent {
   return { requestId: value.requestId, noteId: value.noteId, expectedRevision: value.expectedRevision, title: value.title };
 }
 
+class RequestIdentityReusedError extends Error {}
+
 // Disposable application authority, not a production authorization provider.
 // Reserve the request id and settle both the update and receipt in one PG transaction.
 async function rename(pool: Pool, actor: string, command: RenameIntent): Promise<Outcome> {
@@ -34,7 +36,7 @@ async function rename(pool: Pool, actor: string, command: RenameIntent): Promise
         "SELECT fingerprint, status FROM command_receipts WHERE actor = $1 AND request_id = $2",
         [actor, command.requestId],
       )).rows[0];
-      if (previous === undefined || previous.fingerprint !== fingerprint) { throw new Error("Request identity reused"); }
+      if (previous === undefined || previous.fingerprint !== fingerprint) { throw new RequestIdentityReusedError("Request identity reused"); }
       await client.query("COMMIT");
       return previous.status;
     }
@@ -105,8 +107,8 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
         return;
       }
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(status));
-    } catch {
-      res.writeHead(500).end();
+    } catch (error) {
+      res.writeHead(error instanceof RequestIdentityReusedError ? 409 : 500).end();
     }
   }
   const server = createServer((req, res) => {

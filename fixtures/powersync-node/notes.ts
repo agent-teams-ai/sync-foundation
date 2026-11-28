@@ -5,6 +5,7 @@ import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from "@powers
 export const schema = new Schema({
   notes: new Table({ title: column.text, revision: column.integer }),
   command_intents: Table.createInsertOnly({
+    schema_version: column.integer,
     note_id: column.text,
     expected_revision: column.integer,
     title: column.text,
@@ -21,16 +22,43 @@ export interface RenameIntent {
 
 export type Outcome = "committed" | "conflict" | "denied";
 
+export const commandSchemaVersion = 1;
+export const maximumPendingCommands = 8;
+export const maximumTitleLength = 256;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const admitting = new WeakSet<CommonPowerSyncDatabase>();
+
+// This fixture Host owns one database handle per account (no multi-tab writers).
+// Refuse concurrent admission; retain no second queue or retry scheduler. The
+// real engine count remains authoritative across reopen and upload completion.
 export async function enqueue(db: CommonPowerSyncDatabase, intent: RenameIntent) {
-  await db.writeTransaction(async (tx) => {
-    await tx.execute(
-      "INSERT INTO command_intents (id, note_id, expected_revision, title) VALUES (?, ?, ?, ?)",
-      [intent.requestId, intent.noteId, intent.expectedRevision, intent.title],
-    );
-  });
+  if (!uuid.test(intent.requestId) || !uuid.test(intent.noteId) ||
+      !Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 1 ||
+      intent.title.length > maximumTitleLength) {
+    throw new Error("Intent exceeds the admitted command shape");
+  }
+  if (admitting.has(db)) { throw new Error("Concurrent intent admission refused"); }
+  admitting.add(db);
+  try {
+    if ((await db.getUploadQueueStats()).count >= maximumPendingCommands) {
+      throw new Error("Native command queue is full");
+    }
+    const pending = await db.getCrudBatch(maximumPendingCommands);
+    if (pending !== null && pending.crud.some((entry) => entry.table === "command_intents" && entry.opData?.note_id === intent.noteId)) {
+      throw new Error("Resource already has a pending immutable command");
+    }
+    await db.writeTransaction(async (tx) => {
+      await tx.execute(
+        "INSERT INTO command_intents (id, schema_version, note_id, expected_revision, title) VALUES (?, ?, ?, ?, ?)",
+        [intent.requestId, commandSchemaVersion, intent.noteId, intent.expectedRevision, intent.title],
+      );
+    });
+  } finally {
+    admitting.delete(db);
+  }
 }
 
-function uploadOptions(submit: (intent: RenameIntent) => Promise<Outcome>) {
+export function uploadOptions(submit: (intent: RenameIntent) => Promise<Outcome>) {
   return {
     table: "command_intents",
     decode(requestId: string, payload: unknown): RenameIntent {
@@ -40,6 +68,11 @@ function uploadOptions(submit: (intent: RenameIntent) => Promise<Outcome>) {
           typeof payload.expected_revision !== "number" ||
           !Number.isSafeInteger(payload.expected_revision) || typeof payload.title !== "string") {
         throw new Error("Invalid command payload; leave it pending");
+      }
+      // The sole legacy shape had these same validated fields and no version.
+      if ("schema_version" in payload && payload.schema_version !== null &&
+          payload.schema_version !== commandSchemaVersion) {
+        throw new Error("Unsupported command schema version; leave it pending");
       }
       return { requestId, noteId: payload.note_id, expectedRevision: payload.expected_revision, title: payload.title };
     },

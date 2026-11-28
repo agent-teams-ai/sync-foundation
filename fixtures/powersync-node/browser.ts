@@ -3,9 +3,9 @@ import { connector, enqueue, schema } from "./notes.ts";
 import type { RenameIntent } from "./notes.ts";
 
 export interface BrowserFixture {
-  readonly open: () => Promise<void>;
+  readonly open: (account: "owner" | "other", session: string) => Promise<void>;
   readonly close: () => Promise<void>;
-  readonly connect: (session: string) => Promise<void>;
+  readonly connect: () => Promise<void>;
   readonly enqueue: (intent: RenameIntent) => Promise<void>;
   readonly notes: () => Promise<readonly { id: string; title: string; revision: number }[]>;
   readonly receipts: () => Promise<readonly { id: string; status: string }[]>;
@@ -13,18 +13,20 @@ export interface BrowserFixture {
 }
 
 let database: PowerSyncDatabase | undefined;
+let session: string | undefined;
 function current(): PowerSyncDatabase {
   if (database === undefined) { throw new Error("Browser database not open"); }
   return database;
 }
 
 const syncFixture: BrowserFixture = {
-  async open() {
+  async open(account, credentials) {
     if (database !== undefined) { throw new Error("Already open"); }
+    session = credentials;
     database = new PowerSyncDatabase({
       schema,
       database: {
-        dbFilename: "sync-qualification.sqlite",
+        dbFilename: `sync-qualification-${account}.sqlite`,
         vfs: WASQLiteVFS.SimpleOpfsVFS,
         enableMultiTabs: false,
       },
@@ -34,8 +36,10 @@ const syncFixture: BrowserFixture = {
   async close() {
     await current().close();
     database = undefined;
+    session = undefined;
   },
-  async connect(session) {
+  async connect() {
+    if (session === undefined) { throw new Error("Browser account is not open"); }
     await current().connect(connector(globalThis.location.origin, session));
   },
   async enqueue(intent) {

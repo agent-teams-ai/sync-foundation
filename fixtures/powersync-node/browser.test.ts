@@ -50,8 +50,8 @@ await test("Chromium OPFS reopens offline intent; authorized streams isolate own
     await page.waitForFunction(() => "syncFixture" in globalThis);
     await page.evaluate(async (session) => {
       const fixture = (globalThis as BrowserGlobal).syncFixture;
-      await fixture.open();
-      await fixture.connect(session);
+      await fixture.open("owner", session);
+      await fixture.connect();
     }, authority.session);
     await eventually(async () => page.evaluate(async (id) =>
       (await (globalThis as BrowserGlobal).syncFixture.notes()).some((note) => note.id === id), noteId), "owner note");
@@ -72,13 +72,15 @@ await test("Chromium OPFS reopens offline intent; authorized streams isolate own
     page = await owner.newPage();
     await page.goto(url);
     await page.waitForFunction(() => "syncFixture" in globalThis);
-    await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.open());
+    await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.open("owner", session), authority.session);
     assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.pending()), true);
-    await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.connect(session), authority.session);
+    await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.connect());
     await eventually(async () => page.evaluate(async (id) =>
       (await (globalThis as BrowserGlobal).syncFixture.receipts()).some((row) => row.id === id && row.status === "committed"), intent.requestId), "browser receipt");
     await eventually(async () => page.evaluate(async (id) =>
       (await (globalThis as BrowserGlobal).syncFixture.notes()).some((note) => note.id === id && note.revision === 2), noteId), "browser convergence");
+    await eventually(async () => page.evaluate(async () =>
+      !(await (globalThis as BrowserGlobal).syncFixture.pending())), "original browser queue completed");
     assert.ok((authority.attempts.get(intent.requestId) ?? 0) >= 2);
 
     const otherPage = await stranger.newPage();
@@ -86,8 +88,8 @@ await test("Chromium OPFS reopens offline intent; authorized streams isolate own
     await otherPage.waitForFunction(() => "syncFixture" in globalThis);
     await otherPage.evaluate(async (session) => {
       const fixture = (globalThis as BrowserGlobal).syncFixture;
-      await fixture.open();
-      await fixture.connect(session);
+      await fixture.open("other", session);
+      await fixture.connect();
     }, authority.otherSession);
     await eventually(async () => otherPage.evaluate(async (id) =>
       (await (globalThis as BrowserGlobal).syncFixture.notes()).some((note) => note.id === id), hiddenId), "other owner's note");
@@ -99,6 +101,37 @@ await test("Chromium OPFS reopens offline intent; authorized streams isolate own
       (await (globalThis as BrowserGlobal).syncFixture.receipts()).some((row) => row.id === id && row.status === "denied"), denied.requestId), "denied foreign write");
     const result = await pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId]);
     assert.deepEqual(result.rows, [{ title: intent.title, revision: 2 }]);
+
+    // Switch accounts in the same browser storage partition with pending work.
+    // Host-owned account database selection must not rebind the first queue.
+    await owner.setOffline(true);
+    const retained = { ...intent, requestId: randomUUID(), expectedRevision: 2, title: "owner queue after account switch" };
+    await page.evaluate(async (command) => {
+      const fixture = (globalThis as BrowserGlobal).syncFixture;
+      await fixture.enqueue(command);
+      await fixture.close();
+    }, retained);
+    await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.open("other", session), authority.otherSession);
+    assert.deepEqual(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.notes()), []);
+    assert.deepEqual(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.receipts()), []);
+    assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.pending()), false);
+    await owner.setOffline(false);
+    await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.connect());
+    await eventually(async () => page.evaluate(async (id) =>
+      (await (globalThis as BrowserGlobal).syncFixture.notes()).some((note) => note.id === id), hiddenId), "switched account's projection");
+    assert.ok(!(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.notes())).some((note) => note.id === noteId));
+    assert.equal(authority.attempts.has(retained.requestId), false, "other account did not upload the owner's queue");
+    await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
+    await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.open("owner", session), authority.session);
+    assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.pending()), true);
+    assert.ok(!(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.notes())).some((note) => note.id === hiddenId));
+    await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.connect());
+    await eventually(async () => page.evaluate(async (id) =>
+      (await (globalThis as BrowserGlobal).syncFixture.receipts()).some((row) => row.id === id && row.status === "committed"), retained.requestId), "retained owner queue applied by original account");
+    await eventually(async () => page.evaluate(async (id) =>
+      (await (globalThis as BrowserGlobal).syncFixture.notes()).some((note) => note.id === id && note.revision === 3), noteId), "account switch convergence");
+    assert.deepEqual((await pool.query("SELECT owner_id, title, revision FROM notes WHERE id = $1", [noteId])).rows,
+      [{ owner_id: "fixture-owner", title: retained.title, revision: 3 }]);
     await Promise.all([
       page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close()),
       otherPage.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close()),

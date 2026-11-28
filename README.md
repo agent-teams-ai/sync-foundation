@@ -7,12 +7,17 @@ ownership.
 
 ## Current status
 
-Private candidate runtime package; Node/SQLite and PostgreSQL/PowerSync
-qualification passed on the preceding implementation. No npm release or
-product adoption yet. The owned [FMS profile](architecture/foundation/feature-modules.json)
-is checked by the candidate's native gates; central admission is separate. First target: real self-hosted PowerSync + PostgreSQL,
-durable offline intent and authorized projection, independent Node/Chromium
-Hosts. Fully Local products retain their independent authority.
+Private candidate runtime package with portable, PowerSync and optional Get
+Modular exports. The qualification route builds one archive and installs it
+into independent note and template Hosts, then exercises native SQLite,
+PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
+replacement. See the [qualification guide](docs/integration/qualification.md)
+for actual commands, evidence and limits; source presence is not a passing run.
+
+The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
+by the native gates. Central admission remains dependent on the accepted
+upstream checker; no npm release or product adoption is claimed. Fully Local
+products retain their independent authority.
 
 ## Start here
 
@@ -23,6 +28,7 @@ Hosts. Fully Local products retain their independent authority.
 | SDK, public exports, developer experience and multi-language tooling | [SDK design](docs/integration/sdk-design.md) |
 | Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
 | Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
+| Runnable SDK qualification, exact private artifacts and supported scope | [Qualification guide](docs/integration/qualification.md) |
 | Agent instructions | [AGENTS](AGENTS.md) |
 
 The broader ecosystem design and engine comparison are in

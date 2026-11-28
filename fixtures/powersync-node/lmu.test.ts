@@ -1,0 +1,252 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { assemblyFor, declareModule, implement } from "@get-modular/assembly";
+import { required } from "@get-modular/core";
+import { PowerSyncDatabase, Schema, Table, column } from "@powersync/node";
+import { createPowerSyncGroup, PowerSyncConnectorContract } from "@agent-teams/sync-foundation/get-modular";
+import type { SyncCapabilities } from "@agent-teams/sync-foundation/get-modular";
+import { createUpdateRuntime } from "live-module-updates";
+import type {
+  CandidateDescription, Head, PublicationReceipt, PublicationRequest,
+  UpdateAuthority, UpdateHandle, UpdateRuntime,
+} from "live-module-updates";
+import { createResourcesPreparation } from "live-module-updates/resources";
+
+type Action = "inspect" | "upload" | "hold-upload";
+type Reply = { readonly generation: string; readonly status: "ready" | "busy" | "uploaded" };
+
+function candidate(generationId: string, revision = "1"): CandidateDescription {
+  return {
+    generationId, closureId: `fixture/sync-upload/${generationId}`,
+    contract: { id: "fixture/sync-upload", revision }, profile: "cooperative-operation-v1",
+  };
+}
+
+const domainId = "fixture/sync-upload";
+function binding(request: PublicationRequest) { return JSON.stringify(request); }
+
+function createAuthority() {
+  let head: Head = { generationId: "A", revision: "head/1" };
+  const receipts = new Map<string, PublicationReceipt>();
+  const published = Promise.withResolvers<void>();
+  const basis = "schema/1";
+  const authority: UpdateAuthority = {
+    read: () => ({ domainId, head: { ...head }, basis }),
+    publish(request) {
+      const previous = receipts.get(request.attemptId);
+      if (previous !== undefined) {
+        return binding(previous.request) === binding(request)
+          ? structuredClone(previous)
+          : { status: "refused", request, reason: "attempt-payload-mismatch" };
+      }
+      const previousHead = { ...head };
+      if (request.domainId !== domainId || request.basis !== basis ||
+          request.expectedHead.generationId !== head.generationId || request.expectedHead.revision !== head.revision) {
+        const receipt: PublicationReceipt = { status: "rejected", request: structuredClone(request), previousHead, reason: "stale-basis" };
+        receipts.set(request.attemptId, receipt);
+        return structuredClone(receipt);
+      }
+      head = { generationId: request.candidate.generationId, revision: `head/${request.attemptId}` };
+      receipts.set(request.attemptId, { status: "committed", request: structuredClone(request), previousHead, head: { ...head } });
+      published.resolve();
+      return { status: "unknown" }; // The committed publication acknowledgement is deliberately lost.
+    },
+    lookup(request) {
+      const receipt = receipts.get(request.attemptId);
+      return receipt !== undefined && binding(receipt.request) === binding(request)
+        ? { status: "known", receipt: structuredClone(receipt) }
+        : { status: "unknown" };
+    },
+  };
+  return { authority, published };
+}
+
+function createUploadPreparation(owner: DatabaseSync, database: PowerSyncDatabase, authority: UpdateAuthority) {
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const registered = new Set<string>();
+  const released: string[] = [];
+  const plans = new Map<string, string>();
+  const continuations: string[] = [];
+  let registration: object | undefined;
+  let uploaderBusy = false;
+  const preparation = createResourcesPreparation<readonly [Action], Reply>(async (preparationContext, resources) => {
+    const generation = preparationContext.request.candidate.generationId;
+    assert.ok(generation === "A" || generation === "B", "only the admitted fixture closures may evaluate");
+    await resources.setup({
+      name: `sync-generation/${generation}`,
+      setup() {
+        const token = {};
+        registration = token;
+        registered.add(generation);
+        return token;
+      },
+      cleanup(token) {
+        if (registration === token) { registration = undefined; }
+        registered.delete(generation);
+        released.push(generation);
+      },
+    });
+    const group = createPowerSyncGroup({
+      table: "template_intents",
+      fetchCredentials: async () => null,
+      decode(id: string, value: unknown) {
+        assert.ok(typeof value === "object" && value !== null && "template_id" in value && "label" in value);
+        assert.ok(typeof value.template_id === "string" && typeof value.label === "string");
+        return { id, templateId: value.template_id, label: value.label };
+      },
+      async submit(command) {
+        // A retained operation has no permission to mutate after its generation loses authority.
+        if (authority.read().head.generationId !== generation) { throw new Error("stale-generation"); }
+        owner.exec("BEGIN");
+        try {
+          const reserved = owner.prepare("INSERT OR IGNORE INTO applied (id) VALUES (?)").run(command.id);
+          if (reserved.changes === 1) {
+            owner.prepare("UPDATE templates SET label = ?, revision = revision + 1 WHERE id = ?").run(command.label, command.templateId);
+          }
+          owner.exec("COMMIT");
+          return "committed";
+        } catch (error) {
+          owner.exec("ROLLBACK");
+          throw error;
+        }
+      },
+      async persistReceipt(db, command, receipt) {
+        await db.execute("INSERT OR REPLACE INTO template_receipts (id, status) VALUES (?, ?)", [command.id, receipt]);
+      },
+    });
+    const declaration = declareModule({
+      moduleId: "fixture/sync-upload-host", implementationId: `fixture/sync-upload-host/${generation.toLowerCase()}`,
+      owner: { authority: "sync-qualification", path: ["lmu"] }, provides: [],
+      slots: [PowerSyncConnectorContract.slot("connector", required())],
+    });
+    const host = implement<SyncCapabilities>()(declaration, async (deps) => ({ instance: deps.connector, capabilities: {} }));
+    const selected = await assemblyFor<SyncCapabilities>().prepare({
+      profileId: "fixture/sync-upload", modules: [group, host], roots: { uploader: host },
+    });
+    assert.equal(selected.status, "prepared", JSON.stringify(selected));
+    plans.set(generation, selected.composition.digest);
+    const built = await selected.prepared.run({ scope: resources });
+    assert.equal(built.status, "succeeded");
+    return {
+      async invoke(invocation, action): Promise<Reply> {
+        if (action === "inspect") { return { generation, status: "ready" }; }
+        if (uploaderBusy) { return { generation, status: "busy" }; }
+        uploaderBusy = true;
+        try {
+          if (action === "hold-upload") {
+            entered.resolve();
+            await resume.promise;
+            const bound = await invocation.invoke("inspect");
+            assert.equal(bound.status, "returned");
+            continuations.push(bound.generationId);
+          }
+          await built.roots.uploader.uploadData(database);
+          return { generation, status: "uploaded" };
+        } finally {
+          uploaderBusy = false;
+        }
+      },
+    };
+  });
+  return { preparation, entered, resume, registered, released, plans, continuations,
+    hasRegistration: () => registration !== undefined };
+}
+
+await test("packed LMU replaces a GM upload host while one durable queue and pending work remain owned", { timeout: 120_000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-lmu-"));
+  const owner = new DatabaseSync(join(root, "authority.sqlite"));
+  owner.exec("CREATE TABLE templates (id TEXT PRIMARY KEY, label TEXT NOT NULL, revision INTEGER NOT NULL); CREATE TABLE applied (id TEXT PRIMARY KEY);");
+  owner.prepare("INSERT INTO templates VALUES (?, ?, 1)").run("template", "original");
+  const database = new PowerSyncDatabase({
+    schema: new Schema({
+      template_intents: Table.createInsertOnly({ template_id: column.text, label: column.text }),
+      template_receipts: Table.createLocalOnly({ status: column.text }),
+      drafts: Table.createLocalOnly({ text: column.text }),
+    }),
+    database: { dbFilename: join(root, "client.sqlite"), implementation: { type: "better-sqlite3" } },
+  });
+  const { authority, published } = createAuthority();
+  const { preparation, entered, resume, registered, released, plans, continuations, hasRegistration } =
+    createUploadPreparation(owner, database, authority);
+  let runtime: UpdateRuntime<readonly [Action], Reply> | undefined;
+  let update: UpdateHandle | undefined;
+  try {
+    await database.init();
+    await database.execute("INSERT INTO drafts (id, text) VALUES (?, ?)", ["draft", "unsent text"]);
+    await database.execute("INSERT INTO template_intents (id, template_id, label) VALUES (?, ?, ?)", ["original-request", "template", "offline change"]);
+    const initial = preparation.open({ domainId, request: { attemptId: "initial", candidate: candidate("A") }, baseline: authority.read() });
+    try {
+      const entry = await initial.prepare();
+      runtime = createUpdateRuntime({
+        domainId, authority, preparation,
+        initial: { candidate: candidate("A"), invoke: entry.invoke, release: initial.close },
+        compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
+          ? { status: "compatible" } : { status: "refused", reason: "schema-incompatible" } },
+        limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
+      });
+    } catch (error) {
+      await initial.close();
+      throw error;
+    }
+    const incompatible = runtime.startUpdate({ attemptId: "incompatible", candidate: candidate("C", "2") });
+    assert.equal(incompatible.status, "started");
+    assert.equal((await incompatible.handle.completion).planning.status, "refused");
+    assert.deepEqual([...registered], ["A"], "incompatible candidates must not acquire resources");
+    const pending = runtime.invoke("hold-upload");
+    await entered.promise;
+    const started = runtime.startUpdate({ attemptId: "replace", candidate: candidate("B") });
+    assert.equal(started.status, "started");
+    update = started.handle;
+    await published.promise;
+    const current = await runtime.invoke("inspect");
+    assert.equal(current.status, "returned");
+    assert.deepEqual(current.value, { generation: "B", status: "ready" });
+    assert.equal(update.inspect().publication.status, "unknown");
+    const busy = await runtime.invoke("upload");
+    assert.equal(busy.status, "returned");
+    assert.equal(busy.value.status, "busy", "the replacement must not create a second uploader");
+    assert.ok(await database.getNextCrudTransaction());
+    assert.deepEqual(released, [], "A remains owned while its actual invocation is pending");
+    assert.notEqual(plans.get("A"), plans.get("B"), "the whole GM plan records its changed host binding");
+    await update.reconcile();
+    resume.resolve();
+    const old = await pending;
+    assert.equal(old.status, "failed");
+    assert.equal(old.generationId, "A");
+    assert.deepEqual(continuations, ["A"], "the retained continuation must not silently enter B");
+    assert.ok(await database.getNextCrudTransaction(), "fenced A must leave the original intent pending");
+    assert.deepEqual(owner.prepare("SELECT label, revision FROM templates").all().map(row => ({ ...row })), [{ label: "original", revision: 1 }]);
+    const settled = await update.completion;
+    assert.equal(settled.publication.status, "committed");
+    assert.deepEqual(released, ["A"]);
+    assert.ok(hasRegistration(), "late A cleanup must preserve B's registration");
+    const replacement = await runtime.invoke("upload");
+    assert.equal(replacement.status, "returned");
+    assert.equal(replacement.value.status, "uploaded");
+    assert.equal(await database.getNextCrudTransaction(), null);
+    assert.deepEqual(await database.getAll("SELECT id, status FROM template_receipts"), [{ id: "original-request", status: "committed" }]);
+    await runtime.invoke("upload");
+    assert.deepEqual(owner.prepare("SELECT label, revision FROM templates").all().map(row => ({ ...row })), [{ label: "offline change", revision: 2 }]);
+    assert.equal(owner.prepare("SELECT COUNT(*) AS count FROM applied").get()?.count, 1);
+    const closed = await runtime.close();
+    assert.equal(closed.complete, true);
+    assert.equal(runtime.inspect().ownershipReleased, true);
+    assert.deepEqual(released, ["A", "B"]);
+    assert.equal(registered.size, 0);
+    assert.equal(hasRegistration(), false);
+    assert.deepEqual(await database.getAll("SELECT text FROM drafts"), [{ text: "unsent text" }], "borrowed durable state outlives both generations");
+    assert.equal((await runtime.invoke("inspect")).status, "refused");
+  } finally {
+    resume.resolve();
+    await update?.reconcile();
+    await runtime?.close();
+    await database.close();
+    owner.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

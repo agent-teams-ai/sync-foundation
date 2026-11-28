@@ -1,6 +1,9 @@
 name: PowerSync qualification
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -10,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -35,7 +39,18 @@ jobs:
             sleep 2
           done
           exit 1
-      - run: pnpm check
+      - name: Qualify the exact packed SDK in independent native and Chromium Hosts
+        env:
+          SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: pnpm check
+      - name: Retain the qualified private artifact and input receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sync-foundation-${{ github.event.pull_request.head.sha || github.sha }}
+          path: .qualification/
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Service diagnostics and cleanup
         if: always()
         working-directory: fixtures/powersync-node

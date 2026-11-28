@@ -1,8 +1,10 @@
 # Sync Foundation — initial implementation plan
 
-Status: proposed, owner-directed, 2026-11-27. First review checkpoint is
-documentation only. No package, runtime behavior, production admission,
-benchmark, npm publication, or product adoption is claimed.
+Status: owner-directed plan, 2026-11-27; implemented candidate qualification
+continued on 2026-11-28. The original design checkpoint below is historical.
+See [current qualification](../integration/qualification.md) for the private
+package, executable journeys and exact evidence boundaries. Production
+admission, benchmarks, npm publication and product adoption remain separate.
 
 Owner goal: all new Agent Teams products can be designed offline-ready now;
 use one reusable, modular frontend/backend foundation and existing OSS engines.
@@ -423,10 +425,13 @@ explicit review of what becomes public. Do not publish or expose private
 source today. Move consumers from reviewed local/packed artifacts to exact
 published pins with an ordinary migration; track completion separately.
 
-First design checkpoint: Draft PR contains this plan, BOOTSTRAP, local agent
-routes, consumer guidance and recorded self-review. Actual P1/P2 implementation,
-native admission, independent review, source-bound E2E and package release
-remain open; no merge or production certification requested by this checkpoint.
+The first design checkpoint contained this plan, BOOTSTRAP, agent routes,
+consumer guidance and author review. Subsequent owner-authorized implementation
+now uses the same PR. Its current source-bound native and installed-package
+E2E, independent review, upstream admission and merge evidence are tracked by
+the [qualification guide](../integration/qualification.md) and PR checks.
+The historical checkpoint is not a claim that implementation is absent, or a
+substitute for the remaining actual admission and release gates.
 
 ## 12. Author review corrections (planning evidence only)
 
@@ -444,8 +449,8 @@ remain open; no merge or production certification requested by this checkpoint.
 | Accepted ADR chain | ADR-0061 was itself superseded by ADR-0071; a request identity is not an Operation resource | Clarify fixture request key vs server-owned Operation, current owner resolver, distinct retention and opaque Operation handle |
 
 These are author review passes and document corrections, not independent approval,
-executed native checks or qualification. Unresolved first-slice decisions: exact
-admitted toolchain graph, SDK durable queue/terminal settlement behavior,
-authorized projection design and first compatible LMU artifact. Resolve each
-before claiming its profile, not by broadening the library or blocking unrelated
-product work.
+executed native checks or qualification. Those planning questions now have
+concrete selected toolchain, queue/settlement, projection and LMU artifact
+implementations in this PR. The [qualification guide](../integration/qualification.md)
+separates their actual native evidence from the remaining protected central
+admission. Every claimed profile still requires its own successful execution.

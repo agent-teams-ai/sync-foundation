@@ -1,7 +1,9 @@
 # First relational profile — implementation and ownership
 
-Status: proposed implementation detail for P1/P2 of the
-[initial plan](../plans/initial-implementation-plan.md), not implemented.
+Status: implementation reference for the owner-authorized P1/P2 of the
+[initial plan](../plans/initial-implementation-plan.md). The selected SDK and
+fixtures are implemented in the current PR; the [qualification guide](../integration/qualification.md)
+records their exact scope and required native/admission evidence.
 Keep one small end-to-end capability and use actual upstream mechanisms.
 Do not create a new service framework, synchronization protocol, universal
 schema, or a package per row of this document.

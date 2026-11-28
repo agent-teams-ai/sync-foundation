@@ -111,11 +111,9 @@
       "dependencyMode": "development",
       "allow": {
         "boundaries": [
-          "sync.api"
+          "sync.application"
         ],
-        "packages": [
-          "@agent-teams/sync-foundation"
-        ],
+        "packages": [],
         "builtins": [
           "node:test",
           "node:assert/strict"
@@ -145,7 +143,10 @@
           "@get-modular/core",
           "@powersync/web",
           "vite",
-          "playwright"
+          "playwright",
+          "live-module-updates",
+          "@get-modular/resources",
+          "@journeyapps/wa-sqlite"
         ],
         "builtins": [
           "node:assert/strict",
@@ -158,7 +159,8 @@
           "node:sqlite",
           "node:timers/promises",
           "node:process",
-          "node:url"
+          "node:url",
+          "node:child_process"
         ],
         "runtimeReferences": []
       }
@@ -175,7 +177,8 @@
         "packages": [
           "@agent-teams/engineering-foundation",
           "@agent-teams/feature-module-standard",
-          "@get-modular/conformance"
+          "@get-modular/conformance",
+          "yaml"
         ],
         "builtins": [
           "node:assert/strict",
@@ -183,7 +186,8 @@
           "node:path",
           "node:os",
           "node:child_process",
-          "node:process"
+          "node:process",
+          "node:crypto"
         ],
         "runtimeReferences": []
       }

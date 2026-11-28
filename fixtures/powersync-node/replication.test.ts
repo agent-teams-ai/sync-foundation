@@ -46,13 +46,49 @@ await test("offline device reopens, retries lost commit acknowledgement and conv
     }
     const row = (await pool.query<{ revision: number }>("SELECT revision FROM notes WHERE id = $1", [noteId])).rows[0];
     assert.equal(row?.revision, 2, "same request did not apply twice");
+    const reused = await fetch(new URL("/rename", authority.api), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${authority.session}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...intent, title: "different payload under an old request" }),
+    });
+    assert.equal(reused.status, 409, "same request identity cannot authorize different bytes");
     const stale = { ...intent, requestId: randomUUID(), title: "stale edit" };
+    const followingNoteId = randomUUID();
+    await pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'independent original', 1)", [followingNoteId]);
+    const following = { ...intent, requestId: randomUUID(), noteId: followingNoteId, title: "after terminal conflict" };
     await enqueue(b, stale);
+    await enqueue(b, following);
     await eventually(async () => (await b.getAll("SELECT status FROM receipts WHERE id = ? AND status = 'conflict'", [stale.requestId])).length === 1, "stale revision conflict");
-    await eventually(async () => (await b.getNextCrudTransaction()) === null, "terminal conflict acknowledgement");
+    await eventually(async () => (await b.getAll("SELECT status FROM receipts WHERE id = ? AND status = 'committed'", [following.requestId])).length === 1, "independent command after terminal conflict");
+    await eventually(async () => (await b.getNextCrudTransaction()) === null, "terminal conflict and following command acknowledgement");
     assert.deepEqual(await b.getAll("SELECT conflict_title FROM receipts WHERE id = ?", [stale.requestId]), [{ conflict_title: stale.title }]);
     assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows, [{ title: intent.title, revision: 2 }]);
-    assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE actor = $1", ["fixture-owner"])).rowCount, 2);
+    assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [followingNoteId])).rows, [{ title: following.title, revision: 2 }]);
+    assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE actor = $1 AND request_id = ANY($2::uuid[])", ["fixture-owner", [intent.requestId, stale.requestId, following.requestId]])).rowCount, 3);
+
+    const revokedId = randomUUID();
+    const deletedId = randomUUID();
+    await pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'revoked original', 1), ($2, 'fixture-owner', 'deleted original', 1)", [revokedId, deletedId]);
+    await eventually(async () => (await a.getAll("SELECT id FROM notes WHERE id IN (?, ?)", [revokedId, deletedId])).length === 2, "offline access snapshot");
+    await a.disconnect();
+    const revoked = { requestId: randomUUID(), noteId: revokedId, expectedRevision: 1, title: "stale revoked write" };
+    const deleted = { requestId: randomUUID(), noteId: deletedId, expectedRevision: 1, title: "stale deleted write" };
+    await enqueue(a, revoked);
+    await enqueue(a, deleted);
+    // Ownership is the fixture's access grant. Change it at the receiver while
+    // the old owner is offline; the old local projection grants no authority.
+    await pool.query("UPDATE notes SET owner_id = 'fixture-other' WHERE id = $1", [revokedId]);
+    await pool.query("DELETE FROM notes WHERE id = $1", [deletedId]);
+    await a.connect(transport);
+    for (const denied of [revoked, deleted]) {
+      await eventually(async () => (await a.getAll("SELECT id FROM receipts WHERE id = ? AND status = 'denied'", [denied.requestId])).length === 1, "revoked/deleted command denied");
+    }
+    await eventually(async () => (await a.getNextCrudTransaction()) === null, "denied commands settled");
+    for (const device of [a, b]) {
+      await eventually(async () => (await device.getAll("SELECT id FROM notes WHERE id IN (?, ?)", [revokedId, deletedId])).length === 0, "revoked and deleted projections removed");
+    }
+    assert.deepEqual((await pool.query("SELECT owner_id, title, revision FROM notes WHERE id = $1", [revokedId])).rows, [{ owner_id: "fixture-other", title: "revoked original", revision: 1 }]);
+    assert.equal((await pool.query("SELECT id FROM notes WHERE id = $1", [deletedId])).rowCount, 0, "stale queue cannot resurrect deleted data");
   } finally {
     await Promise.all([a.close(), b.close()]);
     await authority.close();

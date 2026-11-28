@@ -20,11 +20,10 @@ Choose latest eligible compatible shared versions through the actual
 catalog/Stack and owner admission; pin native locks, not moving tags.
 Use actual owner schemas and scaffolding; do not bypass central gates.
 
-Planning checkpoint: verify Markdown and source links and read back exact
-remote commit. Runtime/source checks do not exist yet; do not claim them.
-For implementation, materialize real FMS/CMS/source/format/quality policy
-and full native gate with first meaningful feature. Prefer a few real E2E
-journeys over decorative unit tests; preserve required inherited checks.
+The candidate has a real FMS/CMS/source/format/quality profile and native
+`pnpm check` gate. Read [qualification](docs/integration/qualification.md)
+for its installed-artifact journeys and remaining admission boundaries.
+Prefer a few real E2E journeys over decorative unit tests; preserve required inherited checks.
 Record actual results and unsupported targets separately. Use one Draft PR
 for this related delivery; no merge, publication or production deployment
 without its own authorization and gates.

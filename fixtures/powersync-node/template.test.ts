@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { PowerSyncDatabase, Schema, Table, column } from "@powersync/node";
-import { assemblyFor, declareModule, implement } from "@get-modular/assembly";
-import { required } from "@get-modular/core";
+import { assemblyFor, declareModule, defineContract, entriesOf, implement } from "@get-modular/assembly";
+import type { CapabilitiesOf } from "@get-modular/assembly";
+import { compileComposition, required } from "@get-modular/core";
+import type { PowerSyncBackendConnector } from "@powersync/common";
 import { createPowerSyncGroup, PowerSyncConnectorContract } from "@agent-teams/sync-foundation/get-modular";
 import type { SyncCapabilities } from "@agent-teams/sync-foundation/get-modular";
 
@@ -41,7 +43,8 @@ await test("independent template host composes the SDK with real GM and a SQLite
       modules: [host],
       roots: { templates: host },
     });
-    assert.notEqual(absent.status, "prepared");
+    assert.equal(absent.status, "failed");
+    assert.equal(absent.error.code, "assembly.prepare.unresolved-binding");
     const templateId = randomUUID();
     const requestId = randomUUID();
     await database.writeTransaction(async (tx) => {
@@ -73,6 +76,31 @@ await test("independent template host composes the SDK with real GM and a SQLite
         await db.execute("INSERT OR REPLACE INTO template_receipts (id, status) VALUES (?, ?)", [command.id, receipt]);
       },
     });
+    const nextContract = defineContract<PowerSyncBackendConnector>()({
+      id: "sync-foundation/powersync-connector", revision: 2,
+    });
+    const incompatibleHost = implement<CapabilitiesOf<typeof nextContract>>()(declareModule({
+      moduleId: "fixture/templates", implementationId: "fixture/templates-next",
+      owner: { authority: "sync-qualification", path: ["templates"] },
+      provides: [], slots: [nextContract.slot("connector", required())],
+    }), async (deps) => ({ instance: deps.connector, capabilities: {} }));
+    // Typed Assembly already rejects combining these revision maps. Qualify
+    // the runtime admission boundary with their genuine public declarations.
+    const declarations = entriesOf([group, incompatibleHost]).map(({ declaration }) => declaration);
+    const provider = entriesOf([group])[0];
+    assert.ok(provider !== undefined);
+    const incompatible = await compileComposition({
+      declarations,
+      profile: {
+        kind: "get-modular.composition-profile", schemaVersion: 1,
+        profileId: "fixture/templates-incompatible", roots: [hostDeclaration.moduleId],
+        selections: declarations.map(({ moduleId, implementationId }) => ({ moduleId, implementationId })),
+        bindings: [{ consumerImplementationId: incompatibleHost.declaration.implementationId,
+          slotId: "connector", providerImplementationIds: [provider.declaration.implementationId] }],
+      },
+    });
+    assert.equal(incompatible.ok, false);
+    assert.deepEqual(incompatible.diagnostics.map(({ code }) => code), ["binding.compatibility-mismatch"]);
     const selected = await assemblyFor<SyncCapabilities>().prepare({
       profileId: "fixture/templates",
       modules: [group, host],
