@@ -8,8 +8,20 @@ packageExtensionsChecksum: sha256-/9QNCY1MKvHUuCqla3ozgs4jRda3guoqC24kY/0XymM=
 
 importers:
 
+  .:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      stack-toolchain:
+        specifier: 0.4.0
+        version: 0.4.0(eslint@10.3.0)
+
   fixtures/powersync-node:
     dependencies:
+      '@agent-teams/sync-foundation':
+        specifier: workspace:*
+        version: link:../../packages/sync-foundation
       '@powersync/common':
         specifier: 2.5.0
         version: 2.5.0
@@ -26,15 +38,27 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
     devDependencies:
+      '@get-modular/assembly':
+        specifier: 0.8.0
+        version: 0.8.0
+      '@get-modular/core':
+        specifier: 0.8.0
+        version: 0.8.0
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
-      stack-toolchain:
-        specifier: 0.4.0
-        version: 0.4.0(eslint@10.3.0)
+
+  packages/sync-foundation:
+    devDependencies:
+      '@get-modular/assembly':
+        specifier: 0.8.0
+        version: 0.8.0
+      '@powersync/common':
+        specifier: 2.5.0
+        version: 2.5.0
 
 packages:
 
@@ -67,6 +91,14 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@get-modular/assembly@0.8.0':
+    resolution: {integrity: sha512-UJjGxv+sXY6BzKXm+ffGAFC9gBK1CehDKQwz24LeLthUdhKT6WkZCjRPj8/Gr8XbFVx83pxdhxNtAXAdN/G5DQ==}
+    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
+
+  '@get-modular/core@0.8.0':
+    resolution: {integrity: sha512-c2zLxvmvSAZPtHXbURkT4LNydqVY2YGRbcoF58hc2tvNe/JzH/6cVZbpO3XEQZXJ2z4W3eBPK9vpN8U9wmXMMQ==}
+    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1186,6 +1218,12 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@get-modular/assembly@0.8.0':
+    dependencies:
+      '@get-modular/core': 0.8.0
+
+  '@get-modular/core@0.8.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

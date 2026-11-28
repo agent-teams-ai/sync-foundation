@@ -14,7 +14,7 @@ try {
   const files = await readdir(archives);
   assert.equal(files.length, 1);
   const archive = files[0];
-  assert.ok(archive?.endsWith(".tgz"));
+  assert.ok(archive !== undefined && archive.endsWith(".tgz"));
   await writeFile(join(consumer, "package.json"), JSON.stringify({
     name: "sync-packed-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
     dependencies: { "@agent-teams/sync-foundation": "file:" + join(archives, archive) },

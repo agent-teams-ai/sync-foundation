@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test offline.test.ts",
+    "test": "node --test offline.test.ts template.test.ts",
     "test:replication": "node --test replication.test.ts"
   },
   "dependencies": {
