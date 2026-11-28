@@ -1,0 +1,10 @@
+packages:
+  - packages/*
+  - fixtures/*
+allowBuilds:
+  better-sqlite3: true
+  bun: false
+packageExtensions:
+  "@powersync/shared-internals@1.6.0":
+    dependencies:
+      cross-fetch: 4.1.0

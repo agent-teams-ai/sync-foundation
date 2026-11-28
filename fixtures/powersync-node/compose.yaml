@@ -1,0 +1,29 @@
+services:
+  pg:
+    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment:
+      POSTGRES_DB: fixture
+      POSTGRES_USER: fixture
+      POSTGRES_PASSWORD: fixture
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fixture -d fixture"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  powersync:
+    image: ${PS_IMAGE:?resolve the selected release digest first}
+    command: ["start", "-r", "unified"]
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      PS_CLIENT_AUTH_KEY: ${PS_CLIENT_AUTH_KEY:?provide a disposable key}
+    volumes:
+      - ./service.yaml:/config/service.yaml:ro
+      - ./sync-config.yaml:/config/sync-config.yaml:ro
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      pg:
+        condition: service_healthy

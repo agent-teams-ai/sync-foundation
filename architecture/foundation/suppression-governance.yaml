@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "governedRoots": [
+    "packages/sync-foundation/src",
+    "packages/sync-foundation/tests",
+    "fixtures/powersync-node",
+    "tools"
+  ],
+  "nonWaivableRulePrefixes": [
+    "architecture.",
+    "quality."
+  ],
+  "waivers": []
+}

@@ -1,0 +1,25 @@
+_type: self-hosted
+telemetry:
+  disable_telemetry_sharing: true
+replication:
+  connections:
+    - type: postgresql
+      uri: postgresql://fixture:fixture@pg:5432/fixture
+      sslmode: disable
+storage:
+  type: postgresql
+  uri: postgresql://fixture:fixture@pg:5432/powersync_storage
+  sslmode: disable
+sync_config:
+  path: sync-config.yaml
+  exit_on_error: true
+client_auth:
+  audience: ["http://127.0.0.1:8080"]
+  jwks:
+    keys:
+      - kty: oct
+        alg: HS256
+        kid: fixture-key
+        k: !env PS_CLIENT_AUTH_KEY
+api:
+  tokens: []

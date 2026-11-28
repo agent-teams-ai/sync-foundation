@@ -1,0 +1,7 @@
+node_modules/
+.qualification/
+dist/
+.cache/
+*.db
+*.db-shm
+*.db-wal

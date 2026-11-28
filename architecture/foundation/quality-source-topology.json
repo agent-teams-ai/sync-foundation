@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "censusRoots": [
+    "fixtures",
+    "packages"
+  ],
+  "packageRoots": [
+    ".",
+    "fixtures/powersync-node",
+    "packages/sync-foundation"
+  ],
+  "sourceRoots": [
+    "packages/sync-foundation/src"
+  ],
+  "testRoots": [
+    "fixtures/powersync-node",
+    "packages/sync-foundation/tests"
+  ],
+  "excludedRoots": [
+    "tools"
+  ],
+  "toolingFiles": [
+    "tools/check-feature-modules.ts",
+    "tools/check-packed.ts",
+    "tools/module-profile.ts"
+  ],
+  "derivedFrom": [
+    {
+      "path": "architecture/foundation/feature-modules.json",
+      "sha256": "5bdccf13fc4d385eafb9c83c6f5198e480c50d09991680f11ccb0f5e0a79e3ab"
+    },
+    {
+      "path": "architecture/foundation/quality-source-coverage.yaml",
+      "sha256": "73637805286f1280f99dd91d2c8afabc02adcfe86cb0c6e7ea3bba53130a0df0"
+    }
+  ]
+}

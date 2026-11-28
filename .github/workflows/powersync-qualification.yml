@@ -1,0 +1,61 @@
+name: PowerSync qualification
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.11.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.20.0"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium --with-deps
+      - name: Start actual PostgreSQL and PowerSync
+        working-directory: fixtures/powersync-node
+        run: |
+          image="journeyapps/powersync-service@sha256:4c6c2c4312e7339206dfbc5cc385ae2a6e29e2908fa0b2a2d669f07f3c959635"
+          docker pull "$image"
+          printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
+          echo "::add-mask::$key"
+          printf 'PS_CLIENT_AUTH_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up -d
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Qualify the exact packed SDK in independent native and Chromium Hosts
+        env:
+          SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: pnpm check
+      - name: Retain the qualified private artifact and input receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sync-foundation-${{ github.event.pull_request.head.sha || github.sha }}
+          path: .qualification/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Service diagnostics and cleanup
+        if: always()
+        working-directory: fixtures/powersync-node
+        run: |
+          if [ -n "${PS_IMAGE:-}" ] && [ -n "${PS_CLIENT_AUTH_KEY:-}" ]; then
+            docker compose logs --tail=150
+            docker compose down -v
+          fi

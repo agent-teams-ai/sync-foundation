@@ -1,0 +1,44 @@
+{
+  "name": "@agent-teams/sync-foundation",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./powersync": {
+      "types": "./dist/powersync.d.ts",
+      "import": "./dist/powersync.js"
+    },
+    "./get-modular": {
+      "types": "./dist/get-modular.d.ts",
+      "import": "./dist/get-modular.js"
+    }
+  },
+  "peerDependencies": {
+    "@powersync/common": "^2.5.0",
+    "@get-modular/assembly": "^0.8.0"
+  },
+  "peerDependenciesMeta": {
+    "@powersync/common": {
+      "optional": true
+    },
+    "@get-modular/assembly": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@powersync/common": "2.5.0",
+    "@get-modular/assembly": "0.8.0"
+  },
+  "agentTeamsArchitecture": {
+    "role": "platform",
+    "ownerDocument": "ADR-0001"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "profile": "typescript-node",
+  "typecheck": {
+    "projects": [
+      "tsconfig.quality.json"
+    ]
+  },
+  "lint": {
+    "config": ".oxlintrc.type-aware.json",
+    "paths": [
+      "packages/sync-foundation/src",
+      "packages/sync-foundation/tests",
+      "fixtures/powersync-node",
+      "tools"
+    ]
+  },
+  "format": {
+    "paths": [
+      "*.json",
+      "*.yaml",
+      "packages",
+      "fixtures",
+      "tools",
+      "architecture"
+    ]
+  }
+}

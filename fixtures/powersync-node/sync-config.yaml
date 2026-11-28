@@ -1,0 +1,7 @@
+# Scope rows to the authenticated principal; clients cannot select another owner.
+config:
+  edition: 3
+streams:
+  fixture:
+    auto_subscribe: true
+    query: SELECT id, title, revision FROM notes WHERE owner_id = auth.user_id()

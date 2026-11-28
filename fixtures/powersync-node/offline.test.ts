@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { fork } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { enqueue, openClient, uploadOne } from "./client.ts";
+
+await test("native PowerSync persists queued intent across reopen and retains unknown outcomes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-native-"));
+  const filename = join(root, "device.db");
+  const intent = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "offline" };
+  let db = await openClient(filename);
+  try {
+    await enqueue(db, intent);
+    await assert.rejects(uploadOne(db, async (actual) => {
+      assert.deepEqual(actual, intent);
+      throw new Error("transport lost");
+    }), /transport lost/);
+    assert.equal((await db.getAll("SELECT * FROM receipts")).length, 0);
+    await db.close();
+    db = await openClient(filename);
+    await uploadOne(db, async (actual) => {
+      assert.deepEqual(actual, intent);
+      return "committed";
+    });
+    assert.deepEqual(await db.getAll("SELECT id, status FROM receipts"), [
+      { id: intent.requestId, status: "committed" },
+    ]);
+    assert.equal(await db.getNextCrudTransaction(), null);
+  } finally {
+    await db.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("native queue survives SIGKILL after durable enqueue without orderly close", { timeout: 30_000 }, async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "sync-crash-"));
+  const filename = join(root, "device.db");
+  const requestId = randomUUID();
+  const noteId = randomUUID();
+  const child = fork(fileURLToPath(new URL("./crash-writer.ts", import.meta.url)), [filename, requestId, noteId], {
+    signal: context.signal,
+    killSignal: "SIGKILL",
+    stdio: ["ignore", "ignore", "inherit", "ipc"],
+  });
+  const exited = new Promise<string | null>((resolve) => { child.once("exit", (_code, signal) => { resolve(signal); }); });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", () => { reject(new Error("Writer exited before enqueue acknowledgement")); });
+      child.once("message", (message: unknown) => {
+        if (message === "queued") { resolve(); } else { reject(new Error("Unexpected writer message")); }
+      });
+    });
+    assert.equal(child.kill("SIGKILL"), true);
+    assert.equal(await exited, "SIGKILL");
+    const db = await openClient(filename);
+    try {
+      assert.ok(await db.getNextCrudTransaction(), "committed SQLite queue survived process death");
+      await uploadOne(db, async (actual) => {
+        assert.deepEqual(actual, { requestId, noteId, expectedRevision: 1, title: "process crash edit" });
+        return "committed";
+      });
+      assert.deepEqual(await db.getAll("SELECT id, status FROM receipts"), [{ id: requestId, status: "committed" }]);
+      assert.equal(await db.getNextCrudTransaction(), null);
+    } finally {
+      await db.close();
+    }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) { child.kill("SIGKILL"); }
+    await exited;
+    await rm(root, { recursive: true, force: true });
+  }
+});

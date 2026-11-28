@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "status": "adopted",
+  "standard": {
+    "id": "agent-teams.feature-module-standard",
+    "version": "v1.1",
+    "repository": "agent-teams-ai/.github",
+    "commit": "89b5d7c512d9c4b5ae63709857a0d71cb2e6d178",
+    "path": "docs/architecture/feature-module-standard/v1.1.md",
+    "digest": "sha256:cfa088ef7396139554fe5e3bcc839271b23299c6b60c569a3a7f1cd7c9f0bc6c"
+  },
+  "architectureDocument": "docs/architecture/module-adoption.md",
+  "decisionRecords": [
+    "docs/decisions/0001-command-upload-sdk-candidate.md"
+  ],
+  "productionRoots": [
+    "packages"
+  ],
+  "applicationRoots": [],
+  "excludedRoots": [
+    "fixtures",
+    "tools"
+  ],
+  "extensions": [],
+  "deviations": [],
+  "topology": {
+    "sourcePolicy": "architecture/foundation/source-dependencies.yaml"
+  },
+  "modules": [
+    {
+      "id": "sync-foundation",
+      "role": "platform",
+      "root": "packages/sync-foundation",
+      "sourceRoot": "packages/sync-foundation/src",
+      "testRoots": [
+        "packages/sync-foundation/tests"
+      ],
+      "testFeaturesRoot": "packages/sync-foundation/tests/features",
+      "features": [
+        {
+          "id": "command-upload",
+          "root": "packages/sync-foundation/src/features/command-upload",
+          "layers": [
+            {
+              "role": "application",
+              "root": "packages/sync-foundation/src/features/command-upload/application"
+            },
+            {
+              "role": "adapters",
+              "root": "packages/sync-foundation/src/features/command-upload/adapters"
+            },
+            {
+              "role": "composition",
+              "root": "packages/sync-foundation/src/features/command-upload/composition"
+            }
+          ]
+        }
+      ],
+      "surfaces": {
+        "compositionContract": [
+          "packages/sync-foundation/src/features/command-upload/composition/command-upload.contracts.ts"
+        ],
+        "compositionSurface": [
+          "packages/sync-foundation/src/features/command-upload/composition/portable.ts",
+          "packages/sync-foundation/src/features/command-upload/composition/connector.ts",
+          "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts"
+        ]
+      },
+      "moduleAssembly": [
+        "packages/sync-foundation/src/index.ts",
+        "packages/sync-foundation/src/powersync.ts",
+        "packages/sync-foundation/src/get-modular.ts"
+      ],
+      "generatedRoots": []
+    }
+  ],
+  "enforcementCommands": [
+    "pnpm architecture:check",
+    "pnpm quality:coverage:scope",
+    "pnpm quality:coverage",
+    "pnpm check"
+  ],
+  "consumerModuleStandard": {
+    "repository": "agent-teams-ai/get-modular",
+    "commit": "a5f41853200aed26d692e89d768185013d629a12",
+    "path": "docs/architecture/common-assembly.md",
+    "digest": "sha256:ef5044eef1da7a01f3ca40323cd17d9f2597fc22b5abb905c7c77e5318b408d7",
+    "gate": "pnpm architecture:check"
+  }
+}
