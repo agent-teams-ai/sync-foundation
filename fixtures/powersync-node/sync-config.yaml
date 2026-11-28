@@ -1,8 +1,7 @@
-# A single-owner disposable test projection, not tenant-scoped production configuration.
+# Scope rows to the authenticated principal; clients cannot select another owner.
 config:
   edition: 3
 streams:
   fixture:
     auto_subscribe: true
-    queries:
-      - SELECT id, title, revision FROM notes
+    query: SELECT id, title, revision FROM notes WHERE owner_id = auth.user_id()

@@ -14,7 +14,7 @@
     "test": "node --test packages/sync-foundation/tests/features/command-upload/settlement.test.ts && pnpm --filter @agent-teams/sync-powersync-qualification test",
     "test:replication": "pnpm --filter @agent-teams/sync-powersync-qualification test:replication",
     "test:packed": "node tools/check-packed.ts",
-    "check": "pnpm build && pnpm check:static && pnpm test && pnpm test:packed && pnpm test:replication",
+    "check": "pnpm build && pnpm check:static && pnpm test && pnpm test:packed && pnpm test:replication && pnpm test:browser",
     "toolchain:doctor": "stack-toolchain doctor",
     "foundation:check": "agent-teams-foundation check --consumer .",
     "foundation:assert-dev-only": "agent-teams-foundation assert-dev-only",
@@ -24,7 +24,8 @@
     "quality:coverage": "agent-teams-foundation quality check --consumer .",
     "lint:typed": "stack-toolchain lint",
     "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
-    "check:fast": "pnpm check:static"
+    "check:fast": "pnpm check:static",
+    "test:browser": "pnpm --filter @agent-teams/sync-powersync-qualification test:browser"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

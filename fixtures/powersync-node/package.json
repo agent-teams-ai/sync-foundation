@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test offline.test.ts template.test.ts",
-    "test:replication": "node --test replication.test.ts"
+    "test:replication": "node --test replication.test.ts",
+    "test:browser": "node --test browser.test.ts"
   },
   "dependencies": {
     "@agent-teams/sync-foundation": "workspace:*",
@@ -19,6 +20,9 @@
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@get-modular/assembly": "0.8.0",
-    "@get-modular/core": "0.8.0"
+    "@get-modular/core": "0.8.0",
+    "@powersync/web": "2.7.0",
+    "vite": "8.0.16",
+    "playwright": "1.65.1"
   }
 }

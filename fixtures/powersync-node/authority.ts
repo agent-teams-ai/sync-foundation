@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 import type { Pool } from "pg";
-import type { Outcome, RenameIntent } from "./client.ts";
+import type { Outcome, RenameIntent } from "./notes.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function parseIntent(value: unknown): RenameIntent {
@@ -62,12 +62,17 @@ async function rename(pool: Pool, actor: string, command: RenameIntent): Promise
 
 export async function startAuthority(pool: Pool, endpoint: string, signingKey: Uint8Array) {
   const session = randomUUID();
-  const actor = "fixture-owner";
+  const otherSession = randomUUID();
   const attempts = new Map<string, number>();
   let loseNextCommit = true;
   const server = createServer(async (req, res) => {
     try {
-      if (req.headers.authorization !== `Bearer ${session}`) {
+      const actor = req.headers.authorization === `Bearer ${session}`
+        ? "fixture-owner"
+        : req.headers.authorization === `Bearer ${otherSession}`
+          ? "fixture-other"
+          : undefined;
+      if (actor === undefined) {
         res.writeHead(401).end();
         return;
       }
@@ -109,7 +114,7 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("No HTTP fixture address");
   return {
-    session, attempts, api: `http://127.0.0.1:${address.port}`,
+    session, otherSession, attempts, api: `http://127.0.0.1:${address.port}`,
     close: () => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
   };
 }

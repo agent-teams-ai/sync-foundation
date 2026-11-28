@@ -18,7 +18,12 @@ jobs:
         with:
           version: "11.20.0"
           install: false
+      - name: Resolve candidate lock once
+        run: |
+          pnpm install --lockfile-only --ignore-scripts
+          printf 'SYNC_LOCK_BASE64:%s\n' "$(base64 -w0 pnpm-lock.yaml)"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium --with-deps
       - name: Start actual PostgreSQL and PowerSync
         working-directory: fixtures/powersync-node
         run: |

@@ -147,7 +147,10 @@
           "pg",
           "jose",
           "@get-modular/assembly",
-          "@get-modular/core"
+          "@get-modular/core",
+          "@powersync/web",
+          "vite",
+          "playwright"
         ],
         "builtins": [
           "node:assert/strict",
@@ -159,7 +162,8 @@
           "node:http",
           "node:sqlite",
           "node:timers/promises",
-          "node:process"
+          "node:process",
+          "node:url"
         ],
         "runtimeReferences": []
       }
