@@ -1,0 +1,8 @@
+# A single-owner disposable test projection, not tenant-scoped production configuration.
+config:
+  edition: 3
+streams:
+  fixture:
+    auto_subscribe: true
+    queries:
+      - SELECT id, title, revision FROM notes

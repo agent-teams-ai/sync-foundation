@@ -1,0 +1,57 @@
+name: PowerSync qualification
+on:
+  pull_request:
+    paths:
+      - "fixtures/powersync-node/**"
+      - ".github/workflows/powersync-qualification.yml"
+permissions:
+  contents: read
+jobs:
+  native-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: fixtures/powersync-node
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.11.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.20.0"
+          run_install: false
+      - name: Resolve candidate lock on the initial qualification only
+        run: |
+          if [ ! -f pnpm-lock.yaml ]; then
+            pnpm install --lockfile-only --ignore-scripts
+            printf 'SYNC_LOCK_BASE64:%s\n' "$(base64 -w0 pnpm-lock.yaml)"
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Start actual PostgreSQL and PowerSync
+        run: |
+          docker pull journeyapps/powersync-service:1.29.1
+          image="$(docker image inspect --format '{{index .RepoDigests 0}}' journeyapps/powersync-service:1.29.1)"
+          printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
+          echo "::add-mask::$key"
+          printf 'PS_CLIENT_AUTH_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up -d
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: pnpm test:replication
+      - name: Service diagnostics and cleanup
+        if: always()
+        run: |
+          if [ -n "${PS_IMAGE:-}" ] && [ -n "${PS_CLIENT_AUTH_KEY:-}" ]; then
+            docker compose logs --tail=150
+            docker compose down -v
+          fi
