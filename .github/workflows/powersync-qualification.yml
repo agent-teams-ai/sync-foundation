@@ -24,12 +24,6 @@ jobs:
         with:
           version: "11.20.0"
           run_install: false
-      - name: Resolve candidate lock on the initial qualification only
-        run: |
-          if [ ! -f pnpm-lock.yaml ]; then
-            pnpm install --lockfile-only --ignore-scripts
-            printf 'SYNC_LOCK_BASE64:%s\n' "$(base64 -w0 pnpm-lock.yaml)"
-          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
