@@ -58,12 +58,12 @@
       ],
       "surfaces": {
         "compositionContract": [
-          "packages/sync-foundation/src/features/command-upload/composition/upload.contracts.ts"
+          "packages/sync-foundation/src/features/command-upload/composition/command-upload.contracts.ts"
         ],
         "compositionSurface": [
           "packages/sync-foundation/src/features/command-upload/composition/portable.ts",
           "packages/sync-foundation/src/features/command-upload/composition/connector.ts",
-          "packages/sync-foundation/src/features/command-upload/composition/upload.group.ts"
+          "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts"
         ]
       },
       "moduleAssembly": [
