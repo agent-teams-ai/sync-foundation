@@ -1,0 +1,23 @@
+{
+  "name": "@agent-teams/sync-foundation-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=26.11.1 <27",
+    "pnpm": "11.20.0"
+  },
+  "scripts": {
+    "build": "stack-toolchain compile --project packages/sync-foundation/tsconfig.json",
+    "typecheck": "stack-toolchain compile --project tsconfig.quality.json",
+    "test": "node --test packages/sync-foundation/tests/features/command-upload/settlement.test.ts && pnpm --filter @agent-teams/sync-powersync-qualification test",
+    "test:replication": "pnpm --filter @agent-teams/sync-powersync-qualification test:replication",
+    "test:packed": "node tools/check-packed.ts",
+    "check": "pnpm build && pnpm typecheck && pnpm test && pnpm test:packed"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "stack-toolchain": "0.4.0"
+  }
+}

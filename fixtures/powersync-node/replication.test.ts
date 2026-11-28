@@ -50,6 +50,7 @@ test("offline device reopens, retries lost commit acknowledgement and converges 
     await enqueue(b, stale);
     await eventually(async () => (await b.getAll("SELECT status FROM receipts WHERE id = ? AND status = 'conflict'", [stale.requestId])).length === 1, "stale revision conflict");
     await eventually(async () => (await b.getNextCrudTransaction()) === null, "terminal conflict acknowledgement");
+    assert.deepEqual(await b.getAll("SELECT conflict_title FROM receipts WHERE id = ?", [stale.requestId]), [{ conflict_title: stale.title }]);
     assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows, [{ title: intent.title, revision: 2 }]);
     assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE actor = $1", ["fixture-owner"])).rowCount, 2);
   } finally {

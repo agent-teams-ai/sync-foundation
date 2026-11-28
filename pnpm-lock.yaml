@@ -8,7 +8,7 @@ packageExtensionsChecksum: sha256-/9QNCY1MKvHUuCqla3ozgs4jRda3guoqC24kY/0XymM=
 
 importers:
 
-  .:
+  fixtures/powersync-node:
     dependencies:
       '@powersync/common':
         specifier: 2.5.0

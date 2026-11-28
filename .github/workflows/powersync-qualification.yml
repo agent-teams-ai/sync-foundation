@@ -1,18 +1,12 @@
 name: PowerSync qualification
 on:
   pull_request:
-    paths:
-      - "fixtures/powersync-node/**"
-      - ".github/workflows/powersync-qualification.yml"
 permissions:
   contents: read
 jobs:
   native-sync:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: fixtures/powersync-node
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -24,10 +18,14 @@ jobs:
         with:
           version: "11.20.0"
           run_install: false
+      - name: Resolve candidate workspace graph once
+        run: |
+          pnpm install --lockfile-only --ignore-scripts
+          printf 'SYNC_LOCK_BASE64:%s\n' "$(base64 -w0 pnpm-lock.yaml)"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm check
       - name: Start actual PostgreSQL and PowerSync
+        working-directory: fixtures/powersync-node
         run: |
           image="journeyapps/powersync-service@sha256:4c6c2c4312e7339206dfbc5cc385ae2a6e29e2908fa0b2a2d669f07f3c959635"
           docker pull "$image"
@@ -44,6 +42,7 @@ jobs:
       - run: pnpm test:replication
       - name: Service diagnostics and cleanup
         if: always()
+        working-directory: fixtures/powersync-node
         run: |
           if [ -n "${PS_IMAGE:-}" ] && [ -n "${PS_CLIENT_AUTH_KEY:-}" ]; then
             docker compose logs --tail=150

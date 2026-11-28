@@ -1,0 +1,11 @@
+{
+  "extends": "stack-toolchain/presets/typescript/node.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": false
+  }
+}
