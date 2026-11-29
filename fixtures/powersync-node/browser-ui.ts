@@ -63,6 +63,7 @@ function controls(document: Document) {
     checkOriginal: element(document, "check-original", HTMLButtonElement),
     resumeOriginal: element(document, "resume-original", HTMLButtonElement),
     message: element(document, "message", HTMLElement),
+    originalOutcome: element(document, "original-outcome", HTMLElement),
     draftStatus: element(document, "draft-status", HTMLElement),
     exportResult: element(document, "export-result", HTMLElement),
     savedDraft: element(document, "saved-draft", HTMLElement),
@@ -137,7 +138,13 @@ class BrowserUi {
     host.subscribe((state) => { this.renderHost(state); });
   }
 
+  private clearOriginalOutcome() {
+    this.ui.originalOutcome.textContent = "";
+    this.ui.originalOutcome.hidden = true;
+  }
+
   private resetVisible() {
+    this.clearOriginalOutcome();
     this.ui.title.value = "";
     this.ui.title.disabled = true;
     this.ui.save.disabled = true;
@@ -186,8 +193,11 @@ class BrowserUi {
     this.ui.export.disabled = !latest.actions.includes("export");
     this.ui.resolve.hidden = !latest.actions.includes("review-conflict");
     this.ui.useSaved.hidden = !this.stale || latest.draft === null;
-    this.recoverySelection = latest.commandRecovery === null ? null
+    const nextRecovery = latest.commandRecovery === null ? null
       : { noteId: latest.noteId, requestId: latest.commandRecovery.requestId };
+    if (nextRecovery?.noteId !== this.recoverySelection?.noteId ||
+        nextRecovery?.requestId !== this.recoverySelection?.requestId) { this.clearOriginalOutcome(); }
+    this.recoverySelection = nextRecovery;
     this.ui.checkOriginal.hidden = latest.commandRecovery?.actions.includes("check-original-outcome") !== true;
     this.ui.resumeOriginal.hidden = latest.commandRecovery?.actions.includes("resume-original-submission") !== true;
     this.ui.discard.hidden = !(this.dirty && this.blocked);
@@ -306,6 +316,7 @@ class BrowserUi {
 
   private action(work: () => Promise<void>) {
     if (this.busy) { this.ui.message.textContent = "Wait for the current action to finish."; return; }
+    this.clearOriginalOutcome();
     this.busy = true;
     this.document.body.setAttribute("aria-busy", "true");
     void work().catch(() => {
@@ -379,7 +390,11 @@ class BrowserUi {
     } else {
       const result = await active.resolveCommandOutcome(selection);
       if (stamp !== this.generation || !this.host.state().accessAllowed) { return; }
-      this.ui.message.textContent = originalOutcomeText(result);
+      if (this.recoverySelection?.noteId !== selection.noteId ||
+          this.recoverySelection?.requestId !== selection.requestId) { return; }
+      // Keep this explicit, read-only result separate from live note observations.
+      this.ui.originalOutcome.textContent = originalOutcomeText(result);
+      this.ui.originalOutcome.hidden = false;
     }
   }
 

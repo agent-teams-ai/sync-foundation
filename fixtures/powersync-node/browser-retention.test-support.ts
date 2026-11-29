@@ -264,13 +264,16 @@ async function recordOriginal(browser: CreatedBrowser, authority: NotesAuthority
   await rejectQueryOnce(context, authority, "outcome");
   await press(page, "check-original");
   await authDenied(page, noteId);
+  assert.equal(await page.locator("#original-outcome").isHidden(), true);
   assert.equal(await queueBytes(page), original);
   regrant(authority);
   await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.refreshCredentials(session), authority.session);
   await titleIs(page, "newer unsaved editor");
   await press(page, "check-original");
   await titleIs(page, "newer unsaved editor");
-  assert.ok((await page.locator("#message").innerText()).includes("Checking did not complete"));
+  const checked = page.locator("#original-outcome");
+  assert.equal(await checked.isVisible(), true);
+  assert.match(await checked.innerText(), /Original result found: committed\. Checking did not complete the queue\./u);
   assert.equal(await queueBytes(page), original);
   assert.equal(authority.attempts.get(requestId), 1, "Check only resolves the original result");
   return { noteId, requestId, original, ownerRows };
