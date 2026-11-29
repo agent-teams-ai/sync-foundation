@@ -47,7 +47,11 @@ export async function directRead(owner: NotesAuthorityTestHandle, id: string, se
   });
   assert.equal(response.status, 200);
   const value: unknown = await response.json();
-  return value;
+  if (value === null) { return null; }
+  assert.ok(typeof value === "object" && "title" in value && "revision" in value);
+  assert.equal(typeof value.title, "string");
+  assert.equal(typeof value.revision, "number");
+  return { title: value.title, revision: value.revision };
 }
 
 export async function directSend(owner: NotesAuthorityTestHandle, command: RenameIntent) {
