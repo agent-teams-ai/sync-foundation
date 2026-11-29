@@ -83,6 +83,18 @@ and the current PWA dependency closure are exercised. An all-purpose SyncClient
 that owns domains, auth, query caches and storage is rejected by accepted ownership,
 so it is not presented as a credible fourth alternative.
 
+The implemented candidate's measured source delta is larger than the initial
+reference-Host estimate: approximately 2,050 net physical TypeScript/HTML lines
+for the two feature implementations, browser Host, renderer and build adapter,
+930 for behavioral journeys, 26 for public SDK source and 16 for the packed
+qualification runner. These are `git diff --numstat` net counts against the
+accepted base, excluding docs, dependency locks, generated output and upstream
+patches. They include complete reference feature behavior, not merely SDK wiring.
+The additional code stays with the actual feature/Host owners; the shared SDK
+change remains its small typed structural refusal. This is the measured cost
+of the selected two-consumer/browser profile, not a required implementation size
+for each future consumer or a reason to introduce a generic feature framework.
+
 ## 3. Contracts before implementation
 
 The concrete [client contract record](../integration/offline-client-contracts.md)

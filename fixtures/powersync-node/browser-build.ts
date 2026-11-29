@@ -42,13 +42,13 @@ export async function buildBrowserReference(outDir: string, version: 1 | 2): Pro
     root: source,
     publicDir: false,
     logLevel: "warn",
-    define: { __SYNC_REFERENCE_VERSION__: String(version) },
+    define: { syncReferenceBuildVersion: String(version) },
     worker: { format: "es" },
     build: {
       outDir,
       emptyOutDir: true,
       assetsInlineLimit: 0,
-      rollupOptions: { input: join(source, "browser.html") },
+      rolldownOptions: { input: join(source, "browser.html") },
     },
     plugins: [VitePWA({
       strategies: "generateSW",
@@ -113,11 +113,6 @@ export async function serveBrowserReference(outDir: string, api: string) {
   });
   return {
     url: "http://127.0.0.1:4173/browser.html",
-    close: () => new Promise<void>((resolve, reject) => {
-      server.httpServer.closeAllConnections();
-      server.httpServer.close((error) => {
-        if (error === undefined) { resolve(); } else { reject(error); }
-      });
-    }),
+    close: () => server.close(),
   };
 }

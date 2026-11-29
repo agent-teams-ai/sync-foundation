@@ -12,13 +12,12 @@ interface ObservationScope {
   readonly remove: (subscription: NoteSubscription) => void;
 }
 
-/** Table notifications and connection status come from the native engine. */
+/** All batched native writes matter, including upload completion without a connection. */
 export function observeNote(
   database: CommonPowerSyncDatabase, access: NotesAccess,
   request: { readonly noteId: string; readonly changed: (value: NoteRead) => void },
   scope: ObservationScope,
 ): NoteSubscription {
-  const controller = new AbortController();
   let stopped = false;
   let stopping: Promise<void> | null = null;
   let serial = 0;
@@ -32,32 +31,21 @@ export function observeNote(
     }
   };
   const unwatchAccess = access.subscribe(() => { void publish(); });
-  const unwatchStatus = database.registerListener({ statusChanged: () => { void publish(); } });
-  const observing = (async () => {
-    try {
-      // Native table observation includes in-place text/status changes;
-      // watching only row IDs suppresses those changes as equal results.
-      for await (const change of database.onChange({
-        tables: ["notes", "note_drafts", "receipts"], triggerImmediate: true, signal: controller.signal,
-      })) { void change; await publish(); }
-    } catch {
-      if (visible()) {
-        request.changed({ kind: "unavailable", reason: scope.guard() ?? { code: "notes.storage-unavailable" } });
-      }
-    }
-  })();
+  // CommonPowerSyncDatabase.database and DBAdapterListener.tablesUpdated are
+  // public APIs. Observe native batches without depending on private table
+  // names. A receipt notification alone can precede transaction.complete().
+  const unwatchDatabase = database.database.registerListener({ tablesUpdated: () => { void publish(); } });
+  void publish();
   const subscription: NoteSubscription = {
     close() {
-      stopping ??= (async () => {
-        stopped = true;
-        const failures: unknown[] = [];
-        try { unwatchAccess(); } catch (error) { failures.push(error); }
-        try { unwatchStatus(); } catch (error) { failures.push(error); }
-        controller.abort();
-        scope.remove(subscription);
-        try { await observing; } catch (error) { failures.push(error); }
-        if (failures.length !== 0) { throw new AggregateError(failures, "Notes observation cleanup failed"); }
-      })();
+      if (stopping !== null) { return stopping; }
+      stopped = true;
+      const failures: unknown[] = [];
+      try { unwatchAccess(); } catch (error) { failures.push(error); }
+      try { unwatchDatabase(); } catch (error) { failures.push(error); }
+      scope.remove(subscription);
+      stopping = failures.length === 0 ? Promise.resolve()
+        : Promise.reject(new AggregateError(failures, "Notes observation cleanup failed"));
       return stopping;
     },
   };

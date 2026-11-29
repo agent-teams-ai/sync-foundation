@@ -1,0 +1,13 @@
+diff --git a/types.d.ts b/types.d.ts
+index feefe0ceebd20114f22ee130fffb6f6b3b78dcd1..202fbc85474e95700d5c2e8fce993a4cd8d2a36e 100644
+--- a/types.d.ts
++++ b/types.d.ts
+@@ -1,4 +1,8 @@
+ import './_version.js';
++/** Standard service-worker event shape, local to the build declarations. */
++interface ExtendableEvent extends Event {
++    waitUntil(promise: Promise<unknown>): void;
++}
+ export interface MapLikeObject {
+     [key: string]: any;
+ }

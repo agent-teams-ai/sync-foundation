@@ -148,7 +148,8 @@
           "live-module-updates",
           "@get-modular/resources",
           "@journeyapps/wa-sqlite",
-          "vite-plugin-pwa"
+          "vite-plugin-pwa",
+          "workbox-window"
         ],
         "builtins": [
           "node:assert/strict",

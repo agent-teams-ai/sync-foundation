@@ -1,7 +1,15 @@
-# First relational SDK qualification
+# Relational SDK and offline client qualification
 
-This is the bounded private TEST profile in [PR #1](https://github.com/agent-teams-ai/sync-foundation/pull/1).
-It qualifies an embedded library and disposable Hosts. Product adoption,
+The first private relational profile was delivered in
+[PR #1](https://github.com/agent-teams-ai/sync-foundation/pull/1).
+[PR #5](https://github.com/agent-teams-ai/sync-foundation/pull/5) extends it with
+feature-owned headless clients, durable authoring and a production-built offline
+web reference. Its [plan](../plans/offline-client-contracts-plan.md) and
+[quickstart](offline-client-quickstart.md) define the bounded candidate.
+Current-source execution and independent review remain required; the earlier
+profile's successful runs do not qualify the new implementation.
+
+This profile qualifies an embedded library and disposable Hosts. Product adoption,
 production operations and [public npm release](https://github.com/agent-teams-ai/sync-foundation/issues/2)
 are separate milestones. Read current exact-head CI results before claiming a
 successful qualification; a committed test is not its execution result.
@@ -16,7 +24,7 @@ Foundation dependency enters the portable package.
 | Command | Boundary exercised |
 | --- | --- |
 | `pnpm check:static` | Tool metadata, dev-only/registry checks, FMS/CMS, source coverage, strict TypeScript, typed lint and full Foundation checks |
-| `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, independent SQLite template Host and finite LMU join |
+| `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, Notes durable draft/admission/access journeys, independent SQLite Template authoring and finite LMU join |
 | `pnpm test:packed` | One SDK archive, isolated installation, unchanged registry graph, strict installed fixture compilation and the same native journeys |
 | `pnpm test:packed:services` | The same installed SDK with actual PostgreSQL/PowerSync and Chromium |
 | `pnpm check` | Complete static/native route plus installed PostgreSQL/PowerSync and Chromium journeys |
@@ -26,32 +34,55 @@ The full gate requires the disposable services in `fixtures/powersync-node/compo
 the exact service image and test JWT key configured by
 `.github/workflows/powersync-qualification.yml`, and its pinned Playwright
 Chromium. The workflow runs on the exact PR head and on resulting `main` pushes.
-Missing services or browser are not successful skips. Fresh app-shell,
-module-worker and WASM assets load online in this browser TEST profile, before
-the disconnected queue is inspected. During account switching, the original
-intent is enqueued offline and its database is closed first. Network access is
-then restored to open the other account's store; its empty projection, receipts
-and queue are checked before connecting that account. This qualifies pending
-queue isolation across account switches. Offline asset distribution is outside
-this profile.
+Missing services or browser are not successful skips. The browser profile now
+builds two real application versions and installs the first shell, database
+worker and WASM online. It then terminates the entire Chromium process and
+launches a new persistent context with network disabled before navigation.
+The same installed origin/profile must load its precached assets, reopen OPFS,
+read the retained draft and perform another durable save without an online
+asset warmup. First-ever installation still requires network. Credential and
+command responses are excluded from service-worker caching; PowerSync retains
+sole upload/retry ownership.
+
+The prompted v1-to-v2 update seals the old Host after local save and preserves
+pending commands without waiting for remote queue drain. The second build adds
+the supported nullable draft annotation field; the original command identity
+and newer draft survive the update and another offline process restart. Both
+build/precache identities and the completed browser journeys are retained in
+the qualification artifact. This supersedes PR #1's online-asset browser setup;
+it does not extend qualification to uninstalled URLs or arbitrary migrations.
 
 ## Independent expected results
 
 | Journey | Required observation |
 | --- | --- |
 | Local durability | The native SQLite queue retains the immutable command across reopen and real SIGKILL; interruption after a durable receipt but before queue completion still applies the original command once |
+| Durable authoring | Expected draft revision refuses late saves; repeated admission returns its original identity after lost local response, settlement and reopen; D1 settlement preserves a newer D2 draft |
+| Truthful observation | Durable draft, native pending work, receipt and projection remain distinct; queue completion alone updates available actions even while the network client is disconnected |
 | Bounded admission | Eight native pending commands, one per resource and 256 UTF-16 title code units; refusal preserves admitted bytes, and close/reopen/drain remain usable at capacity |
 | Saved versions | The known unversioned payload opens with the versioned schema; an unsupported future version refuses before submission and retains its original draft and queue entry |
+| Rejected local write | Real SQLite query-only/transaction rejection never reports a successful save or admission; previously committed input and the unsaved editor buffer remain distinguishable |
 | Remote acceptance | One PostgreSQL transaction persists the mutation and original request receipt; a deliberately lost acknowledgement causes a retry, never a second mutation |
 | Conflict and identity | Changed payload under the same request ID is rejected; stale revision retains the conflict draft; a following independent command still completes |
 | Scope and deletion | A disconnected write cannot regain revoked row ownership or resurrect deletion; foreign projections are absent |
 | Browser account switch | Two account stores in one browser partition keep projections, receipts and pending queues separate; only the original account uploads its retained intent |
+| Cached access | Known expiry/revocation blocks read/watch/export and authoring; a receiver 401/403 also invalidates the persisted lease, including failed opening; transport failure alone does not invent a revocation |
+| Installed web startup and update | Whole-process offline restart loads precached shell/worker/WASM; the actual prompted v1-to-v2 build transition preserves the saved draft and original pending identity |
 | Independent reuse | The note and separately authored template Hosts import the same installed SDK public exports; real GM admission rejects missing providers and incompatible contract revisions |
 | Finite replacement | New calls select B while A remains retained; A's continuation stays on A and its stale write is refused; B settles the same queue once; exact-instance cleanup preserves B and borrowed durable state |
 
 The template Host uses a separately owned SQLite command authority, while the
 note Host uses PostgreSQL and actual PowerSync replication. Two replicas of the
 note Host alone are not the independent-library-consumer evidence.
+
+Notes admits eight live drafts and eight pending commands. Its settled
+admission/receipt mappings are retained without a production retention bound;
+those two capacity limits must not be described as bounded lifetime storage.
+Template admits one mutable draft and eight retained creations. The reference
+profile does not qualify physical quota exhaustion, eviction recovery,
+long-offline retention, server restore or a production identity provider.
+Unknown remote revocation cannot immediately revoke a disconnected copy.
+Protected recovery uses the Host's current known access decision.
 
 `tools/check-packed.ts` creates one SDK archive, checks its installed `dist`
 bytes, rejects checkout symlinks/source leakage, and compares every unchanged
@@ -111,9 +142,13 @@ Its bounded reader recognizes the selected Foundation/FMS/Stack configuration
 and declared native command route without executing consumer code.
 
 Actual hosted bootstrap and native qualification results are recorded separately
-in [PR #1 checks](https://github.com/agent-teams-ai/sync-foundation/pull/1/checks),
-bound to the Sync source head. Read those results before claiming a successful
-run; installing the caller does not establish its execution result.
+in [PR #5 checks](https://github.com/agent-teams-ai/sync-foundation/pull/5/checks),
+bound to the candidate source head. The earlier
+[PR #1 checks](https://github.com/agent-teams-ai/sync-foundation/pull/1/checks)
+remain historical baseline evidence. Read the exact current run before claiming
+a successful qualification; installing the caller or committing a test does not
+establish its execution result. After normal merge, verify the resulting main
+commit and its own complete qualification artifact.
 
 The checker's `configured_not_qualified` result means configuration recognition.
 Central registration, managed Docs admission, required-check enforcement,

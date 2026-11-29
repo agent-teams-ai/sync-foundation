@@ -1,5 +1,5 @@
 import { PowerSyncDatabase, WASQLiteVFS } from "@powersync/web";
-import { registerSW } from "virtual:pwa-register";
+import { Workbox } from "workbox-window";
 import { createBrowserAccess } from "./browser-access.ts";
 import { mountBrowserUi } from "./browser-ui.ts";
 import { createNotesClient } from "./notes-client.ts";
@@ -10,8 +10,8 @@ import type { NotesClient } from "./notes-client.contracts.ts";
 
 export type { BrowserFixture } from "./browser-contracts.ts";
 
-declare const __SYNC_REFERENCE_VERSION__: 1 | 2;
-const version = __SYNC_REFERENCE_VERSION__;
+declare const syncReferenceBuildVersion: 1 | 2;
+const version = syncReferenceBuildVersion;
 const target = "sync-reference-target";
 const rememberedAccount = "sync-reference-last-account";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -43,9 +43,11 @@ class BrowserFailure extends Error {
 
 let scope: OpenScope | undefined;
 let opening = false;
+let openingGeneration = 0;
 let assetsReady = false;
 let updateAvailable = false;
 let registration: ServiceWorkerRegistration | undefined;
+let requestedWorker: ServiceWorker | undefined;
 let error: BrowserIssue | null = null;
 const listeners = new Set<(state: BrowserState) => void>();
 const actorOf = (account: BrowserAccount): CachedLease["actor"] => account === "owner" ? "fixture-owner" : "fixture-other";
@@ -114,7 +116,29 @@ function rememberLease(account: BrowserAccount, lease: CachedLease) {
   localStorage.setItem(rememberedAccount, account);
 }
 
-async function openScope(account: BrowserAccount, lease: CachedLease, session: string | undefined) {
+function invalidateLease(account: BrowserAccount) {
+  // Failed opening must not select another last-opened account.
+  localStorage.setItem(leaseKey(account), JSON.stringify({ actor: actorOf(account), target, expiresAt: 0 }));
+}
+
+function beginOpening(): number {
+  if (scope !== undefined || opening) { throw new Error("Close the current scope before opening another"); }
+  opening = true;
+  return ++openingGeneration;
+}
+
+function ownsOpening(generation: number): boolean {
+  return opening && scope === undefined && openingGeneration === generation;
+}
+
+function reportOpeningFailure(account: BrowserAccount, generation: number, failure: unknown) {
+  if (!ownsOpening(generation) || !(failure instanceof BrowserFailure)) { return; }
+  error = failure.code;
+  if (failure.code === "browser.access-denied") { invalidateLease(account); }
+  notify();
+}
+
+async function openScope(account: BrowserAccount, lease: CachedLease, session: string | undefined, generation: number) {
   const database = new PowerSyncDatabase({
     schema: createNotesSchema(version),
     database: {
@@ -127,6 +151,7 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
   let notes: NotesClient | undefined;
   try {
     await database.init();
+    if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
     notes = createNotesClient(database, access.access, { version });
     const noteId = localStorage.getItem(noteKey(account));
     rememberLease(account, lease);
@@ -137,7 +162,7 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
       credentialGeneration: 0, closing: false, closePromise: undefined };
     error = null;
     notify();
-  } catch {
+  } catch (failure) {
     if (scope?.database === database) {
       scope.closing = true;
       scope.stopStatus();
@@ -147,31 +172,33 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
     await notes?.close();
     access.close();
     await database.close();
-    fail("browser.storage-unavailable");
+    if (ownsOpening(generation)) { return fail("browser.storage-unavailable"); }
+    throw failure;
   }
 }
 
 async function open(account: BrowserAccount, session: string) {
-  if (scope !== undefined || opening) { throw new Error("Close the current scope before opening another"); }
-  opening = true;
-  try { await openScope(account, (await fetchCredentials(account, session)).lease, session); }
-  catch (failure) {
-    if (failure instanceof BrowserFailure) { error = failure.code; notify(); }
+  const generation = beginOpening();
+  try {
+    const result = await fetchCredentials(account, session);
+    if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
+    await openScope(account, result.lease, session, generation);
+  } catch (failure) {
+    reportOpeningFailure(account, generation, failure);
     throw failure;
   } finally { opening = false; }
 }
 
 async function openCached(account: BrowserAccount) {
-  if (scope !== undefined || opening) { throw new Error("Close the current scope before opening another"); }
-  opening = true;
+  const generation = beginOpening();
   try {
     const raw = localStorage.getItem(leaseKey(account));
     if (raw === null) { return fail("browser.cached-scope-unavailable"); }
     let value: unknown;
     try { value = JSON.parse(raw); } catch { return fail("browser.cached-scope-unavailable"); }
-    await openScope(account, parseLease(value, account), undefined);
+    await openScope(account, parseLease(value, account), undefined, generation);
   } catch (failure) {
-    if (failure instanceof BrowserFailure) { error = failure.code; notify(); }
+    reportOpeningFailure(account, generation, failure);
     throw failure;
   } finally { opening = false; }
 }
@@ -184,7 +211,7 @@ function revokeScope(owned: OpenScope, generation: number) {
   if (!ownsCredentials(owned, generation)) { return; }
   owned.credentialGeneration++;
   error = "browser.access-denied";
-  try { rememberLease(owned.account, { actor: actorOf(owned.account), target, expiresAt: 0 }); }
+  try { invalidateLease(owned.account); }
   finally {
     owned.session = undefined;
     owned.access.revoke();
@@ -227,6 +254,7 @@ async function refreshCredentials(session: string) {
 }
 
 async function close() {
+  openingGeneration++;
   const owned = scope;
   if (owned === undefined) { return; }
   if (owned.closePromise !== undefined) { return owned.closePromise; }
@@ -266,16 +294,33 @@ function scopeConnector(owned: OpenScope, session: string): PowerSyncBackendConn
   };
 }
 
-const updateServiceWorker = registerSW({
-  immediate: true,
-  onOfflineReady() { assetsReady = true; notify(); },
-  onNeedRefresh() { updateAvailable = true; notify(); },
-  onRegisteredSW(_url, value) {
+function registerShell(): Workbox | undefined {
+  if (!("serviceWorker" in navigator)) {
+    error = "browser.assets-unavailable";
+    notify();
+    return undefined;
+  }
+  const worker = new Workbox("/sw.js", { scope: "/", type: "classic" });
+  const offerUpdate = () => { updateAvailable = true; notify(); };
+  worker.addEventListener("installed", (event) => {
+    // Match the upstream prompt registration's external-update handling.
+    if (event.isUpdate === undefined && event.isExternal === true) { offerUpdate(); }
+    else if (event.isUpdate !== true && !updateAvailable) { assetsReady = true; notify(); }
+  });
+  worker.addEventListener("waiting", offerUpdate);
+  worker.addEventListener("controlling", () => {
+    // A first install or another tab's activation cannot discard this editor.
+    if (navigator.serviceWorker.controller === requestedWorker) { globalThis.location.reload(); }
+  });
+  void worker.register({ immediate: true }).then((value) => {
     registration = value;
     if (value?.active !== undefined && value.active !== null) { assetsReady = true; notify(); }
-  },
-  onRegisterError() { error = "browser.assets-unavailable"; notify(); },
-});
+    return value;
+  }).catch(() => { error = "browser.assets-unavailable"; notify(); });
+  return worker;
+}
+
+const workbox = registerShell();
 
 async function restore() {
   try {
@@ -299,8 +344,9 @@ const syncFixture: BrowserFixture = {
     const owned = current();
     if (owned.session === undefined) { return fail("browser.credentials-unavailable"); }
     await refreshCredentials(owned.session);
-    if (scope !== owned || owned.closing || owned.session === undefined) { throw new Error("Scope closed before connection"); }
-    await owned.database.connect(scopeConnector(owned, owned.session));
+    const session = current().session;
+    if (scope !== owned || owned.closing || session === undefined) { throw new Error("Scope closed before connection"); }
+    await owned.database.connect(scopeConnector(owned, session));
     notify();
   },
   async disconnect() { await current().database.disconnect(); notify(); },
@@ -313,15 +359,20 @@ const syncFixture: BrowserFixture = {
     notify();
   },
   async checkForUpdate() {
-    if (registration === undefined) { return fail("browser.update-unavailable"); }
-    await registration.update();
+    if (registration === undefined || workbox === undefined) { return fail("browser.update-unavailable"); }
+    await workbox.update();
   },
   async applyUpdate() {
-    if (!updateAvailable || registration?.waiting === null || registration?.waiting === undefined) {
+    const waiting = registration?.waiting;
+    if (!updateAvailable || workbox === undefined || waiting === null || waiting === undefined) {
       return fail("browser.update-unavailable");
     }
-    if (scope !== undefined) { await close(); }
-    await updateServiceWorker();
+    await close();
+    if (registration?.waiting !== waiting || waiting.state !== "installed") {
+      return fail("browser.update-unavailable");
+    }
+    requestedWorker = waiting;
+    workbox.messageSkipWaiting();
   },
   advanceClock(milliseconds) { current().access.advanceClock(milliseconds); notify(); },
   async enqueue(intent) { await enqueue(current().database, intent); },

@@ -1,4 +1,4 @@
-# Native PowerSync qualification candidate
+# Native and installed-web PowerSync qualification
 
 This disposable fixture combines the upstream SQLite queue, a PostgreSQL command
 receipt transaction, an HTTP authority and self-hosted PowerSync. It is a test
@@ -8,15 +8,20 @@ The existing test routes exercise four independent boundaries:
 
 - `test`: queue reopening, unknown outcome retention, actual `SIGKILL` after
   committed enqueue, bounded native queue admission, saved schema compatibility,
-  recovery between durable receipt and queue completion, and a separately wired
-  template Host using Get Modular and a native SQLite authority.
+  recovery between durable receipt and queue completion, Notes draft CAS and
+  immutable repeated admission, rejected local commits, current-access
+  observation, and a separately wired Template authoring Host using Get Modular
+  and a native SQLite authority.
 - `test:replication`: two real replicas converge after a lost post-commit
   acknowledgement; a changed payload cannot reuse the request identity; a
   terminal revision conflict permits following work; offline commands cannot
   regain revoked ownership or resurrect a deleted row.
-- `test:browser`: real Chromium OPFS reopening and authenticated stream isolation;
-  switching accounts in one browser storage partition retains each account's
-  queue, receipts and projection separately.
+- `test:browser`: actual production builds, installed shell/worker/WASM precache,
+  whole-process Chromium restart with network disabled before navigation,
+  durable draft recovery, prompted v1-to-v2 update, rejected storage writes,
+  explicit conflict resolution, timed expiry/revocation and authenticated stream
+  isolation. Switching accounts in one browser storage partition retains each
+  account's queue, receipts and projection separately.
 - The repository's packed/LMU routes exercise artifact installation and finite
   compatible replacement separately from the PowerSync network session.
 
@@ -28,6 +33,16 @@ integer revision and 256 UTF-16 title code units. Saturation or a refused second
 command for the same resource
 preserves already admitted work and leaves queue inspection, close/reopen and
 upload drain available; no parallel queue or retry scheduler is added.
+
+The feature-owned `NotesClient` keeps local draft revision, original admission,
+terminal receipt and observed projection distinct. Saving D2 while D1 is pending
+does not edit D1's payload; D1 settlement cannot delete or rebase D2. Repeating
+the same admitted draft revision returns its original request identity after
+settlement and reopen. A native queue-completion notification updates available
+actions without requiring a network status event. Notes permits eight live
+drafts, while retained settled receipt/admission history is not bounded by that
+limit. Template independently owns a create-only contract, one mutable draft and
+eight retained creations. Neither feature API is a universal SDK domain model.
 
 New native command payloads store schema version 1. The only supported legacy
 shape has the same validated fields with an absent/null version; actual saved
@@ -50,8 +65,20 @@ Its prototype methods match the pinned
 There is no runtime shim, `any`, or `skipLibCheck`; remove this fixture declaration
 when the upstream package supplies it.
 
-Process termination is distinct from power loss and disk corruption. Browser
-reopening does not claim offline app-shell caching, eviction recovery, mobile
-support or isolation against a malicious Host. Row ownership is the disposable
-receiver's access grant; the tests do not certify a production identity provider.
-Report actual Node/PostgreSQL/Chromium results and central admission separately.
+The browser must first install the application online. Its finite Workbox
+precache contains the emitted shell, database worker and WASM; it has no runtime
+cache for credential/command responses and no second background upload queue.
+Offline restart reuses the installed persistent profile. The supported update
+is an actual v1-to-v2 build/schema transition, not an arbitrary migration claim.
+The Host fences closing/opening and credential generations. Known expiry or
+receiver denial blocks protected facade access across reopen; a failed network
+request alone does not revoke a still-valid cached lease. TEST credentials are
+memory-only, and the cached scope/expiry record is a cooperative local policy.
+
+Process termination is distinct from power loss and disk corruption. Eviction
+recovery, hostile device owners, mobile and multiple-tab writers are outside the
+profile. Row ownership is the disposable receiver's access grant; the tests do
+not certify a production identity provider. Report actual current-source
+Node/PostgreSQL/Chromium results and central admission separately. See the
+[qualification record](../../docs/integration/qualification.md) and
+[developer quickstart](../../docs/integration/offline-client-quickstart.md).

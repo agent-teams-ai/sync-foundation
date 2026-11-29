@@ -13,3 +13,8 @@ packageExtensions:
   "@powersync/shared-internals@1.6.0":
     dependencies:
       cross-fetch: 4.1.0
+patchedDependencies:
+  sharp-ico@0.1.5: patches/sharp-ico@0.1.5.patch
+  unconfig@7.5.0: patches/unconfig@7.5.0.patch
+  workbox-core@7.4.1: patches/workbox-core@7.4.1.patch
+  workbox-expiration@7.4.1: patches/workbox-expiration@7.4.1.patch

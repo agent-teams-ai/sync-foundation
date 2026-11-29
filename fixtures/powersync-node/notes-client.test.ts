@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import type { CommonPowerSyncDatabase } from "@powersync/common";
+import { createPowerSyncUploader } from "@agent-teams/sync-foundation/powersync";
+import { uploadOptions } from "./notes.ts";
 import { openClient, uploadOne } from "./client.ts";
 import { createNotesClient } from "./notes-client.ts";
 import type { DraftAdmission, NoteRead, NotesAccess } from "./notes-client.contracts.ts";
@@ -34,7 +36,7 @@ function available(result: NoteRead) {
   return result.value;
 }
 
-await test("headless authoring preserves a newer draft and one original admission through lost responses and reopen", async () => {
+await test("headless authoring preserves a newer draft and one original admission through lost responses and reopen", { timeout: 30_000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), "notes-authoring-"));
   const filename = join(root, "client.sqlite");
   const owner = new DatabaseSync(join(root, "owner.sqlite"));
@@ -85,7 +87,35 @@ await test("headless authoring preserves a newer draft and one original admissio
     };
     await assert.rejects(uploadOne(database, submit), /lost owner acknowledgement/);
     assert.equal(available(await notes.read(id)).submission?.state, "pending-or-unknown");
-    await uploadOne(database, submit);
+    const receiptVisible = Promise.withResolvers<NoteRead>();
+    const nextDraftEnabled = Promise.withResolvers<NoteRead>();
+    const allowCompletion = Promise.withResolvers<void>();
+    const observation = notes.watch(id, (value) => {
+      if (value.kind === "available" && value.value.submission?.state === "committed") {
+        if (value.value.reason?.code === "notes.pending-command") { receiptVisible.resolve(value); }
+        if (value.value.actions.includes("submit")) { nextDraftEnabled.resolve(value); }
+      }
+    });
+    const options = uploadOptions(submit);
+    const uploading = createPowerSyncUploader({
+      ...options,
+      async persistReceipt(store, command, status) {
+        await options.persistReceipt(store, command, status);
+        // Hold the native transaction pending until its earlier receipt event
+        // has actually been observed. Completion must produce a fresh view.
+        await allowCompletion.promise;
+      },
+    })(database);
+    try {
+      assert.equal(database.currentStatus.connected, false);
+      assert.equal(available(await receiptVisible.promise).actions.includes("submit"), false);
+      allowCompletion.resolve();
+      await uploading;
+      assert.equal(available(await nextDraftEnabled.promise).draft?.title, "newer retained text");
+    } finally {
+      allowCompletion.resolve();
+      await observation.close();
+    }
     assert.equal(await database.getNextCrudTransaction(), null);
     const accepted = available(await notes.read(id));
     assert.ok(accepted.submission !== null && accepted.draft !== null);

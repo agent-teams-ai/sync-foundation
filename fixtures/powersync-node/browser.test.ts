@@ -214,7 +214,7 @@ async function recoveryJourney(scenario: BrowserScenario, original: QueuedComman
   await press(page, "save-draft");
   const repaired = await view(page, scenario.noteId);
   assert.equal(repaired.draft?.title, "recoverable unsaved text");
-  assert.equal(repaired.draft?.revision, 5);
+  assert.equal(repaired.draft.revision, 5);
   const upgraded: unknown = JSON.parse(await exported(page, scenario.noteId));
   assert.deepEqual(upgraded, {
     format: "notes-draft-v1", sourceFormatVersion: 2, complete: true,
@@ -253,7 +253,7 @@ async function settlementJourney(scenario: BrowserScenario, original: QueuedComm
   const value = await view(page, scenario.noteId);
   assert.equal(value.submission?.observation, "observed");
   assert.equal(value.draft?.title, "v2 draft after recovery");
-  assert.equal(value.draft?.baseRevision, 1, "newer draft is not silently rebased by the old ACK");
+  assert.equal(value.draft.baseRevision, 1, "newer draft is not silently rebased by the old ACK");
   assert.deepEqual(await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client()
     .submitDraft({ noteId: id, draftRevision: 1 }), scenario.noteId),
   { kind: "admitted", requestId: original.requestId, repeated: true });
@@ -279,6 +279,44 @@ async function settlementJourney(scenario: BrowserScenario, original: QueuedComm
   assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [scenario.noteId])).rows,
     [{ title: "v2 draft after recovery", revision: 4 }]);
   scenario.completed.push("lost ACK idempotency, retained newer draft and explicit conflict resolution");
+}
+
+async function refusedOpenCannotRestoreLease(scenario: BrowserScenario) {
+  const page = scenario.page;
+  const before = await exported(page, scenario.noteId);
+  await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.refreshCredentials(session), scenario.ownerSession);
+  assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.state().accessAllowed), true);
+  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
+  await scenario.owner.setOffline(true);
+  const unknown = await page.evaluate(async (session) => {
+    const fixture = (globalThis as BrowserGlobal).syncFixture;
+    try { await fixture.open("owner", session); return null; }
+    catch { return fixture.state().error; }
+  }, scenario.ownerSession);
+  assert.equal(unknown, "browser.credentials-unavailable");
+  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.openCached("owner"));
+  assert.equal(await exported(page, scenario.noteId), before, "network failure does not revoke a valid cached lease");
+  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
+  await scenario.owner.setOffline(false);
+  scenario.authority.setSessionAccess(scenario.ownerSession, { allowed: false });
+  const refused = await page.evaluate(async (session) => {
+    const fixture = (globalThis as BrowserGlobal).syncFixture;
+    try { await fixture.open("owner", session); return false; }
+    catch { return fixture.state().error === "browser.access-denied" && fixture.state().account === null; }
+  }, scenario.ownerSession);
+  assert.equal(refused, true);
+  await scenario.owner.setOffline(true);
+  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.openCached("owner"));
+  assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.state().accessAllowed), false);
+  assert.deepEqual(await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client().read(id), scenario.noteId),
+    { kind: "unavailable", reason: { code: "notes.access-expired" } });
+  assert.deepEqual(await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client().exportDraft(id), scenario.noteId),
+    { kind: "refused", reason: { code: "notes.access-expired" } });
+  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
+  scenario.authority.setSessionAccess(scenario.ownerSession, { allowed: true, expiresAt: Date.now() + 30 * 60_000 });
+  await scenario.owner.setOffline(false);
+  await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.open("owner", session), scenario.ownerSession);
+  assert.equal(await exported(page, scenario.noteId), before, "failed opening invalidates access without deleting the draft");
 }
 
 async function accessJourney(scenario: BrowserScenario) {
@@ -350,7 +388,8 @@ async function accessJourney(scenario: BrowserScenario) {
   await waitReceipt(page, admitted.requestId, "committed");
   await waitProjection(page, scenario.noteId, 5);
   await drained(page);
-  scenario.completed.push("timed expiry, explicit editor discard, same-actor rotation, upload403 invalidation and denied cold reopen");
+  await refusedOpenCannotRestoreLease(scenario);
+  scenario.completed.push("timed expiry, explicit editor discard, rotation, upload403 and open403 invalidation across offline reopen");
 }
 
 async function isolationJourney(scenario: BrowserScenario) {

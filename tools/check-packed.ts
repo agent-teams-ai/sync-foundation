@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 
 const sdk = "@agent-teams/sync-foundation";
@@ -102,6 +102,21 @@ async function installedHosts(root: string, archivePath: string, archiveBytes: U
   manifest.dependencies = { ...dependencies, [sdk]: "file:" + archivePath };
   await writeFile(join(fixture, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   const original = await lockAt(workspace);
+  const configuration: unknown = parse(await readFile(join(workspace, "pnpm-workspace.yaml"), "utf8"));
+  const patches = record(record(configuration).patchedDependencies ?? {});
+  assert.deepEqual(Object.keys(patches).toSorted(), Object.keys(record(original.patchedDependencies ?? {})).toSorted(),
+    "declared patch paths and native locked patch identities must agree");
+  const dependencyPatchInputs: Record<string, string> = {};
+  for (const path of Object.values(patches)) {
+    assert.ok(typeof path === "string" && path.startsWith("patches/") && !path.split("/").includes(".."),
+      "dependency patches must be retained repository files");
+    const source = join(workspace, path);
+    assert.equal(await realpath(source), source, "dependency patches must not redirect outside the checkout");
+    const bytes = await readFile(source);
+    dependencyPatchInputs[path] = digest(bytes);
+    await mkdir(dirname(join(host, path)), { recursive: true });
+    await writeFile(join(host, path), bytes);
+  }
   // pnpm can retain a stale link: resolution when only its specifier changes.
   // Invalidate just that replaced workspace edge before deriving the file edge.
   const importers = without(record(original.importers), ["packages/sync-foundation"]);
@@ -138,6 +153,7 @@ async function installedHosts(root: string, archivePath: string, archiveBytes: U
     installedLockSha256: digest(frozenLock),
     runnerSha256: digest(await readFile(import.meta.filename)),
     fixtureInputs,
+    dependencyPatchInputs,
     nodeVersion: process.versions.node,
     archiveSha256: digest(archiveBytes),
     archiveBytes: archiveBytes.byteLength,

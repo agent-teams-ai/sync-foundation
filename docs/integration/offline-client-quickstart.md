@@ -22,6 +22,12 @@ reviewed private archive and frozen consumer lock through the
 still [#2](https://github.com/agent-teams-ai/sync-foundation/issues/2).
 Do not substitute a mutable branch or a guessed published package version.
 
+The reference implementation includes domain SQL, durable authoring, access,
+rendering and qualification setup. Its measured footprint is recorded in the
+[delivery plan](../plans/offline-client-contracts-plan.md#compared-delivery-shapes).
+Those complete reference features remain separate from the small public SDK;
+an adopting feature supplies its own existing owner contracts and storage.
+
 ## 2. Wire the owner, then render its feature contract
 
 1. The Host opens one durable database for the captured principal and Target.
