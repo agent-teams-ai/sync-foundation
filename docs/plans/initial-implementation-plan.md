@@ -5,6 +5,8 @@ qualification continued on 2026-11-28. The original design checkpoint below is h
 See [current qualification](../integration/qualification.md) for the private
 package, executable journeys and exact evidence boundaries. Production
 admission, benchmarks, npm publication and product adoption remain separate.
+The owner-authorized [offline client contracts follow-through](offline-client-contracts-plan.md)
+owns the next contract, onboarding and usable offline reference-Host delivery.
 
 Owner goal: all new Agent Teams products can be designed offline-ready now;
 use one reusable, modular frontend/backend foundation and existing OSS engines.
