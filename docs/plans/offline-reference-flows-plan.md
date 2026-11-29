@@ -34,12 +34,14 @@ The useful gaps for disposable TEST infrastructure are:
 | D7-A | Three native replicas: two edit the same observed revision offline, a third observes; reconnect both with deliberately lost ACK | SQL one committed and one conflict, original request identities, one revision increment, exact conflict text, empty FIFOs, three actual synced projections |
 | D7-B | Offline bounded burst, close/reopen, reject ninth command, restore connectivity and drain | Original eight command IDs, no ninth effect, all eight SQL receipts and final revisions, second-device convergence, observed elapsed time (not a production capacity guarantee) |
 | D7-C | Actual pg_dump/pg_restore plus separate disposable fresh PowerSync service/storage and clean projection client; old unknown queue custody stays separate | Real PG snapshot digest; new projection reflects restored rows only; no foreign rows; later authorized PG change observed; no upload from clean read-only client; D6 old queue remains held and its bytes unchanged |
+| D7-E | Two separately installed Chromium editors submit conflicting offline drafts and explicitly reconcile through the existing UI | Original request IDs, one winner, retained loser input, explicit new resolution, both real projections at revision 3 |
 | D7-D | Test evidence integrated in existing packed service route | Exact source SHA, scenario outcomes/observed metrics, fixture hashes, native/browser/restore inherited gates and both SBOMs. No new CI lane or dependency unless demonstrated necessary |
 
 The existing reference frontend already exercises offline, update, lost ACK,
 account expiry/rotation, access denial, current/late response fencing and
-query-only SQLite failure. Keep its real browser route required. Add frontend
-scenarios only for uncovered visible behavior, not to inflate the test count.
+query-only SQLite failure. Keep its real browser route required. D7-E adds the missing cross-device UX: competing user edits originate from two
+actual independent browsers, then one user explicitly resolves the conflict.
+Do not add duplicates solely to inflate the test count.
 Fully-local mode uses the existing portable and independent Template
 consumer evidence; an artificial cloud login is not a prerequisite there.
 Physical device eviction, multi-tab concurrent writers and hostile local

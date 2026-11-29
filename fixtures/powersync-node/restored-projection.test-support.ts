@@ -87,18 +87,19 @@ async function cleanReadReplica(directory: string, name: string, api: string, se
 
 /** A separate, newly provisioned read-only projection from actual restored PG.
  * No rebinding or mutation of the old held native store is performed. */
-export async function qualifyRestoredProjection(t: TestContext, store: RestoredStore, signingKey: Uint8Array,
-  options: NotesAuthorityOptions, cleanup: Cleanup) {
+export async function qualifyRestoredProjection(t: TestContext, store: RestoredStore,
+  input: { readonly signingKey: Uint8Array; readonly authority: NotesAuthorityOptions; readonly snapshotSha256: string }, cleanup: Cleanup) {
   const directory = await mkdtemp(join(tmpdir(), "sync-restored-projection-"));
   cleanup.push(() => rm(directory, { recursive: true, force: true }));
   const hidden = randomUUID();
   const added = randomUUID();
   await store.restored.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-other', 'foreign restore row', 1)", [hidden]);
-  const expected = (await store.restored.query("SELECT id, title, revision FROM notes WHERE owner_id = 'fixture-owner' ORDER BY id")).rows;
+  const expected = (await store.restored.query<{ id: string; title: string; revision: number }>(
+    "SELECT id, title, revision FROM notes WHERE owner_id = 'fixture-owner' ORDER BY id")).rows;
   assert.ok(expected.length > 0);
   const started = performance.now();
   await startFreshProjectionService(store, directory, cleanup);
-  const owner = await startAuthority(store.restored, endpoint, signingKey, options);
+  const owner = await startAuthority(store.restored, endpoint, input.signingKey, input.authority);
   cleanup.push(() => owner.close());
   const a = await cleanReadReplica(directory, "restored-owner", owner.api, owner.session, cleanup);
   const b = await cleanReadReplica(directory, "restored-other", owner.api, owner.otherSession, cleanup);
@@ -120,7 +121,8 @@ export async function qualifyRestoredProjection(t: TestContext, store: RestoredS
   assert.equal(await b.getNextCrudTransaction(), null);
   assert.equal(owner.attempts.size, 0);
   await flowEvidence(t, "restored-fresh-projection", {
-    restoredDatabase: store.restoredName, profile: "fresh-read-only", ownerRows: expected.length, foreignRows: 1,
+    restoredDatabase: store.restoredName, snapshotSha256: input.snapshotSha256,
+    profile: "fresh-read-only", ownerRows: expected.length, foreignRows: 1,
     actualPostRestoreInsertAndDelete: true, forwardedCommands: 0, image, elapsedMs: Math.round(performance.now() - started),
     oldQueueRebound: false, automaticContinuity: false,
   });

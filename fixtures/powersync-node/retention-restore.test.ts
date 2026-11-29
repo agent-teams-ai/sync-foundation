@@ -439,8 +439,9 @@ await test("actual PG snapshot restore fences an unknown original and retains dr
     const originals = await acceptOriginalsAndSnapshot(journey);
     const fresh = await qualifyRetentionBoundaries(journey, originals);
     const restored = await restoreOwnerAndHoldOriginal(journey, originals, fresh);
-    await qualifyRestoredProjection(t, setup, journey.signingKey, {
-      recovery: { targetId: journey.binding.targetId, clock: journey.time.clock, policy },
+    await qualifyRestoredProjection(t, setup, {
+      signingKey: journey.signingKey, snapshotSha256: originals.snapshotSha256,
+      authority: { recovery: { targetId: journey.binding.targetId, clock: journey.time.clock, policy } },
     }, cleanup);
     assert.deepEqual((await original(restored.q.database)).bytes, originals.qOriginal.bytes,
       "fresh restored projection does not rebind or drain the original held queue");

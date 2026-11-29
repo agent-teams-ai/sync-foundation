@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { eventually } from "./replication.test-support.ts";
+import { flowEvidence } from "./reference-flows.test-support.ts";
 import { test } from "node:test";
 import { Pool } from "pg";
 import { chromium } from "playwright";
@@ -35,15 +36,6 @@ interface BrowserScenario extends BrowserResources {
   page: Page;
   ownerSession: string;
   restarts: number;
-}
-
-async function eventually(predicate: () => Promise<boolean>, label: string) {
-  const deadline = Date.now() + 90_000;
-  while (Date.now() < deadline) {
-    if (await predicate()) { return; }
-    await sleep(250);
-  }
-  throw new Error("Timed out: " + label);
 }
 
 async function launch(resources: BrowserResources, profile: string, offline: boolean) {
@@ -438,6 +430,72 @@ async function isolationJourney(scenario: BrowserScenario) {
   scenario.completed.push("independent owner isolation, business denial and offline account switch with pending queue");
 }
 
+async function offlineEditor(scenario: BrowserScenario, noteId: string, title: string, name: string) {
+  const context = await launch(scenario, join(scenario.directory, name), false);
+  const page = await openPage(context, scenario, scenario.url);
+  await page.getByLabel("Test session").fill(scenario.ownerSession);
+  await press(page, "open-account");
+  await press(page, "connect");
+  await waitProjection(page, noteId, 1);
+  await page.getByLabel("Note ID").fill(noteId);
+  await press(page, "select-note");
+  await press(page, "disconnect");
+  await context.setOffline(true);
+  await saveTitle(page, title);
+  await press(page, "send-draft");
+  const submission = (await view(page, noteId)).submission;
+  assert.ok(submission !== null);
+  assert.equal(submission.state, "pending-or-unknown");
+  assert.equal(scenario.authority.attempts.has(submission.requestId), false);
+  return { context, page, title, requestId: submission.requestId };
+}
+
+async function concurrentEditorJourney(t: Parameters<typeof flowEvidence>[0], scenario: BrowserScenario) {
+  const noteId = randomUUID();
+  await scenario.pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'shared browser original', 1)", [noteId]);
+  const a = await offlineEditor(scenario, noteId, "browser A offline", "concurrent-a");
+  const b = await offlineEditor(scenario, noteId, "browser B offline", "concurrent-b");
+  assert.notEqual(a.requestId, b.requestId);
+  scenario.authority.loseNextAcknowledgement();
+  await Promise.all([a, b].map(async (editor) => {
+    await editor.context.setOffline(false);
+    await press(editor.page, "connect");
+    await drained(editor.page);
+    await waitProjection(editor.page, noteId, 2);
+  }));
+  const rows = (await scenario.pool.query<{ request_id: string; status: string }>(
+    "SELECT request_id, status FROM command_receipts WHERE actor = 'fixture-owner' AND request_id = ANY($1::uuid[])",
+    [[a.requestId, b.requestId]])).rows;
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((row) => row.status).toSorted(), ["committed", "conflict"]);
+  const winner = rows.some((row) => row.request_id === a.requestId && row.status === "committed") ? a : b;
+  const loser = winner === a ? b : a;
+  assert.ok((scenario.authority.attempts.get(winner.requestId) ?? 0) >= 2);
+  await waitReceipt(loser.page, loser.requestId, "conflict");
+  await loser.page.locator("#resolve-conflict").waitFor({ state: "visible" });
+  assert.equal(await loser.page.getByLabel("Title", { exact: true }).inputValue(), loser.title);
+  assert.equal((await view(loser.page, noteId)).draft?.title, loser.title);
+  await press(loser.page, "resolve-conflict");
+  const resolution = (await view(loser.page, noteId)).submission;
+  assert.ok(resolution !== null);
+  assert.notEqual(resolution.requestId, loser.requestId);
+  await waitReceipt(loser.page, resolution.requestId, "committed");
+  await drained(loser.page);
+  await Promise.all([a, b].map((editor) => waitProjection(editor.page, noteId, 3)));
+  assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
+    [{ title: loser.title, revision: 3 }]);
+  await waitReceipt(loser.page, loser.requestId, "conflict");
+  await flowEvidence(t, "browser-concurrent-editors", {
+    originalRequests: [a.requestId, b.requestId], winner: winner.requestId, conflict: loser.requestId,
+    resolution: resolution.requestId, finalRevision: 3, independentChromiumProfiles: 2,
+  });
+  await Promise.all([a, b].map(async (editor) => {
+    await editor.page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
+    await editor.context.close();
+  }));
+  scenario.completed.push("two independent offline Chromium editors, lost ACK, explicit conflict resolution and convergence");
+}
+
 async function inspectCacheAndSecrets(scenario: BrowserScenario) {
   const cached = await scenario.page.evaluate(async () => {
     const urls: string[] = [];
@@ -505,6 +563,7 @@ await test("production Chromium app preserves offline work across process restar
     t.diagnostic(scenario.completed.at(-1) ?? "current access");
     await isolationJourney(scenario);
     await inspectCacheAndSecrets(scenario);
+    await concurrentEditorJourney(t, scenario);
     assert.deepEqual(resources.pageErrors, [], "no unhandled browser application errors");
     assert.equal(scenario.restarts, 3);
     if (scenario.output !== undefined) {

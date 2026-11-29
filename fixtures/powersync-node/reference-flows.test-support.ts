@@ -36,7 +36,7 @@ export async function serviceFixture(t: TestContext) {
   const transport = connector(authority.api, authority.session);
   return {
     pool, authority, transport,
-    async device(name: string) {
+    device: async (name: string) => {
       const database = await openClient(join(root, name + ".sqlite"));
       const notes = createNotesClient(database, access);
       const close = async () => {
