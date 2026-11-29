@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { enqueue } from "./notes.ts";
 import { eventually, flowEvidence } from "./replication.test-support.ts";
-import { observeRevision, queueIds, serviceFixture } from "./reference-flows.test-support.ts";
+import { observeRevision, queuedEntries, queueIds, serviceFixture } from "./reference-flows.test-support.ts";
 import type { ServiceDevice } from "./reference-flows.test-support.ts";
 
 async function saveOffline(device: ServiceDevice, noteId: string, title: string) {
@@ -73,11 +73,22 @@ await test("bounded offline burst survives cold reopen and drains with no ninth 
   for (const item of admitted) { await enqueue(writer.database, item); }
   const expected = admitted.map((item) => item.requestId);
   assert.deepEqual(await queueIds(writer), expected);
+  const originalEntries = await queuedEntries(writer);
+  assert.equal(originalEntries.length, 8);
+  for (const [index, item] of admitted.entries()) {
+    const entry = originalEntries[index];
+    assert.ok(entry !== undefined);
+    assert.equal(entry.id, item.requestId);
+    assert.equal(entry.table, "command_intents");
+    assert.equal(entry.opData?.note_id, item.noteId);
+    assert.equal(entry.opData?.expected_revision, item.expectedRevision);
+    assert.equal(entry.opData?.title, item.title);
+  }
   await assert.rejects(enqueue(writer.database, excess), /queue is full/u);
-  assert.deepEqual(await queueIds(writer), expected);
+  assert.deepEqual(await queuedEntries(writer), originalEntries);
   await writer.close();
   const reopened = await device("burst");
-  assert.deepEqual(await queueIds(reopened), expected);
+  assert.deepEqual(await queuedEntries(reopened), originalEntries);
   assert.equal((await reopened.database.getUploadQueueStats()).count, 8);
   assert.equal(authority.attempts.size, 0);
   const observer = await device("burst-observer");
@@ -101,5 +112,5 @@ await test("bounded offline burst survives cold reopen and drains with no ninth 
   assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [excess.noteId])).rows,
     [{ title: "burst original", revision: 1 }]);
   await flowEvidence(t, "offline-bounded-burst", { admitted: expected, refused: excess.requestId,
-    receipts: receipts.length, queueAfterDrain: 0, replicas: 2, elapsedMs: Math.round(performance.now() - started) });
+    receipts: receipts.length, queueAfterDrain: 0, preservedOriginalEntries: originalEntries.length, replicas: 2, elapsedMs: Math.round(performance.now() - started) });
 });

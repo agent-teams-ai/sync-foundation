@@ -57,7 +57,11 @@ export async function observeRevision(device: ServiceDevice, noteId: string, rev
   "replicated revision " + String(revision));
 }
 
-export async function queueIds(device: ServiceDevice) {
+export async function queuedEntries(device: ServiceDevice) {
   const batch = await device.database.getCrudBatch(8);
-  return batch?.crud.map((entry) => entry.id) ?? [];
+  return batch?.crud.map((entry) => ({ id: entry.id, table: entry.table, op: entry.op, opData: entry.opData })) ?? [];
+}
+
+export async function queueIds(device: ServiceDevice) {
+  return (await queuedEntries(device)).map((entry) => entry.id);
 }

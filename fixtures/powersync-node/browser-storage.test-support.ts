@@ -68,3 +68,15 @@ export async function clearDisposableOrigin(context: BrowserContext, page: Page)
   }, probeFile);
   assert.equal(erased, true, "the old origin file no longer exists");
 }
+
+/** Read the actual saved export, not a duplicate of the originally typed input. */
+export function readExportedTitle(text: string, noteId: string): string {
+  const value: unknown = JSON.parse(text);
+  assert.ok(typeof value === "object" && value !== null);
+  assert.ok("format" in value && "complete" in value && "noteId" in value && "title" in value);
+  assert.equal(value.format, "notes-draft-v1");
+  assert.equal(value.complete, true);
+  assert.equal(value.noteId, noteId);
+  assert.equal(typeof value.title, "string");
+  return value.title;
+}

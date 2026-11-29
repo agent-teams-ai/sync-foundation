@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import type { Pool } from "pg";
 import type { NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
-import { clearDisposableOrigin, originQuotaJourney } from "./browser-storage.test-support.ts";
+import { clearDisposableOrigin, originQuotaJourney, readExportedTitle } from "./browser-storage.test-support.ts";
 import { drained, launch, openPage, saveTitle, view, waitProjection, waitReceipt } from "./browser-flow.test-support.ts";
 import type { BrowserResources } from "./browser-flow.test-support.ts";
 import { exported, press, queueBytes } from "./browser-recovery.test-support.ts";
@@ -71,7 +71,10 @@ export async function concurrentEditorJourney(t: TestContext, scenario: EditorSc
   assert.notEqual(resolution.requestId, loser.requestId);
   await waitReceipt(loser.page, resolution.requestId, "committed");
   await drained(loser.page);
-  await Promise.all([a, b].map((editor) => waitProjection(editor.page, noteId, 3)));
+  await Promise.all([a, b].map(async (editor) => {
+    await waitProjection(editor.page, noteId, 3);
+    assert.deepEqual((await view(editor.page, noteId)).projection, { title: loser.title, revision: 3 });
+  }));
   assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
     [{ title: loser.title, revision: 3 }]);
   await waitReceipt(loser.page, loser.requestId, "conflict");
@@ -94,7 +97,8 @@ export async function destructiveStorageJourney(t: TestContext, scenario: Editor
   const quota = await originQuotaJourney(context, page, noteId);
   await saveTitle(page, "newer exported text after quota reset");
   const backup = await exported(page, noteId);
-  assert.match(backup, /newer exported text after quota reset/u);
+  const recoveredTitle = readExportedTitle(backup, noteId);
+  assert.equal(recoveredTitle, "newer exported text after quota reset");
   await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
   await clearDisposableOrigin(context, page);
   await context.close();
@@ -120,8 +124,8 @@ export async function destructiveStorageJourney(t: TestContext, scenario: Editor
   assert.equal(scenario.authority.attempts.has(editor.requestId), false);
   assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
     [{ title: "storage original", revision: 1 }]);
-  // Explicit user action using the exported text, never an automatic replay.
-  await saveTitle(page, "newer exported text after quota reset");
+  // Explicit user action from the retained export, never an automatic replay.
+  await saveTitle(page, recoveredTitle);
   await press(page, "send-draft");
   const restored = (await view(page, noteId)).submission;
   assert.ok(restored !== null);
@@ -131,11 +135,11 @@ export async function destructiveStorageJourney(t: TestContext, scenario: Editor
   await drained(page);
   assert.equal(scenario.authority.attempts.has(editor.requestId), false);
   assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
-    [{ title: "newer exported text after quota reset", revision: 2 }]);
+    [{ title: recoveredTitle, revision: 2 }]);
   await flowEvidence(t, "browser-storage-pressure-and-clear", {
     quota, originalRequest: editor.requestId, explicitRecoveryRequest: restored.requestId,
     oldCommandForwarded: false, freshProjectionRevision: 1, recoveredRevision: 2,
-    recoverySource: "explicit exported draft text, manually re-entered",
+    recoverySource: "parsed explicit exported draft text, manually re-entered",
   });
   await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
   await context.close();
