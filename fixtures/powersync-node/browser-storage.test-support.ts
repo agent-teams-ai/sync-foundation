@@ -77,6 +77,6 @@ export function readExportedTitle(text: string, noteId: string): string {
   assert.equal(value.format, "notes-draft-v1");
   assert.equal(value.complete, true);
   assert.equal(value.noteId, noteId);
-  assert.equal(typeof value.title, "string");
+  assert.ok(typeof value.title === "string", "export must contain a string title");
   return value.title;
 }
