@@ -34,7 +34,8 @@
         "packages/sync-foundation/src/features/command-upload/adapters"
       ],
       "entrypoints": [
-        "packages/sync-foundation/src/features/command-upload/adapters/powersync-upload.ts"
+        "packages/sync-foundation/src/features/command-upload/adapters/powersync-upload.ts",
+        "packages/sync-foundation/src/features/command-upload/adapters/unsupported-command-transaction.ts"
       ],
       "dependencyMode": "runtime",
       "allow": {
@@ -146,7 +147,9 @@
           "playwright",
           "live-module-updates",
           "@get-modular/resources",
-          "@journeyapps/wa-sqlite"
+          "@journeyapps/wa-sqlite",
+          "vite-plugin-pwa",
+          "workbox-window"
         ],
         "builtins": [
           "node:assert/strict",

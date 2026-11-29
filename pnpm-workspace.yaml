@@ -7,7 +7,14 @@ allowBuilds:
 # GHSA-g3hv-75wg-m249: preserve Stack's ESLint pin and replace only its vulnerable edge.
 overrides:
   "eslint@10.3.0>minimatch": 11.0.9
+  # GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c; see decision 0002.
+  "workbox-build@7.4.1>glob": 14.0.6
 packageExtensions:
   "@powersync/shared-internals@1.6.0":
     dependencies:
       cross-fetch: 4.1.0
+patchedDependencies:
+  sharp-ico@0.1.5: patches/sharp-ico@0.1.5.patch
+  unconfig@7.5.0: patches/unconfig@7.5.0.patch
+  workbox-core@7.4.1: patches/workbox-core@7.4.1.patch
+  workbox-expiration@7.4.1: patches/workbox-expiration@7.4.1.patch

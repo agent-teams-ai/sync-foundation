@@ -18,3 +18,5 @@ export function createPowerSyncConnector<Command, Receipt>(
 
 export { createPowerSyncUploader };
 export type { PowerSyncUploadOptions };
+export { UnsupportedCommandTransactionError } from "../adapters/unsupported-command-transaction.js";
+export type { UnsupportedCommandTransactionReason } from "../adapters/unsupported-command-transaction.js";

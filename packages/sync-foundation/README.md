@@ -18,8 +18,16 @@ admission. The root entry requires neither PowerSync nor Get Modular.
 | Entry | Capability |
 | --- | --- |
 | `@agent-teams/sync-foundation` | `settleUpload` and its portable owner ports |
-| `@agent-teams/sync-foundation/powersync` | `createPowerSyncUploader` and `createPowerSyncConnector` using the native transaction |
-| `@agent-teams/sync-foundation/get-modular` | `createPowerSyncGroup`, typed connector contract and capabilities for actual Host assembly |
+| `@agent-teams/sync-foundation/powersync` | `createPowerSyncUploader`, `createPowerSyncConnector` and the typed unsupported-transaction refusal |
+| `@agent-teams/sync-foundation/get-modular` | `createPowerSyncGroup`, typed connector contract/capabilities and the same refusal identity for Host assembly |
+
+`UnsupportedCommandTransactionError` exposes the stable code
+`sync.command-upload.unsupported-transaction` and a structural reason:
+`cardinality`, `table`, `operation` or `missing-payload`. It contains no command
+payload or credentials. A refused transaction remains pending without owner
+submission or queue completion. Classify the reason through either adapter
+entry; do not parse exception prose, discard the queue head or create a new
+request identity. Feature validation and business outcomes remain owner-defined.
 
 ## Runnable private quickstart
 
@@ -32,7 +40,10 @@ the note and independent template Hosts use the actual adapter exports.
 with the documented disposable service fixture.
 
 The complete fixture and lifecycle guide lives in
-`docs/integration/qualification.md` of the source repository. Successful hosted
+`docs/integration/qualification.md` of the source repository. The adjacent
+`offline-client-quickstart.md` and `offline-client-contracts.md` explain the
+feature-owned Notes/Template authoring APIs, scope and user-visible states;
+those reference factories are not universal SDK package exports. Successful hosted
 qualification retains the private tarball with source/lock/input identities and
 installed-file hashes. Select that exact artifact and qualified profile when
 adopting the candidate; publication and product integration have their own gates.

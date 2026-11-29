@@ -1,6 +1,7 @@
 import { UpdateType } from "@powersync/common";
 import type { CommonPowerSyncDatabase } from "@powersync/common";
 import { settleUpload } from "../application/use-cases/settle-upload.js";
+import { UnsupportedCommandTransactionError } from "./unsupported-command-transaction.js";
 
 export interface PowerSyncUploadOptions<Command, Receipt> {
   readonly table: string;
@@ -21,14 +22,17 @@ export function createPowerSyncUploader<Command, Receipt>(
     const transaction = await database.getNextCrudTransaction();
     if (transaction === null) { return; }
     const entry = transaction.crud[0];
-    if (
-      transaction.crud.length !== 1 ||
-      entry === undefined ||
-      entry.table !== options.table ||
-      entry.op !== UpdateType.PUT ||
-      entry.opData === undefined
-    ) {
-      throw new Error("Unrecognized command transaction; leave it pending");
+    if (transaction.crud.length !== 1 || entry === undefined) {
+      throw new UnsupportedCommandTransactionError("cardinality");
+    }
+    if (entry.table !== options.table) {
+      throw new UnsupportedCommandTransactionError("table");
+    }
+    if (entry.op !== UpdateType.PUT) {
+      throw new UnsupportedCommandTransactionError("operation");
+    }
+    if (entry.opData === undefined) {
+      throw new UnsupportedCommandTransactionError("missing-payload");
     }
     const command = options.decode(entry.id, entry.opData);
     await settleUpload(

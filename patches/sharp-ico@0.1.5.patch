@@ -1,0 +1,10 @@
+diff --git a/index.d.ts b/index.d.ts
+index 746349034db021ae64b11b36b4d88755091740c0..ebe618d4c4d30ef8938a5287e2f4f832565bb471 100644
+--- a/index.d.ts
++++ b/index.d.ts
+@@ -1,5 +1,4 @@
+ import { ResizeOptions, Sharp, SharpOptions } from "sharp";
+-import { ImageData as BmpData } from "sharp-bmp";
+ 
+ export declare type IcoBuffer = Buffer;
+ export declare type PngOrBmpBuffer = Buffer;

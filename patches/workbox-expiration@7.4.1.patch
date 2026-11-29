@@ -1,0 +1,22 @@
+diff --git a/ExpirationPlugin.d.ts b/ExpirationPlugin.d.ts
+index 4c307639d31b047951c57497b03fc11e992408bc..4791a87f8ecec6356e3980a633d5855b1c8cadde 100644
+--- a/ExpirationPlugin.d.ts
++++ b/ExpirationPlugin.d.ts
+@@ -72,7 +72,7 @@ declare class ExpirationPlugin implements WorkboxPlugin {
+      *
+      * @private
+      */
+-    cachedResponseWillBeUsed: WorkboxPlugin['cachedResponseWillBeUsed'];
++    cachedResponseWillBeUsed: NonNullable<WorkboxPlugin['cachedResponseWillBeUsed']>;
+     /**
+      * @param {Response} cachedResponse
+      * @return {boolean}
+@@ -100,7 +100,7 @@ declare class ExpirationPlugin implements WorkboxPlugin {
+      *
+      * @private
+      */
+-    cacheDidUpdate: WorkboxPlugin['cacheDidUpdate'];
++    cacheDidUpdate: NonNullable<WorkboxPlugin['cacheDidUpdate']>;
+     /**
+      * This is a helper method that performs two operations:
+      *

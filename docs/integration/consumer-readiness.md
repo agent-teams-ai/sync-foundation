@@ -1,6 +1,6 @@
 # Consumer readiness — use the architecture now
 
-Status: proposed integration guidance; not a product ADR or dependency.
+Status: integration guidance; not a product ADR or adoption claim.
 [Initial implementation plan](../plans/initial-implementation-plan.md) owns
 the library implementation. Product feature owners remain authoritative.
 These requirements are for applicable durable features, not every helper.
@@ -32,15 +32,18 @@ architecture/ADR (no new central per-field registry):
   no mandatory cloud or second database in a fully local product.
 
 These decisions permit ordinary backend/frontend implementation immediately.
-Do not import an unbuilt Sync Foundation package, implement an independent
-generic sync engine, modify accepted ADRs or block unrelated development
-while the first shared library artifact is being qualified.
+The existing private SDK has an installed-artifact qualification route. Its
+[offline client extension](offline-client-quickstart.md) supplies concrete
+reference authoring/Host contracts; read its current exact-head evidence before
+adoption. Select the actual retained archive instead of an unpublished package
+name. Do not implement an independent generic sync engine, modify accepted ADRs
+or block unrelated development while an additional profile is being qualified.
 
 ## Intended first adoption map
 
 | Consumer | Seam now | First optional connection / restriction |
 | --- | --- | --- |
-| Orchestrator | Feature-owned command/receipt and projection ports, native PG authority in each Target | A non-authority note/template or task draft slice; no shared claim/Run/quota replication |
+| Orchestrator | Work Coordination's admitted metadata command/receipt, ETag and Operation boundaries; native PG authority in each Target | Planned frontend Task metadata draft; the receiver and UI are not materialized by this SDK fixture. No shared claim/Run/quota replication |
 | Agent Runtime | Actual provider offline capability, operation identity, receipts, generation and immutable execution/artifact provenance | Result transfer/read projections only when owner needs them; no second operation journal or sync-triggered execution |
 | Platform | Target identity, scoped query and grant/billing/deployment ownership | Authorized projections or user-authored preference/draft; no mutable shared quota or grant replicas |
 | Identity | Existing account binding/lifecycle revision, current product receiver policy and local-principal independence | No normal sync dependency; no token/secret replication or remote account requirement for Fully Local |
@@ -79,3 +82,9 @@ The public 0.x release remains a tracked follow-up after qualification.
 Move each consumer to an exact published pin via a reviewed migration, then
 remove temporary artifact wiring. No publication or product adoption is
 claimed by this guide.
+
+The [remaining-outcome table](../plans/offline-client-contracts-plan.md#6-explicit-limits-and-production-handoff)
+keeps product adoption, production Identity/cached-access policy, long-offline
+retention and server restore, storage/service operations and public release
+separate. Completing the two reference Hosts does not complete those outcomes.
+Legacy Desktop is reference-only for this greenfield increment.
