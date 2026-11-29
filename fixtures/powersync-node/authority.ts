@@ -123,8 +123,19 @@ async function renameRequest(state: AuthorityHttpState, scope: AuthorityCommandS
   json(res, status);
 }
 
+/** Research-only direct projection endpoint. Same authenticated owner and PG store. */
+async function spikeRead(state: AuthorityHttpState, scope: AuthorityCommandScope, req: IncomingMessage, res: ServerResponse) {
+  const id = new URL(req.url ?? "", "http://127.0.0.1").searchParams.get("id");
+  if (id === null || !/^[0-9a-f-]{36}$/iu.test(id)) { res.writeHead(400).end(); return; }
+  const result = await state.pool.query<{ title: string; revision: number }>(
+    "SELECT title, revision FROM notes WHERE id = $1 AND owner_id = $2", [id, scope.actor]);
+  scope.assertAccess();
+  json(res, result.rows[0] ?? null);
+}
+
 async function handleAuthenticated(state: AuthorityHttpState, req: IncomingMessage, res: ServerResponse) {
   const scope = commandScope(state, req);
+  if (req.method === "GET" && req.url?.startsWith("/spike/note?") === true) { await spikeRead(state, scope, req, res); return; }
   if (req.url === "/credentials" && req.method === "GET") { await credentials(state, scope, req, res); return; }
   if (req.url === "/rename" && req.method === "POST") { await renameRequest(state, scope, req, res); return; }
   if (req.url === "/notes/recovery/authority" && req.method === "GET") {
