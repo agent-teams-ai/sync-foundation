@@ -34,7 +34,8 @@ The baseline has SDK identity references in the package manifest/README,
 `architecture/foundation/source-dependencies.yaml`, the integration quickstart,
 `tools/check-packed.ts`, the fixture manifest, and these fixture consumers:
 `portable-consumer.ts`, `notes.ts`, `notes-client.test.ts`, `templates-sync.ts`,
-`template.test.ts`, `recovery.test.ts` and `lmu.test.ts`.
+`template.test.ts`, `recovery.test.ts`, `lmu.test.ts`,
+`notes-recovery.composition-contracts.ts` and `notes-recovery.upload.ts`.
 
 Update those SDK references as one reviewed change, then regenerate the native
 lock with the unchanged package manager/policies. The private workspace name

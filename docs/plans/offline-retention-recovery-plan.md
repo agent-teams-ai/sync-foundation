@@ -6,8 +6,9 @@ approved v4 plan `5014b3d6169272ca85ffe495e5f023d80ac15bba`, headless shapes
 `a6fc591b57edc38e5b0404a8edd9f3c8c4b2a6e0`. Source contracts were committed in
 `b211f3f915ed80c92c9988a0ec890d19870609cf` before dependent implementation.
 The runtime candidate and native/PG/Chromium journeys are implemented in PR #6;
-exact committed-head execution, normal merge and resulting-main verification
-remain separate delivery gates.
+runtime qualification passed at `90c6e6df05e8cc643830d69fca2342d91a777fed`.
+Subsequent review fixes require their own exact-head checks; normal merge and
+resulting-main verification remain outstanding.
 
 Accepted runtime refinement: `NotesScopeRecoveryView.evaluatedAt` is one current
 Host-clock sample. The same finite notification observes the minimum of the
@@ -115,7 +116,8 @@ checks because each protects an exercised failure boundary. The implementation
 keeps the native queue, existing feature owners and explicit preparation/close
 ports; it adds no shared domain model or independent continuity service. This
 measured cost and the availability limitation of held unknown commands remain
-part of the acceptance decision. Runtime qualification is still required.
+part of the acceptance decision. Runtime qualification passed at `90c6e6df`;
+see PR #6 for later exact-head and resulting-main evidence.
 
 ## 4. Distinct horizons and facts
 
@@ -668,10 +670,10 @@ SQLite result under the same claim.
 3. Implement only the existing owner/Host seams, data-compatible columns,
    headless recovery facts and small renderer extension. No production policy,
    provider selection, generic backup orchestration or hidden queue.
-4. Run strict current Stack/Foundation/source gates, all inherited native tests,
-   the real PG restore journey, existing service/browser journeys and exact
-   installed-artifact qualification. Verify old-format hold and current-format
-   replay/receipt-only recovery on the reviewed head.
+4. Passed at `90c6e6df`: strict Stack/Foundation/source gates, native tests,
+   real PG restore, service/browser journeys and exact installed-artifact
+   qualification, including old-format hold and current-format replay/receipt-only
+   recovery. Requalify any later review fix before delivery.
 5. Record measured source/fixture cost and exact artifact/engine evidence. Normal
    review, PR delivery and resulting-main checks follow the existing workflow.
    Update plan §6 to show this precise qualified slice while leaving independent

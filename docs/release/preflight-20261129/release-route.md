@@ -19,8 +19,9 @@ bytes/modes. The same route subsequently passed in clean-source run 46266366712
 at `4b5a9840808a287b22cd060a1e3ac9d7c9974afe`, together with full native,
 installed, PostgreSQL and Chromium qualification. Artifact inspection then found
 that SDK SPDX needed the explicit installed-package cataloger; the corrected
-workflow asserts the actual npm component. Final exact-head and resulting-main
-receipts remain separately bound in PR #6's delivery record.
+workflow asserts the actual npm component. The successful `90c6e6df` receipt
+is recorded in PR #6; subsequent review fixes need their own qualification,
+and the resulting-main receipt follows merge and verification.
 
 ## Reuse the actual supported boundaries
 
