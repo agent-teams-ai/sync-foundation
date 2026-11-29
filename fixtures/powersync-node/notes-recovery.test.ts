@@ -5,6 +5,7 @@ import type { CommonPowerSyncDatabase } from "@powersync/common";
 import { openClient } from "./client.ts";
 import { connector } from "./notes.ts";
 import { createNotesClient } from "./notes-client.ts";
+import { observeNote } from "./notes-client.observation.ts";
 import type { NoteRead, NotesAccess } from "./notes-client.contracts.ts";
 import { prepareNotesRecovery } from "./notes-recovery.ts";
 import { NotesRecoveryFailure } from "./notes-recovery.failure.ts";
@@ -77,24 +78,22 @@ await test("watch publishes unavailable when the recovery clock fails at read or
   const noteId = randomUUID();
   try {
     await seedProjection(store.db, noteId);
-    for (const failAt of [1, 3]) {
-      let reads = 0;
-      const notes = createNotesClient(store.db, allowed, { recovery: {
-        ...recovery,
-        current() {
-          reads++;
-          if (reads >= failAt) {
-            throw new NotesRecoveryFailure({ kind: "refused", reason: { code: "notes.invalid-command-window" } });
-          }
-          return recovery.current();
-        },
-      } });
+    const failedClock = () => { throw new NotesRecoveryFailure({ kind: "refused", reason: { code: "notes.invalid-command-window" } }); };
+    for (const phase of ["read", "dispatch"] as const) {
+      const notes = createNotesClient(store.db, allowed, { recovery: phase === "read"
+        ? { ...recovery, current: failedClock } : recovery });
+      let dispatchReads = 0;
       try {
         const observed = Promise.withResolvers<NoteRead>();
-        const watch = notes.watch(noteId, observed.resolve);
-        assert.deepEqual(await observed.promise, { kind: "unavailable", reason: { code: "notes.invalid-command-window" } });
-        assert.equal(reads, failAt);
-        await watch.close();
+        const watch = observeNote(store.db, allowed, { noteId, changed: observed.resolve }, {
+          read: (id) => notes.read(id), guard: () => null, isClosed: () => false, remove: () => {},
+          recovery: { ...recovery, current() { dispatchReads++; return failedClock(); } },
+        });
+        try {
+          assert.deepEqual(await observed.promise, { kind: "unavailable", reason: { code: "notes.invalid-command-window" } });
+          assert.equal(dispatchReads, phase === "read" ? 0 : 1,
+            "only available reads attempt the fresh dispatch fence");
+        } finally { await watch.close(); }
       } finally { await notes.close(); }
     }
   } finally { await recovery.close(); await store.cleanup(); }
