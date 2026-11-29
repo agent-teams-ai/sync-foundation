@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eventually } from "./replication.test-support.ts";
 import { concurrentEditorJourney, destructiveStorageJourney } from "./browser-multi-device.test-support.ts";
 import { drained, launch, openPage, ready, saveTitle, view, waitProjection, waitReceipt } from "./browser-flow.test-support.ts";
 import type { BrowserResources } from "./browser-flow.test-support.ts";
