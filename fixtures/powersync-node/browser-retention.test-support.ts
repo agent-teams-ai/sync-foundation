@@ -142,11 +142,15 @@ async function lateQueryDenial(page: Page, context: BrowserContext, authority: N
 async function blockedCachedStorage(browser: CreatedBrowser) {
   const state = await browser.page.evaluate(async () => {
     const fixture = (globalThis as BrowserGlobal).syncFixture;
-    const original = Storage.prototype.getItem;
-    Storage.prototype.getItem = () => { throw new DOMException("Storage blocked", "SecurityError"); };
+    const original = Object.getOwnPropertyDescriptor(Storage.prototype, "getItem");
+    if (original === undefined) { throw new Error("Missing Storage.getItem descriptor"); }
+    Object.defineProperty(Storage.prototype, "getItem", {
+      ...original,
+      value: () => { throw new DOMException("Storage blocked", "SecurityError"); },
+    });
     try { await fixture.openCached("owner"); }
     catch { return fixture.state(); }
-    finally { Storage.prototype.getItem = original; }
+    finally { Object.defineProperty(Storage.prototype, "getItem", original); }
     throw new Error("A blocked cache must refuse opening");
   });
   assert.equal(state.error, "browser.cached-scope-unavailable");
