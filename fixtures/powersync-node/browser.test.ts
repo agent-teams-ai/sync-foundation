@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eventually } from "./replication.test-support.ts";
 import { flowEvidence } from "./reference-flows.test-support.ts";
+import { clearDisposableOrigin, originQuotaJourney } from "./browser-storage.test-support.ts";
 import { test } from "node:test";
 import { Pool } from "pg";
 import { chromium } from "playwright";
@@ -496,6 +497,62 @@ async function concurrentEditorJourney(t: Parameters<typeof flowEvidence>[0], sc
   scenario.completed.push("two independent offline Chromium editors, lost ACK, explicit conflict resolution and convergence");
 }
 
+async function destructiveStorageJourney(t: Parameters<typeof flowEvidence>[0], scenario: BrowserScenario) {
+  const noteId = randomUUID();
+  await scenario.pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'storage original', 1)", [noteId]);
+  const editor = await offlineEditor(scenario, noteId, "exportable offline input", "storage-pressure");
+  const { context, page } = editor;
+  const quota = await originQuotaJourney(context, page, noteId);
+  await saveTitle(page, "newer exported text after quota reset");
+  const backup = await exported(page, noteId);
+  assert.match(backup, /newer exported text after quota reset/u);
+  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
+  await clearDisposableOrigin(context, page);
+  await context.setOffline(false);
+  await page.reload();
+  await ready(page);
+  assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.state().account), null);
+  const cached = await page.evaluate(async () => {
+    const fixture = (globalThis as BrowserGlobal).syncFixture;
+    try { await fixture.openCached("owner"); return "unexpected-open"; }
+    catch { return fixture.state().error; }
+  });
+  assert.equal(cached, "browser.cached-scope-unavailable");
+  await page.getByLabel("Test session").fill(scenario.ownerSession);
+  await press(page, "open-account");
+  await press(page, "connect");
+  await waitProjection(page, noteId, 1);
+  await page.getByLabel("Note ID").fill(noteId);
+  await press(page, "select-note");
+  const fresh = await view(page, noteId);
+  assert.equal(fresh.draft, null, "cleared origin does not pretend to recover erased data");
+  assert.equal(fresh.submission, null);
+  assert.equal(await queueBytes(page), "null");
+  assert.equal(scenario.authority.attempts.has(editor.requestId), false);
+  assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
+    [{ title: "storage original", revision: 1 }]);
+  // Explicit user action using the exported text, never an automatic replay.
+  await saveTitle(page, "newer exported text after quota reset");
+  await press(page, "send-draft");
+  const restored = (await view(page, noteId)).submission;
+  assert.ok(restored !== null);
+  assert.notEqual(restored.requestId, editor.requestId);
+  await waitReceipt(page, restored.requestId, "committed");
+  await waitProjection(page, noteId, 2);
+  await drained(page);
+  assert.equal(scenario.authority.attempts.has(editor.requestId), false);
+  assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
+    [{ title: "newer exported text after quota reset", revision: 2 }]);
+  await flowEvidence(t, "browser-storage-pressure-and-clear", {
+    quota, originalRequest: editor.requestId, explicitRecoveryRequest: restored.requestId,
+    oldCommandForwarded: false, freshProjectionRevision: 1, recoveredRevision: 2,
+    recoverySource: "explicit exported draft text, manually re-entered",
+  });
+  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
+  await context.close();
+  scenario.completed.push("actual Chromium origin quota refusal, deliberate site data deletion, fresh projection and explicit exported-draft recovery");
+}
+
 async function inspectCacheAndSecrets(scenario: BrowserScenario) {
   const cached = await scenario.page.evaluate(async () => {
     const urls: string[] = [];
@@ -564,6 +621,7 @@ await test("production Chromium app preserves offline work across process restar
     await isolationJourney(scenario);
     await inspectCacheAndSecrets(scenario);
     await concurrentEditorJourney(t, scenario);
+    await destructiveStorageJourney(t, scenario);
     assert.deepEqual(resources.pageErrors, [], "no unhandled browser application errors");
     assert.equal(scenario.restarts, 3);
     if (scenario.output !== undefined) {

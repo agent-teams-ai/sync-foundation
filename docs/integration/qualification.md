@@ -138,8 +138,10 @@ rejected is separate from the tested graceful-close guarantee.
 [The D7 plan](../plans/offline-reference-flows-plan.md) adds independent offline
 editors and an observer, a saturated eight-command burst with cold reopen and
 bounded drain, an actual fresh scoped stream from restored PostgreSQL using a
-separate disposable pinned PowerSync service, and two independent Chromium
-editors resolving a real conflict through the reference UI. The original D6
+separate disposable pinned PowerSync service, two independent Chromium
+editors resolving a real conflict through the reference UI, and a separate
+Chromium origin quota/clear journey with actual OPFS refusal and explicit
+exported-draft recovery. The original D6
 unknown queue is not rebound; its exact custody and held state are checked
 again after the fresh projection converges. This qualifies a clean read-only
 projection bootstrap, not automatic continuation of old replicas or unknown
@@ -153,8 +155,10 @@ digest. The restored projection sidecar uses loopback port 18080 and isolated
 fixture-owned PG storage; it must stop before the associated databases are
 removed. A successful build alone does not qualify any of these flows. Inspect
 the exact D7 run and resulting-main artifacts before changing qualification
-claims. No real product, production IAM, physical storage eviction or public
-release is represented by the fixtures.
+claims. No real product, production IAM, automatic physical storage eviction or public
+release is represented by the fixtures. The controlled origin quota and clear
+route is not a claim of device-disk exhaustion or recovery of erased data
+without an export.
 
 ## Private release preparation gate
 

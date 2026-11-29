@@ -35,6 +35,7 @@ The useful gaps for disposable TEST infrastructure are:
 | D7-B | Offline bounded burst, close/reopen, reject ninth command, restore connectivity and drain | Original eight command IDs, no ninth effect, all eight SQL receipts and final revisions, second-device convergence, observed elapsed time (not a production capacity guarantee) |
 | D7-C | Actual pg_dump/pg_restore plus separate disposable fresh PowerSync service/storage and clean projection client; old unknown queue custody stays separate | Real PG snapshot digest; new projection reflects restored rows only; no foreign rows; later authorized PG change observed; no upload from clean read-only client; D6 old queue remains held and its bytes unchanged |
 | D7-E | Two separately installed Chromium editors submit conflicting offline drafts and explicitly reconcile through the existing UI | Original request IDs, one winner, retained loser input, explicit new resolution, both real projections at revision 3 |
+| D7-F | Disposable Chromium origin quota refusal and explicit site-data clear after export | Actual quota error, exact pending bytes after refusal, restored quota allows save, deleted origin has no draft or old send, fresh real projection and explicit manual recovery with a new request |
 | D7-D | Test evidence integrated in existing packed service route | Exact source SHA, scenario outcomes/observed metrics, fixture hashes, native/browser/restore inherited gates and both SBOMs. No new CI lane or dependency unless demonstrated necessary |
 
 The existing reference frontend already exercises offline, update, lost ACK,
@@ -44,9 +45,15 @@ actual independent browsers, then one user explicitly resolves the conflict.
 Do not add duplicates solely to inflate the test count.
 Fully-local mode uses the existing portable and independent Template
 consumer evidence; an artificial cloud login is not a prerequisite there.
-Physical device eviction, multi-tab concurrent writers and hostile local
-storage are not equivalent to deterministic local write refusal. Do not
-advertise them as qualified without a separate explicit platform profile.
+D7-F uses the actual Chromium CDP Storage quota override and origin clear
+(https://chromedevtools.github.io/devtools-protocol/tot/Storage/), not a mock of
+SQLite or a claim of disk failure. A new OPFS allocation is refused; previously
+committed input stays readable, quota reset permits save. Site-data deletion is
+a deliberate destructive control on an isolated profile; only an explicit
+export can preserve erased unsynced text. The test recovers that text by a new
+user action after a verified unsent original. It does not qualify automatic
+OS eviction, power loss, disk corruption, malicious local storage, or multi-tab
+writers. No automatic replay after unknown effects.
 
 ## 3. Review passes before implementation
 
@@ -67,8 +74,8 @@ advertise them as qualified without a separate explicit platform profile.
    full exact-head CI, verify artifacts, normal merge and resulting-main CI.
 
 These are author-side plan checks, not a claim of independent approval.
-Estimates (handwritten nonblank LOC): 250–450 test/support, 0 SDK runtime,
-60–100 docs/config. Complexity 5/10, reliability target 9/10 after hosted
+Estimates (handwritten nonblank LOC): 400–650 test/support, 0 SDK runtime,
+80–140 docs/config. Complexity 5/10, reliability target 9/10 after hosted
 evidence, confidence before execution 7/10. If fresh restore service setup
 requires a wider contract or infrastructure change, isolate and document that
 failure rather than fake restored replication by seeding local rows.
