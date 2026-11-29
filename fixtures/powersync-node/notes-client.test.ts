@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { ResolvedTable, Schema } from "@powersync/common";
 import type { CommonPowerSyncDatabase } from "@powersync/common";
 import { createPowerSyncUploader } from "@agent-teams/sync-foundation/powersync";
 import { uploadOptions } from "./notes.ts";
@@ -36,7 +37,19 @@ function available(result: NoteRead) {
   return result.value;
 }
 
-await test("headless authoring preserves a newer draft and one original admission through lost responses and reopen", { timeout: 30_000 }, async () => {
+async function receiptLookupPlans(database: CommonPowerSyncDatabase, noteId: string) {
+  // Explain the same predicates and ordering used for retained identity and
+  // latest receipt reads. Public views must use the declared compound indexes.
+  const identity = await database.getAll<{ detail: string }>(
+    "EXPLAIN QUERY PLAN SELECT id FROM receipts WHERE note_id = ? AND draft_revision = ? AND resolution_of IS ? AND (? IS NULL OR expected_revision = ?)",
+    [noteId, 1, null, null, null]);
+  const latest = await database.getAll<{ detail: string }>(
+    "EXPLAIN QUERY PLAN SELECT id, draft_revision, submitted_title, expected_revision, accepted_revision, status FROM receipts WHERE note_id = ? AND draft_revision IS NOT NULL ORDER BY admission_order DESC LIMIT 1",
+    [noteId]);
+  return { identity: identity.map((row) => row.detail).join("\n"), latest: latest.map((row) => row.detail).join("\n") };
+}
+
+await test("headless authoring preserves a newer draft and one original admission through lost responses and reopen", { timeout: 30_000 }, async (t) => {
   const root = await mkdtemp(join(tmpdir(), "notes-authoring-"));
   const filename = join(root, "client.sqlite");
   const owner = new DatabaseSync(join(root, "owner.sqlite"));
@@ -46,6 +59,13 @@ await test("headless authoring preserves a newer draft and one original admissio
   let database = await openClient(filename);
   let notes = createNotesClient(database, allowed);
   try {
+    // Reproduce an already installed schema before receipt indexes existed,
+    // using only the public schema API. Reopen must add indexes without losing
+    // its committed draft, retained identity or native pending bytes.
+    await database.updateSchema(new Schema(database.schema.tables.map((table) =>
+      new ResolvedTable({ ...table.options, indexes: [] }))));
+    const beforeIndexes = await receiptLookupPlans(database, id);
+    assert.doesNotMatch(beforeIndexes.identity, /USING INDEX .*note_draft_revision/);
     await projection(database, id, "original", 1);
     assert.deepEqual(await notes.saveDraft({ noteId: id, title: "first offline", expectedDraftRevision: 0 }), { kind: "saved", revision: 1 });
     // Deliberately lose the local response after the native transaction commits.
@@ -61,6 +81,12 @@ await test("headless authoring preserves a newer draft and one original admissio
     await database.close();
     database = await openClient(filename);
     notes = createNotesClient(database, allowed);
+    const indexed = await receiptLookupPlans(database, id);
+    assert.match(indexed.identity, /SEARCH .* USING INDEX .*note_draft_revision/);
+    assert.match(indexed.latest, /SEARCH .* USING INDEX .*note_admission_order/);
+    assert.doesNotMatch(indexed.latest, /USE TEMP B-TREE/);
+    t.diagnostic("Retained receipt identity: " + indexed.identity);
+    t.diagnostic("Latest receipt: " + indexed.latest);
     assert.deepEqual(await notes.submitDraft({ noteId: id, draftRevision: 1 }),
       { kind: "admitted", requestId: originalIdentity, repeated: true });
     let loseAcknowledgement = true;

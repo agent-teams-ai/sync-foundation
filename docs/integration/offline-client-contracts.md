@@ -194,9 +194,12 @@ seals admission, waits only for local commits and stops its observation. The
 owning Host separately disconnects the uploader and closes its acquired store.
 An uncertain network result is retained, never equated to cancellation.
 
-An explicit owner access port returns allowed with a known expiry or denied with
-an owner reason, and notifies the feature when that decision changes. The
-cooperative reference Host evaluates the system clock and known revoke events;
+An explicit owner access port returns allowed with a known expiry or denied,
+and notifies the feature when that decision changes. Notes normalizes known
+expiry and denial to `notes.access-expired`; the browser Host separately reports
+a known receiver 401/403 as `browser.access-denied`. The access port does not
+carry an additional denial reason. The cooperative reference Host evaluates
+the system clock and known revoke events;
 only the time boundary is controlled in expiry tests. Read, watch, write and
 export check the current decision; watch publishes an unavailable snapshot on
 expiry and late callbacks after close are fenced. Refresh preserves the captured

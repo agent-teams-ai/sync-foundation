@@ -5,7 +5,7 @@ export type BrowserAccount = "owner" | "other";
 
 export type BrowserIssue = "browser.credentials-unavailable" | "browser.access-denied"
   | "browser.scope-mismatch" | "browser.cached-scope-unavailable" | "browser.storage-unavailable"
-  | "browser.assets-unavailable" | "browser.update-unavailable";
+  | "browser.assets-unavailable" | "browser.update-unavailable" | "browser.close-failed";
 
 export interface BrowserState {
   readonly version: 1 | 2;
@@ -16,6 +16,7 @@ export interface BrowserState {
   readonly assetsReady: boolean;
   readonly updateAvailable: boolean;
   readonly accessAllowed: boolean;
+  readonly closeState: "idle" | "pending" | "retryable";
   readonly error: BrowserIssue | null;
 }
 
@@ -42,4 +43,5 @@ export interface BrowserFixture {
   readonly pending: () => Promise<boolean>;
   readonly queuedCommand: () => Promise<unknown>;
   readonly setStorageReadOnly: (enabled: boolean) => Promise<void>;
+  readonly rejectNextClose: () => void;
 }

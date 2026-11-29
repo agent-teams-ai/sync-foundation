@@ -89,6 +89,9 @@ On close or account switch, fence the old renderer, seal authoring, settle local
 calls and stop observation. The feature's `close` preserves its borrowed database.
 The acquiring Host disconnects its uploader and closes its own resource.
 Keep the old scope's queue durable; never retag it for the next account.
+A failed native close keeps that scope sealed and blocks opening another one.
+The reference UI exposes an explicit retry of cleanup; successful cleanup steps
+are not repeated, and reopening requires the native database to close successfully.
 A canceled UI wait does not cancel an already admitted command.
 
 ## 5. Reopen, update and recover

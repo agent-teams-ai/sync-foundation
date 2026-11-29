@@ -25,6 +25,7 @@ const hostMessages: Record<BrowserIssue, string> = {
   "browser.storage-unavailable": "The local workspace could not be opened. No empty result is being substituted.",
   "browser.assets-unavailable": "Offline resources could not be prepared. Keep the connection until setup succeeds.",
   "browser.update-unavailable": "No prepared update is available yet.",
+  "browser.close-failed": "Closing did not finish cleanly. Saved drafts and pending work remain on this device.",
 };
 
 function element<T extends HTMLElement>(document: Document, id: string, type: { new (): T }): T {
@@ -73,6 +74,8 @@ function initialText(value: NoteView): string {
 }
 
 function connectionText(state: BrowserState): string {
+  if (state.closeState === "pending") { return "Closing the workspace…"; }
+  if (state.closeState === "retryable") { return "The workspace is still closing. Retry closing before opening another workspace."; }
   if (state.account === null) { return "No workspace is open."; }
   return state.account + " workspace · " + (state.connected ? "sync connected" : "sync disconnected") +
     (state.hasSession ? "" : " · reconnect needs a current session");
@@ -174,12 +177,22 @@ class BrowserUi {
     element(this.document, "update-status", HTMLElement).textContent = state.updateAvailable
       ? "An update is ready. Saved drafts and pending work will stay on this device."
       : "Updates preserve saved drafts and pending submissions.";
-    for (const id of ["connect", "disconnect", "close", "select-note"]) {
-      element(this.document, id, HTMLButtonElement).disabled = state.account === null;
-    }
+    this.renderLifecycle(state);
     if (state.error !== null) { this.ui.message.textContent = hostMessages[state.error]; }
     if (!state.accessAllowed) { this.resetVisible(); }
     this.useScope(state);
+  }
+
+  private renderLifecycle(state: BrowserState) {
+    for (const id of ["connect", "disconnect", "select-note"]) {
+      element(this.document, id, HTMLButtonElement).disabled = state.account === null;
+    }
+    for (const id of ["open-account", "open-cached"]) {
+      element(this.document, id, HTMLButtonElement).disabled = state.closeState !== "idle";
+    }
+    const close = element(this.document, "close", HTMLButtonElement);
+    close.textContent = state.closeState === "retryable" ? "Retry closing" : "Close view";
+    close.disabled = state.closeState === "pending" || (state.account === null && state.closeState !== "retryable");
   }
 
   private useScope(state: BrowserState) {
@@ -361,7 +374,12 @@ class BrowserUi {
       await this.host.connect();
     });
     click("disconnect", () => this.host.disconnect());
-    click("close", async () => { if (await this.save()) { await this.host.close(); } });
+    click("close", async () => {
+      if (await this.save()) {
+        await this.host.close();
+        this.ui.message.textContent = "Workspace closed. Saved drafts and pending work remain on this device.";
+      }
+    });
     click("send-draft", () => this.send());
     click("resolve-conflict", () => this.resolve());
     click("export-draft", () => this.exportDraft());

@@ -29,6 +29,11 @@ export function createNotesSchema(version: 1 | 2 = 2) {
       accepted_revision: column.integer,
       resolution_of: column.text,
       admission_order: column.integer,
+    }, {
+      indexes: {
+        note_draft_revision: ["note_id", "draft_revision"],
+        note_admission_order: ["note_id", "admission_order"],
+      },
     }),
   });
 }

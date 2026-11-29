@@ -10,9 +10,8 @@ import { chromium } from "playwright";
 import { startAuthority } from "./authority.ts";
 import { buildBrowserReference, serveBrowserReference } from "./browser-build.ts";
 import type { BrowserContext, Page } from "playwright";
-import type { BrowserFixture } from "./browser-contracts.ts";
-
-type BrowserGlobal = typeof globalThis & { readonly syncFixture: BrowserFixture };
+import { closeRecoveryJourney, exported, press, queueBytes } from "./browser-recovery.test-support.ts";
+import type { BrowserGlobal, QueuedCommand } from "./browser-recovery.test-support.ts";
 
 interface BrowserResources {
   readonly cleanup: (() => Promise<void>)[];
@@ -35,11 +34,6 @@ interface BrowserScenario extends BrowserResources {
   page: Page;
   ownerSession: string;
   restarts: number;
-}
-
-interface QueuedCommand {
-  readonly requestId: string;
-  readonly bytes: string;
 }
 
 async function eventually(predicate: () => Promise<boolean>, label: string) {
@@ -70,25 +64,10 @@ async function openPage(context: BrowserContext, resources: BrowserResources, ur
   return page;
 }
 
-async function press(page: Page, id: string) {
-  await page.locator("#" + id).click();
-  await page.waitForFunction(() => document.body.getAttribute("aria-busy") !== "true");
-}
-
 async function view(page: Page, noteId: string) {
   const result = await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client().read(id), noteId);
   assert.equal(result.kind, "available");
   return result.value;
-}
-
-async function exported(page: Page, noteId: string) {
-  const result = await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client().exportDraft(id), noteId);
-  assert.equal(result.kind, "exported");
-  return result.text;
-}
-
-async function queueBytes(page: Page) {
-  return page.evaluate(async () => JSON.stringify(await (globalThis as BrowserGlobal).syncFixture.queuedCommand()));
 }
 
 async function saveTitle(page: Page, title: string) {
@@ -516,6 +495,8 @@ await test("production Chromium app preserves offline work across process restar
     await updateJourney(scenario, original);
     await recoveryJourney(scenario, original);
     t.diagnostic(scenario.completed.at(-1) ?? "update and storage recovery");
+    await closeRecoveryJourney(scenario, original);
+    t.diagnostic(scenario.completed.at(-1) ?? "close recovery");
     await settlementJourney(scenario, original);
     t.diagnostic(scenario.completed.at(-1) ?? "settlement");
     await accessJourney(scenario);
@@ -530,6 +511,7 @@ await test("production Chromium app preserves offline work across process restar
         format: 1, profile: "chromium-simple-opfs-cooperative-host",
         builds, coldProcessRestarts: scenario.restarts, completed: scenario.completed,
         storageFailure: "SQLite query_only rejected real writes; physical quota and eviction are not asserted",
+        closeFailure: "A one-shot public PowerSync closing listener rejects; explicit UI retry reaches native close before reopen",
       }, null, 2) + "\n");
     }
   });

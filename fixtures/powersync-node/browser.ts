@@ -34,6 +34,7 @@ interface OpenScope {
   credentialGeneration: number;
   closing: boolean;
   closePromise: Promise<void> | undefined;
+  remainingCleanup: Set<() => Promise<void> | void> | undefined;
 }
 
 class BrowserFailure extends Error {
@@ -70,6 +71,7 @@ function state(): BrowserState {
     assetsReady,
     updateAvailable,
     accessAllowed: visible?.access.access.current().kind === "allowed",
+    closeState: scope?.closing !== true ? "idle" : scope.closePromise === undefined ? "retryable" : "pending",
     error,
   };
 }
@@ -159,7 +161,7 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
     const stopAccess = access.access.subscribe(notify);
     scope = { account, database, notes, access, stopStatus, stopAccess, session,
       noteId: noteId !== null && uuid.test(noteId) ? noteId : null,
-      credentialGeneration: 0, closing: false, closePromise: undefined };
+      credentialGeneration: 0, closing: false, closePromise: undefined, remainingCleanup: undefined };
     error = null;
     notify();
   } catch (failure) {
@@ -253,30 +255,46 @@ async function refreshCredentials(session: string) {
   notify();
 }
 
-async function close() {
+async function closeScope(owned: OpenScope) {
+  const failures: unknown[] = [];
+  const cleanup = owned.remainingCleanup ??= new Set([
+    () => owned.notes.close(),
+    () => owned.database.disconnect(),
+    owned.stopStatus,
+    owned.stopAccess,
+    () => { owned.access.close(); },
+  ]);
+  // Try every owned cleanup step; an explicit retry must not call a successful
+  // disposer again. A failed native close never releases this scope's ownership.
+  for (const dispose of cleanup) {
+    try { await Promise.resolve().then(dispose); cleanup.delete(dispose); }
+    catch (failure) { failures.push(failure); }
+  }
+  try {
+    await owned.database.close();
+    if (scope === owned) { scope = undefined; }
+  } catch (failure) { failures.push(failure); }
+  if (failures.length > 0) { throw new AggregateError(failures, "Reference scope cleanup failed"); }
+}
+
+function close(): Promise<void> {
   openingGeneration++;
   const owned = scope;
-  if (owned === undefined) { return; }
+  if (owned === undefined) { return Promise.resolve(); }
   if (owned.closePromise !== undefined) { return owned.closePromise; }
   owned.closing = true;
   owned.credentialGeneration++;
-  notify();
+  if (error === "browser.close-failed") { error = null; }
   // Notes close seals and fences feature writes even when cleanup reports an
   // error. Remote queue drain is never a prerequisite for releasing this Host.
-  owned.closePromise = (async () => {
-    const failures: unknown[] = [];
-    try { await owned.notes.close(); } catch (failure) { failures.push(failure); }
-    try { await owned.database.disconnect(); } catch (failure) { failures.push(failure); }
-    owned.stopStatus();
-    owned.stopAccess();
-    owned.access.close();
-    try {
-      await owned.database.close();
-      if (scope === owned) { scope = undefined; }
-    } catch (failure) { failures.push(failure); }
+  owned.closePromise = closeScope(owned).catch((failure: unknown) => {
+    if (scope === owned || scope === undefined) { error = "browser.close-failed"; }
+    throw failure;
+  }).finally(() => {
+    owned.closePromise = undefined;
     notify();
-    if (failures.length > 0) { throw new AggregateError(failures, "Reference scope cleanup failed"); }
-  })();
+  });
+  notify();
   return owned.closePromise;
 }
 
@@ -387,6 +405,13 @@ const syncFixture: BrowserFixture = {
   },
   async setStorageReadOnly(enabled) {
     await current().database.execute(enabled ? "PRAGMA query_only = ON" : "PRAGMA query_only = OFF");
+  },
+  rejectNextClose() {
+    // Exercise PowerSync's real public listener failure, without replacing close.
+    const unregister = current().database.registerListener({ closing() {
+      unregister();
+      throw new Error("One-shot reference closing listener failure");
+    } });
   },
 };
 Object.assign(globalThis, { syncFixture });
