@@ -10,8 +10,7 @@ import type { NotesAuthorityOptions } from "./authority.composition-contracts.ts
 import { openClient } from "./client.ts";
 import { connector } from "./notes.ts";
 import type { createPgRestoreFixture } from "./pg-restore.test-support.ts";
-import { eventually } from "./replication.test-support.ts";
-import { flowEvidence } from "./reference-flows.test-support.ts";
+import { eventually, flowEvidence } from "./replication.test-support.ts";
 
 type RestoredStore = Awaited<ReturnType<typeof createPgRestoreFixture>>;
 type Cleanup = (() => Promise<void>)[];

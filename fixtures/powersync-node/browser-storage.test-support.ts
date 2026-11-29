@@ -29,6 +29,10 @@ export async function originQuotaJourney(context: BrowserContext, page: Page, no
   const before = await exported(page, noteId);
   const original = await queueBytes(page);
   assert.notEqual(original, "null");
+  await page.evaluate(async (filename) => {
+    const root = await navigator.storage.getDirectory();
+    await root.getFileHandle(filename, { create: true });
+  }, probeFile);
   const cdp = await context.newCDPSession(page);
   const usage = await cdp.send("Storage.getUsageAndQuota", { origin });
   const quotaSize = Math.ceil(usage.usage) + 64 * 1024;
@@ -44,6 +48,7 @@ export async function originQuotaJourney(context: BrowserContext, page: Page, no
     await cdp.send("Storage.overrideQuotaForOrigin", { origin });
     await cdp.detach();
   }
+  assert.equal(await page.evaluate(async (filename) => (await (await navigator.storage.getDirectory()).getFileHandle(filename)).name, probeFile), probeFile);
   assert.equal(await exported(page, noteId), before, "quota refusal preserves the previously durable draft");
   assert.equal(await queueBytes(page), original, "quota refusal preserves admitted command bytes");
   return { usageBefore: usage.usage, imposedQuotaBytes: quotaSize, refusal, probeBytes: 2 * 1024 * 1024 };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
@@ -60,14 +60,4 @@ export async function observeRevision(device: ServiceDevice, noteId: string, rev
 export async function queueIds(device: ServiceDevice) {
   const batch = await device.database.getCrudBatch(8);
   return batch?.crud.map((entry) => entry.id) ?? [];
-}
-
-export async function flowEvidence(t: TestContext, name: string, facts: Record<string, unknown>) {
-  const receipt = { qualification: name, sourceRevision: process.env.SYNC_QUALIFICATION_SOURCE_SHA ?? null, ...facts };
-  t.diagnostic(JSON.stringify(receipt));
-  const output = process.env.SYNC_QUALIFICATION_OUTPUT;
-  if (output !== undefined) {
-    await mkdir(output, { recursive: true });
-    await writeFile(join(output, name + ".json"), JSON.stringify(receipt, null, 2) + "\n");
-  }
 }

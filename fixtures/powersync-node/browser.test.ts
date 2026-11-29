@@ -4,22 +4,17 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eventually } from "./replication.test-support.ts";
-import { flowEvidence } from "./reference-flows.test-support.ts";
-import { clearDisposableOrigin, originQuotaJourney } from "./browser-storage.test-support.ts";
+import { concurrentEditorJourney, destructiveStorageJourney } from "./browser-multi-device.test-support.ts";
+import { drained, launch, openPage, ready, saveTitle, view, waitProjection, waitReceipt } from "./browser-flow.test-support.ts";
+import type { BrowserResources } from "./browser-flow.test-support.ts";
 import { test } from "node:test";
 import { Pool } from "pg";
-import { chromium } from "playwright";
 import { startAuthority } from "./authority.ts";
 import { buildBrowserReference, serveBrowserReference } from "./browser-build.ts";
 import type { BrowserContext, Page } from "playwright";
 import { closeRecoveryJourney, exported, press, queueBytes } from "./browser-recovery.test-support.ts";
 import type { BrowserGlobal, QueuedCommand } from "./browser-recovery.test-support.ts";
 import { browserRetentionJourney } from "./browser-retention.test-support.ts";
-
-interface BrowserResources {
-  readonly cleanup: (() => Promise<void>)[];
-  readonly pageErrors: string[];
-}
 
 interface BrowserScenario extends BrowserResources {
   readonly pool: Pool;
@@ -37,54 +32,6 @@ interface BrowserScenario extends BrowserResources {
   page: Page;
   ownerSession: string;
   restarts: number;
-}
-
-async function launch(resources: BrowserResources, profile: string, offline: boolean) {
-  const context = await chromium.launchPersistentContext(profile, { headless: true, offline });
-  resources.cleanup.push(() => context.close());
-  return context;
-}
-
-async function ready(page: Page) {
-  await page.waitForFunction(() => "syncFixture" in globalThis);
-  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.ready);
-}
-
-async function openPage(context: BrowserContext, resources: BrowserResources, url: string) {
-  const page = context.pages()[0] ?? await context.newPage();
-  page.on("pageerror", (failure) => { resources.pageErrors.push(failure.message); });
-  await page.goto(url);
-  await ready(page);
-  return page;
-}
-
-async function view(page: Page, noteId: string) {
-  const result = await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client().read(id), noteId);
-  assert.equal(result.kind, "available");
-  return result.value;
-}
-
-async function saveTitle(page: Page, title: string) {
-  await page.getByLabel("Title", { exact: true }).fill(title);
-  await press(page, "save-draft");
-  assert.ok((await page.locator("#saved-draft").innerText()).startsWith(title + " · draft "));
-}
-
-async function waitProjection(page: Page, noteId: string, revision: number) {
-  await eventually(async () => page.evaluate(async (expected) =>
-    (await (globalThis as BrowserGlobal).syncFixture.notes()).some((row) =>
-      row.id === expected.noteId && row.revision === expected.revision), { noteId, revision }), "observed note revision");
-}
-
-async function waitReceipt(page: Page, requestId: string, status: string) {
-  await eventually(async () => page.evaluate(async (expected) =>
-    (await (globalThis as BrowserGlobal).syncFixture.receipts()).some((row) =>
-      row.id === expected.requestId && row.status === expected.status), { requestId, status }), "native terminal receipt");
-}
-
-async function drained(page: Page) {
-  await eventually(async () => page.evaluate(async () =>
-    !(await (globalThis as BrowserGlobal).syncFixture.pending())), "native upload queue completion");
 }
 
 async function restartOffline(scenario: BrowserScenario) {
@@ -429,128 +376,6 @@ async function isolationJourney(scenario: BrowserScenario) {
     otherPage.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close()),
   ]);
   scenario.completed.push("independent owner isolation, business denial and offline account switch with pending queue");
-}
-
-async function offlineEditor(scenario: BrowserScenario, noteId: string, title: string, name: string) {
-  const context = await launch(scenario, join(scenario.directory, name), false);
-  const page = await openPage(context, scenario, scenario.url);
-  await page.getByLabel("Test session").fill(scenario.ownerSession);
-  await press(page, "open-account");
-  await press(page, "connect");
-  await waitProjection(page, noteId, 1);
-  await page.getByLabel("Note ID").fill(noteId);
-  await press(page, "select-note");
-  await press(page, "disconnect");
-  await context.setOffline(true);
-  await saveTitle(page, title);
-  await press(page, "send-draft");
-  const submission = (await view(page, noteId)).submission;
-  assert.ok(submission !== null);
-  assert.equal(submission.state, "pending-or-unknown");
-  assert.equal(scenario.authority.attempts.has(submission.requestId), false);
-  return { context, page, title, requestId: submission.requestId };
-}
-
-async function concurrentEditorJourney(t: Parameters<typeof flowEvidence>[0], scenario: BrowserScenario) {
-  const noteId = randomUUID();
-  await scenario.pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'shared browser original', 1)", [noteId]);
-  const a = await offlineEditor(scenario, noteId, "browser A offline", "concurrent-a");
-  const b = await offlineEditor(scenario, noteId, "browser B offline", "concurrent-b");
-  assert.notEqual(a.requestId, b.requestId);
-  scenario.authority.loseNextAcknowledgement();
-  await Promise.all([a, b].map(async (editor) => {
-    await editor.context.setOffline(false);
-    await press(editor.page, "connect");
-    await drained(editor.page);
-    await waitProjection(editor.page, noteId, 2);
-  }));
-  const rows = (await scenario.pool.query<{ request_id: string; status: string }>(
-    "SELECT request_id, status FROM command_receipts WHERE actor = 'fixture-owner' AND request_id = ANY($1::uuid[])",
-    [[a.requestId, b.requestId]])).rows;
-  assert.equal(rows.length, 2);
-  assert.deepEqual(rows.map((row) => row.status).toSorted(), ["committed", "conflict"]);
-  const winner = rows.some((row) => row.request_id === a.requestId && row.status === "committed") ? a : b;
-  const loser = winner === a ? b : a;
-  assert.ok((scenario.authority.attempts.get(winner.requestId) ?? 0) >= 2);
-  await waitReceipt(loser.page, loser.requestId, "conflict");
-  await loser.page.locator("#resolve-conflict").waitFor({ state: "visible" });
-  assert.equal(await loser.page.getByLabel("Title", { exact: true }).inputValue(), loser.title);
-  assert.equal((await view(loser.page, noteId)).draft?.title, loser.title);
-  await press(loser.page, "resolve-conflict");
-  const resolution = (await view(loser.page, noteId)).submission;
-  assert.ok(resolution !== null);
-  assert.notEqual(resolution.requestId, loser.requestId);
-  await waitReceipt(loser.page, resolution.requestId, "committed");
-  await drained(loser.page);
-  await Promise.all([a, b].map((editor) => waitProjection(editor.page, noteId, 3)));
-  assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
-    [{ title: loser.title, revision: 3 }]);
-  await waitReceipt(loser.page, loser.requestId, "conflict");
-  await flowEvidence(t, "browser-concurrent-editors", {
-    originalRequests: [a.requestId, b.requestId], winner: winner.requestId, conflict: loser.requestId,
-    resolution: resolution.requestId, finalRevision: 3, independentChromiumProfiles: 2,
-  });
-  await Promise.all([a, b].map(async (editor) => {
-    await editor.page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
-    await editor.context.close();
-  }));
-  scenario.completed.push("two independent offline Chromium editors, lost ACK, explicit conflict resolution and convergence");
-}
-
-async function destructiveStorageJourney(t: Parameters<typeof flowEvidence>[0], scenario: BrowserScenario) {
-  const noteId = randomUUID();
-  await scenario.pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'storage original', 1)", [noteId]);
-  const editor = await offlineEditor(scenario, noteId, "exportable offline input", "storage-pressure");
-  const { context, page } = editor;
-  const quota = await originQuotaJourney(context, page, noteId);
-  await saveTitle(page, "newer exported text after quota reset");
-  const backup = await exported(page, noteId);
-  assert.match(backup, /newer exported text after quota reset/u);
-  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
-  await clearDisposableOrigin(context, page);
-  await context.setOffline(false);
-  await page.reload();
-  await ready(page);
-  assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.state().account), null);
-  const cached = await page.evaluate(async () => {
-    const fixture = (globalThis as BrowserGlobal).syncFixture;
-    try { await fixture.openCached("owner"); return "unexpected-open"; }
-    catch { return fixture.state().error; }
-  });
-  assert.equal(cached, "browser.cached-scope-unavailable");
-  await page.getByLabel("Test session").fill(scenario.ownerSession);
-  await press(page, "open-account");
-  await press(page, "connect");
-  await waitProjection(page, noteId, 1);
-  await page.getByLabel("Note ID").fill(noteId);
-  await press(page, "select-note");
-  const fresh = await view(page, noteId);
-  assert.equal(fresh.draft, null, "cleared origin does not pretend to recover erased data");
-  assert.equal(fresh.submission, null);
-  assert.equal(await queueBytes(page), "null");
-  assert.equal(scenario.authority.attempts.has(editor.requestId), false);
-  assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
-    [{ title: "storage original", revision: 1 }]);
-  // Explicit user action using the exported text, never an automatic replay.
-  await saveTitle(page, "newer exported text after quota reset");
-  await press(page, "send-draft");
-  const restored = (await view(page, noteId)).submission;
-  assert.ok(restored !== null);
-  assert.notEqual(restored.requestId, editor.requestId);
-  await waitReceipt(page, restored.requestId, "committed");
-  await waitProjection(page, noteId, 2);
-  await drained(page);
-  assert.equal(scenario.authority.attempts.has(editor.requestId), false);
-  assert.deepEqual((await scenario.pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
-    [{ title: "newer exported text after quota reset", revision: 2 }]);
-  await flowEvidence(t, "browser-storage-pressure-and-clear", {
-    quota, originalRequest: editor.requestId, explicitRecoveryRequest: restored.requestId,
-    oldCommandForwarded: false, freshProjectionRevision: 1, recoveredRevision: 2,
-    recoverySource: "explicit exported draft text, manually re-entered",
-  });
-  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.close());
-  await context.close();
-  scenario.completed.push("actual Chromium origin quota refusal, deliberate site data deletion, fresh projection and explicit exported-draft recovery");
 }
 
 async function inspectCacheAndSecrets(scenario: BrowserScenario) {

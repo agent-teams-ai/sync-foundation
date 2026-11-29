@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { enqueue } from "./notes.ts";
-import { eventually } from "./replication.test-support.ts";
-import { flowEvidence, observeRevision, queueIds, serviceFixture } from "./reference-flows.test-support.ts";
+import { eventually, flowEvidence } from "./replication.test-support.ts";
+import { observeRevision, queueIds, serviceFixture } from "./reference-flows.test-support.ts";
 import type { ServiceDevice } from "./reference-flows.test-support.ts";
 
 async function saveOffline(device: ServiceDevice, noteId: string, title: string) {
