@@ -256,6 +256,10 @@ or skipped assertions. New fixture files are included in artifact input hashes.
 
 ## 6. Explicit limits and production handoff
 
+The accepted [D6 retention/recovery plan](offline-retention-recovery-plan.md)
+owns the next bounded TEST slice and its source contracts. Its runtime and
+restore evidence remain pending; production handoffs below stay distinct.
+
 This stage must distinguish implementation, exact fixture qualification and
 actual product adoption. Production deployment needs the selected product's
 receiver/IAM, storage and service credentials, backup/restore, retention and

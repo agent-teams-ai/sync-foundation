@@ -1,6 +1,9 @@
 import { Schema, Table, column } from "@powersync/common";
 import { createPowerSyncConnector, createPowerSyncUploader } from "@agent-teams/sync-foundation/powersync";
 import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from "@powersync/common";
+import type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
+
+export type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
 
 /** The two built reference apps share use cases, but admit distinct saved formats. */
 export function createNotesSchema(version: 1 | 2 = 2) {
@@ -39,15 +42,6 @@ export function createNotesSchema(version: 1 | 2 = 2) {
 }
 
 export const schema = createNotesSchema();
-
-export interface RenameIntent {
-  readonly requestId: string;
-  readonly noteId: string;
-  readonly expectedRevision: number;
-  readonly title: string;
-}
-
-export type Outcome = "committed" | "conflict" | "denied";
 
 export const commandSchemaVersion = 1;
 export const maximumPendingCommands = 8;

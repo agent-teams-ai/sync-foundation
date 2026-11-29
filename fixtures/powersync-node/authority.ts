@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 import type { Pool } from "pg";
-import type { Outcome, RenameIntent } from "./notes.ts";
+import type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function parseIntent(value: unknown): RenameIntent {
