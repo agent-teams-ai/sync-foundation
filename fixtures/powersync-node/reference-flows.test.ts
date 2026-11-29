@@ -80,9 +80,10 @@ await test("bounded offline burst survives cold reopen and drains with no ninth 
     assert.ok(entry !== undefined);
     assert.equal(entry.id, item.requestId);
     assert.equal(entry.table, "command_intents");
-    assert.equal(entry.opData?.note_id, item.noteId);
-    assert.equal(entry.opData?.expected_revision, item.expectedRevision);
-    assert.equal(entry.opData?.title, item.title);
+    assert.ok(entry.opData, "queued command must contain its original payload");
+    assert.equal(entry.opData.note_id, item.noteId);
+    assert.equal(entry.opData.expected_revision, item.expectedRevision);
+    assert.equal(entry.opData.title, item.title);
   }
   await assert.rejects(enqueue(writer.database, excess), /queue is full/u);
   assert.deepEqual(await queuedEntries(writer), originalEntries);
