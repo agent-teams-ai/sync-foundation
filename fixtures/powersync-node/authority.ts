@@ -1,67 +1,15 @@
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 import type { Pool } from "pg";
-import type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function parseIntent(value: unknown): RenameIntent {
-  if (typeof value !== "object" || value === null || !("requestId" in value) ||
-      !("noteId" in value) || !("expectedRevision" in value) || !("title" in value) ||
-      typeof value.requestId !== "string" || !uuid.test(value.requestId) ||
-      typeof value.noteId !== "string" || !uuid.test(value.noteId) ||
-      typeof value.expectedRevision !== "number" || !Number.isSafeInteger(value.expectedRevision) || value.expectedRevision < 1 ||
-      typeof value.title !== "string" || value.title.length > 256) {
-    throw new Error("Invalid rename command");
-  }
-  return { requestId: value.requestId, noteId: value.noteId, expectedRevision: value.expectedRevision, title: value.title };
-}
-
-class RequestIdentityReusedError extends Error {}
-
-// Disposable application authority, not a production authorization provider.
-// Reserve the request id and settle both the update and receipt in one PG transaction.
-async function rename(pool: Pool, actor: string, command: RenameIntent): Promise<Outcome> {
-  const client = await pool.connect();
-  const fingerprint = createHash("sha256").update(JSON.stringify(command)).digest("hex");
-  try {
-    await client.query("BEGIN");
-    const reserved = await client.query(
-      "INSERT INTO command_receipts (actor, request_id, fingerprint) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING request_id",
-      [actor, command.requestId, fingerprint],
-    );
-    if (reserved.rowCount === 0) {
-      const previous = (await client.query<{ fingerprint: string; status: Outcome }>(
-        "SELECT fingerprint, status FROM command_receipts WHERE actor = $1 AND request_id = $2",
-        [actor, command.requestId],
-      )).rows[0];
-      if (previous === undefined || previous.fingerprint !== fingerprint) { throw new RequestIdentityReusedError("Request identity reused"); }
-      await client.query("COMMIT");
-      return previous.status;
-    }
-    const changed = await client.query(
-      "UPDATE notes SET title = $1, revision = revision + 1 WHERE id = $2 AND owner_id = $3 AND revision = $4",
-      [command.title, command.noteId, actor, command.expectedRevision],
-    );
-    const owned = await client.query(
-      "SELECT id FROM notes WHERE id = $1 AND owner_id = $2",
-      [command.noteId, actor],
-    );
-    const status: Outcome = changed.rowCount === 1 ? "committed" : owned.rowCount === 1 ? "conflict" : "denied";
-    await client.query(
-      "UPDATE command_receipts SET status = $1 WHERE actor = $2 AND request_id = $3",
-      [status, actor, command.requestId],
-    );
-    await client.query("COMMIT");
-    return status;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
+import { createAuthorityRecovery, inspectAuthorityRecovery, legacyNotesTarget, requireAuthorityRecovery } from "./authority-recovery.ts";
+import type { AuthorityCommandScope, AuthorityRecovery } from "./authority-recovery.ts";
+import { collectAuthorityReceipts, initializeAuthorityReceipts, renameAtAuthority, resolveAuthorityOutcome } from "./authority-receipts.ts";
+import { NotesRecoveryFailure, recoveryContractFailure } from "./notes-recovery.failure.ts";
+import { parseRecordedNoteRename, recoveryRecord } from "./notes-recovery.validation.ts";
+import type { NotesAuthorityOptions, NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
+import type { RecordedNoteRename } from "./notes-recovery.contracts.ts";
 
 interface SessionAccess {
   readonly actor: "fixture-owner" | "fixture-other";
@@ -69,96 +17,167 @@ interface SessionAccess {
   readonly expiresAt: number;
 }
 
-function allowed(access: SessionAccess | undefined): access is SessionAccess {
-  return access !== undefined && access.allowed && access.expiresAt > Date.now();
+class AuthorityAccessDenied extends Error {
+  readonly status: 401 | 403;
+  constructor(status: 401 | 403) { super("Reference access is unavailable"); this.status = status; }
 }
 
-export async function startAuthority(pool: Pool, endpoint: string, signingKey: Uint8Array) {
+function createSessions() {
   const session = randomUUID();
   const otherSession = randomUUID();
-  const target = "sync-reference-target";
   const sessions = new Map<string, SessionAccess>([
     [session, { actor: "fixture-owner", allowed: true, expiresAt: Date.now() + 30 * 60_000 }],
     [otherSession, { actor: "fixture-other", allowed: true, expiresAt: Date.now() + 30 * 60_000 }],
   ]);
-  const attempts = new Map<string, number>();
-  function setSessionAccess(identity: string, access: { readonly allowed: boolean; readonly expiresAt?: number }): void {
-    const previous = sessions.get(identity);
-    if (previous === undefined) { throw new Error("Unknown fixture session"); }
-    sessions.set(identity, { ...previous, ...access });
-  }
-  function rotateSession(account: "owner" | "other"): string {
-    const actor = account === "owner" ? "fixture-owner" : "fixture-other";
-    for (const [identity, access] of sessions) {
-      if (access.actor === actor) { sessions.set(identity, { ...access, allowed: false }); }
-    }
-    const identity = randomUUID();
-    sessions.set(identity, { actor, allowed: true, expiresAt: Date.now() + 30 * 60_000 });
-    return identity;
-  }
-  let loseNextCommit = true;
-  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    try {
-      res.setHeader("Cache-Control", "no-store");
-      const authorization = req.headers.authorization;
-      const identity = authorization?.startsWith("Bearer ") === true ? authorization.slice(7) : "";
+  return {
+    session, otherSession,
+    require(identity: string): SessionAccess {
       const access = sessions.get(identity);
-      if (access === undefined) {
-        res.writeHead(401).end();
-        return;
+      if (access === undefined) { throw new AuthorityAccessDenied(401); }
+      if (!access.allowed || access.expiresAt <= Date.now()) { throw new AuthorityAccessDenied(403); }
+      return access;
+    },
+    setSessionAccess(identity: string, access: { readonly allowed: boolean; readonly expiresAt?: number }): void {
+      const previous = sessions.get(identity);
+      if (previous === undefined) { throw new Error("Unknown fixture session"); }
+      sessions.set(identity, { ...previous, ...access });
+    },
+    rotateSession(account: "owner" | "other"): string {
+      const actor = account === "owner" ? "fixture-owner" : "fixture-other";
+      for (const [identity, access] of sessions) {
+        if (access.actor === actor) { sessions.set(identity, { ...access, allowed: false }); }
       }
-      if (!allowed(access)) {
-        res.writeHead(403).end();
-        return;
-      }
-      const actor = access.actor;
-      if (req.url === "/credentials" && req.method === "GET") {
-        const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256", kid: "fixture-key" })
-          .setSubject(actor).setAudience(endpoint).setIssuedAt().setExpirationTime("5m").sign(signingKey);
-        const current = sessions.get(identity);
-        if (!allowed(current)) {
-          res.writeHead(403).end();
-          return;
-        }
-        res.writeHead(200, { "Content-Type": "application/json" })
-          .end(JSON.stringify({ endpoint, token, actor, target, expiresAt: current.expiresAt }));
-        return;
-      }
-      if (req.url !== "/rename" || req.method !== "POST") {
-        res.writeHead(404).end();
-        return;
-      }
-      const chunks: Buffer[] = [];
-      let length = 0;
-      for await (const chunk of req) {
-        const data: unknown = chunk;
-        if (!Buffer.isBuffer(data)) { throw new Error("Invalid command body"); }
-        length += data.length;
-        if (length > 4096) { throw new Error("Command too large"); }
-        chunks.push(data);
-      }
-      const command = parseIntent(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-      attempts.set(command.requestId, (attempts.get(command.requestId) ?? 0) + 1);
-      // Recheck after the asynchronous body read, immediately before the owner effect.
-      if (!allowed(sessions.get(identity))) {
-        res.writeHead(403).end();
-        return;
-      }
-      const status = await rename(pool, actor, command);
-      if (status === "committed" && loseNextCommit) {
-        loseNextCommit = false;
-        res.destroy(); // Deliberately lose the acknowledgement AFTER the committed transaction.
-        return;
-      }
-      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(status));
-    } catch (error) {
-      res.writeHead(error instanceof RequestIdentityReusedError ? 409 : 500).end();
-    }
+      const identity = randomUUID();
+      sessions.set(identity, { actor, allowed: true, expiresAt: Date.now() + 30 * 60_000 });
+      return identity;
+    },
+  };
+}
+
+interface AuthorityHttpState {
+  readonly pool: Pool;
+  readonly endpoint: string;
+  readonly signingKey: Uint8Array;
+  readonly targetId: string;
+  readonly sessions: ReturnType<typeof createSessions>;
+  readonly recovery: AuthorityRecovery | null;
+  readonly attempts: Map<string, number>;
+  loseNextCommit: boolean;
+}
+
+function json(res: ServerResponse, value: unknown, status = 200): void {
+  res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(value));
+}
+
+async function body(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of req) {
+    const value: unknown = chunk;
+    if (!Buffer.isBuffer(value)) { throw recoveryContractFailure(); }
+    length += value.length;
+    if (length > 4096) { throw recoveryContractFailure(); }
+    chunks.push(value);
   }
+  const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return value;
+}
+
+function renameInput(value: unknown): RecordedNoteRename {
+  const source = recoveryRecord(value);
+  return parseRecordedNoteRename({ format: "recovery" in source ? "bounded-v2" : "legacy", command: source });
+}
+
+function commandScope(state: AuthorityHttpState, req: IncomingMessage): AuthorityCommandScope {
+  const authorization = req.headers.authorization;
+  const identity = authorization?.startsWith("Bearer ") === true ? authorization.slice(7) : "";
+  const access = state.sessions.require(identity);
+  return {
+    actor: access.actor, targetId: state.targetId, recovery: state.recovery,
+    assertAccess: () => { state.sessions.require(identity); },
+  };
+}
+
+async function credentials(state: AuthorityHttpState, scope: AuthorityCommandScope, req: IncomingMessage, res: ServerResponse) {
+  const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256", kid: "fixture-key" })
+    .setSubject(scope.actor).setAudience(state.endpoint).setIssuedAt().setExpirationTime("5m").sign(state.signingKey);
+  scope.assertAccess();
+  const authorization = req.headers.authorization;
+  const identity = authorization?.startsWith("Bearer ") === true ? authorization.slice(7) : "";
+  const current = state.sessions.require(identity);
+  json(res, { endpoint: state.endpoint, token, actor: scope.actor, target: scope.targetId, expiresAt: current.expiresAt });
+}
+
+async function renameRequest(state: AuthorityHttpState, scope: AuthorityCommandScope, req: IncomingMessage, res: ServerResponse) {
+  const original = renameInput(await body(req));
+  const requestId = original.command.requestId;
+  state.attempts.set(requestId, (state.attempts.get(requestId) ?? 0) + 1);
+  scope.assertAccess();
+  const status = await renameAtAuthority(state.pool, scope, original);
+  scope.assertAccess();
+  if (status === "committed" && state.loseNextCommit) {
+    state.loseNextCommit = false;
+    res.destroy(); // The owner transaction committed; the original native request must remain recoverable.
+    return;
+  }
+  json(res, status);
+}
+
+async function handleAuthenticated(state: AuthorityHttpState, req: IncomingMessage, res: ServerResponse) {
+  const scope = commandScope(state, req);
+  if (req.url === "/credentials" && req.method === "GET") { await credentials(state, scope, req, res); return; }
+  if (req.url === "/rename" && req.method === "POST") { await renameRequest(state, scope, req, res); return; }
+  if (req.url === "/notes/recovery/authority" && req.method === "GET") {
+    const result = inspectAuthorityRecovery(state.recovery, scope.actor);
+    scope.assertAccess();
+    json(res, result);
+    return;
+  }
+  if (req.url === "/notes/recovery/outcome" && req.method === "POST") {
+    const original = parseRecordedNoteRename(await body(req));
+    scope.assertAccess();
+    const result = await resolveAuthorityOutcome(state.pool, scope, original);
+    scope.assertAccess();
+    json(res, result);
+    return;
+  }
+  res.writeHead(404).end();
+}
+
+function failedRequest(req: IncomingMessage, res: ServerResponse, error: unknown): void {
+  if (res.destroyed || res.headersSent) { res.destroy(); return; }
+  if (error instanceof AuthorityAccessDenied) { res.writeHead(error.status).end(); return; }
+  if (error instanceof NotesRecoveryFailure) {
+    // Query failures preserve the read-only lookup union. Mutation refusals are
+    // never serialized as the terminal business string "denied".
+    if (req.url === "/notes/recovery/authority" && error.outcome.kind !== "unknown" && error.outcome.kind !== "unavailable") {
+      json(res, { kind: "unavailable", reason: { code: "notes.recovery-contract-unavailable" } });
+      return;
+    }
+    const query = req.url?.startsWith("/notes/recovery/") === true;
+    json(res, error.outcome, query && error.outcome.kind !== "held" ? 200 : 409);
+    return;
+  }
+  const syntax = error instanceof SyntaxError;
+  json(res, { kind: "unavailable", reason: {
+    code: syntax ? "notes.recovery-contract-unavailable" : "notes.recovery-storage-unavailable",
+  } }, syntax ? 400 : 500);
+}
+
+/** Disposable Notes authority; both profiles use the same HTTP and PG mutation path. */
+export async function startAuthority(
+  pool: Pool, endpoint: string, signingKey: Uint8Array, options: NotesAuthorityOptions = {},
+): Promise<NotesAuthorityTestHandle> {
+  const recovery = createAuthorityRecovery(options.recovery);
+  await initializeAuthorityReceipts(pool);
+  const sessions = createSessions();
+  const state: AuthorityHttpState = {
+    pool, endpoint, signingKey, sessions, recovery, targetId: recovery?.targetId ?? legacyNotesTarget,
+    attempts: new Map(), loseNextCommit: true,
+  };
   const server = createServer((req, res) => {
-    void handle(req, res).catch((error: unknown) => {
-      res.destroy(error instanceof Error ? error : new Error("Fixture HTTP failure"));
-    });
+    res.setHeader("Cache-Control", "no-store");
+    void handleAuthenticated(state, req, res).catch((error: unknown) => { failedRequest(req, res, error); });
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -166,12 +185,22 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
   });
   const address = server.address();
   if (address === null || typeof address === "string") { throw new Error("No HTTP fixture address"); }
+  let closing: Promise<void> | undefined;
   return {
-    session, otherSession, attempts, setSessionAccess, rotateSession, api: `http://127.0.0.1:${address.port}`,
-    close: () => new Promise<void>((resolve, reject) => {
-      server.close((error) => {
-        if (error !== undefined) { reject(error); } else { resolve(); }
+    session: sessions.session, otherSession: sessions.otherSession,
+    attempts: state.attempts, incarnation: recovery?.incarnation ?? null,
+    setSessionAccess: (identity, access) => { sessions.setSessionAccess(identity, access); },
+    rotateSession: (account) => sessions.rotateSession(account),
+    api: `http://127.0.0.1:${address.port}`,
+    activateFreshTarget: () => { requireAuthorityRecovery(recovery).activateFreshTarget(); },
+    collectReceipts: () => collectAuthorityReceipts(pool, requireAuthorityRecovery(recovery)),
+    loseNextAcknowledgement: () => { state.loseNextCommit = true; },
+    close() {
+      recovery?.close();
+      closing ??= new Promise<void>((resolve, reject) => {
+        server.close((error) => { if (error === undefined) { resolve(); } else { reject(error); } });
       });
-    }),
+      return closing;
+    },
   };
 }

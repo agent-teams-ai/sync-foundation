@@ -3,8 +3,17 @@
 Status: accepted contract-first plan, 2026-11-29. Root and independent review
 approved v4 plan `5014b3d6169272ca85ffe495e5f023d80ac15bba`, headless shapes
 `03bec74151116c29367c9a0bd480baaf7c420bb7`, and bootstrap delta
-`a6fc591b57edc38e5b0404a8edd9f3c8c4b2a6e0`. Source contracts are materialized;
-runtime implementation and qualification remain separate pending steps.
+`a6fc591b57edc38e5b0404a8edd9f3c8c4b2a6e0`. Source contracts were committed in
+`b211f3f915ed80c92c9988a0ec890d19870609cf` before dependent implementation.
+The runtime candidate and native/PG/Chromium journeys are implemented in PR #6;
+exact committed-head execution, normal merge and resulting-main verification
+remain separate delivery gates.
+
+Accepted runtime refinement: `NotesScopeRecoveryView.evaluatedAt` is one current
+Host-clock sample. The same finite notification observes the minimum of the
+retained scope window and actual pending original deadlines from the public
+native queue (at most eight). Refreshing a window cannot extend original D;
+there is no extra persisted queue, independent clock, polling or retry.
 
 ## 1. Recommended outcome and its price
 
@@ -72,7 +81,7 @@ maintenance complexity C; higher C is worse. These are planning estimates.
 
 | Choice | Practical result and cost | P / T LOC | Days | U / N / C |
 | --- | --- | --- | --- | --- |
-| A — selected, contracts under review | Finite original-command envelope and retention-aware lookup in the actual Notes owner; conservative restart fence; useful read/draft/export and receipt-only completion. Unknown restored commands remain held. | 650–1,000 / 400–700 | 5–9 | 8 / 8 / 5 |
+| A — selected | Finite original-command envelope and retention-aware lookup in the actual Notes owner; conservative restart fence; useful read/draft/export and receipt-only completion. Unknown restored commands remain held. | 650–1,000 / 400–700 | 5–9 | 8 / 8 / 5 |
 | B — independent continuity authority | A qualified independent generation/reconciliation mechanism can permit some transparent restart/restore recovery. It requires a real independent failure domain, activation protocol and partial-failure evidence; a second stored epoch alone is insufficient. | 1,500–2,800 / 1,000–1,800 | 12–20 after owner selection | 6 / 8 / 8 |
 | C — recovery-only quarantine | Add owner startup fencing plus original-result inspection/export, keep old command formats, and decline unknown legacy replay. Smallest safety improvement, but finite long-offline command/retention behavior remains unqualified. | 250–450 / 200–350 | 2–4 | 8 / 7 / 3 |
 
@@ -81,6 +90,32 @@ user input, not transparent restored-authority availability. If automatic unknow
 resume is required, A cannot satisfy that by adding a button; B or another
 accepted owner reconciliation profile is a prerequisite. Estimate confidence is
 6/10 until the real PG snapshot/restore and compatibility journey run.
+
+### Measured implementation cost
+
+The implemented candidate exceeds the initial A estimate. Relative to delivered
+main `1c26fae5b8bd5872e60faf433131d0a479a1068e`, the net handwritten TypeScript
+increase after independent source review is:
+
+| Owned slice | Physical lines | Nonempty lines |
+| --- | ---: | ---: |
+| Notes contracts, owner, headless client and reference Host/renderer | 2,324 | 2,145 |
+| Native, actual PG restore and browser qualification, including test helpers | 1,515 | 1,441 |
+| Separate private release qualification tools | 485 | 450 |
+
+Counts include source contracts and extraction across files, and exclude docs,
+SQL/HTML/configuration, generated code and dependencies. Test files and
+`*.test-support.ts` belong to the second row. The release tools are a separate
+development deliverable and do not enter the Notes runtime or SDK archive.
+
+The estimate understated full semantic receipt validation, one-shot fresh-store
+provenance, persistent scope custody, lifecycle/access fencing in both Hosts,
+and the real engine restore and rejected-write controls. Review retained these
+checks because each protects an exercised failure boundary. The implementation
+keeps the native queue, existing feature owners and explicit preparation/close
+ports; it adds no shared domain model or independent continuity service. This
+measured cost and the availability limitation of held unknown commands remain
+part of the acceptance decision. Runtime qualification is still required.
 
 ## 4. Distinct horizons and facts
 
@@ -452,6 +487,15 @@ before acknowledging recovery progress or completing a receipt-only head.
 Missing/corrupt data or a failed write fails closed. A request-view change, empty
 FIFO, successful receipt-only completion, credential refresh, Host close or
 offline reopen never clears the hold.
+
+If writing a newly known hold fails, the existing context retains that unfinished
+write as owned persistence debt. Graceful close seals work and must persist the
+hold before reporting success. A failed attempt leaves the Host database and
+scope owned and exposes the existing explicit close retry; successful disposers
+are not run again. Restoring writable storage allows that retry, including after
+access has been sealed. There is no background retry or second durable registry.
+This graceful-close guarantee cannot preserve a new fact through a forced process
+loss when every durable write of that fact was rejected.
 
 On cold offline reopen, a consistent row with no hold and a still-valid retained
 window may restore **last-known local admission eligibility**, provided current

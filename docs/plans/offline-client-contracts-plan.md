@@ -257,8 +257,11 @@ or skipped assertions. New fixture files are included in artifact input hashes.
 ## 6. Explicit limits and production handoff
 
 The accepted [D6 retention/recovery plan](offline-retention-recovery-plan.md)
-owns the next bounded TEST slice and its source contracts. Its runtime and
-restore evidence remain pending; production handoffs below stay distinct.
+owns the bounded TEST implementation in PR #6: retained original outcomes,
+separate command/result/guard horizons, and conservative custody after an actual
+authority restore. Its exact committed-head qualification, normal merge and
+resulting-main evidence remain delivery gates. Independent continuity,
+projection rebootstrap and the production handoffs below remain distinct.
 
 This stage must distinguish implementation, exact fixture qualification and
 actual product adoption. Production deployment needs the selected product's

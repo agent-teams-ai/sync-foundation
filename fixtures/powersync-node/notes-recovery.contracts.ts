@@ -119,6 +119,8 @@ export interface NotesAuthorityRecovery {
 
 /** Present on the scope/NoteView even without any current submission or queue head. */
 export interface NotesScopeRecoveryView {
+  /** One current Host-clock sample; original deadlines never use a renewed window. */
+  readonly evaluatedAt: NoteRecoveryInstant;
   readonly authority:
     | { readonly kind: "verified-current"; readonly incarnation: string; readonly checkedAt: NoteRecoveryInstant }
     | { readonly kind: "last-known"; readonly incarnation: string; readonly checkedAt: NoteRecoveryInstant }

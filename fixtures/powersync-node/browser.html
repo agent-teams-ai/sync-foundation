@@ -49,6 +49,7 @@
           <button type="button" id="open-cached">Open saved workspace</button>
         </form>
         <p class="muted" id="connection-status" role="status">No workspace is open.</p>
+        <p class="status" id="recovery-status" role="status" hidden></p>
         <div class="row"><button type="button" id="connect">Connect / refresh</button><button type="button" id="disconnect">Pause connection</button><button type="button" id="close">Close view</button></div>
       </section>
       <section aria-labelledby="note-heading">
@@ -57,7 +58,7 @@
         <form id="note-form" style="margin-top: 1rem">
           <label>Title<input id="note-title" maxlength="256" autocomplete="off" disabled /></label>
           <p id="draft-status" class="muted" role="status">Open a workspace and select a note.</p>
-          <div class="row"><button id="save-draft" class="primary" type="submit" disabled>Save locally</button><button id="send-draft" type="button" disabled>Send saved draft</button><button id="resolve-conflict" type="button" hidden>Apply draft to current version</button><button id="export-draft" type="button" disabled>Export draft</button><button id="use-saved-draft" type="button" hidden>Use saved draft</button><button id="discard-close" type="button" hidden>Discard unsaved input and close</button></div>
+          <div class="row"><button id="save-draft" class="primary" type="submit" disabled>Save locally</button><button id="send-draft" type="button" disabled>Send saved draft</button><button id="resolve-conflict" type="button" hidden>Apply draft to current version</button><button id="export-draft" type="button" disabled>Export draft</button><button id="use-saved-draft" type="button" hidden>Use saved draft</button><button id="discard-close" type="button" hidden>Discard unsaved input and close</button><button id="check-original" type="button" hidden>Check original result</button><button id="resume-original" type="button" hidden>Resume original submission</button></div>
         </form>
         <div class="facts">
           <div class="fact"><strong>Saved on this device</strong><output id="saved-draft">—</output></div>

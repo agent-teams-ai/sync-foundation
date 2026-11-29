@@ -1,5 +1,6 @@
-# Proposal only: append after the existing successful `pnpm check` step.
-# Retain the existing job's `contents: read`; add no publication permission.
+# Reference for the read-only extension now installed in powersync-qualification.yml.
+# Actual hosted SPDX outputs remain required evidence; this file is not a receipt.
+# The existing job retains contents: read and no publication permission.
 # .qualification/sync-foundation.tgz is produced by the existing packed-host gate.
 # Its exact archive/file receipt remains authoritative; this creates no new pack.
 steps:
@@ -8,16 +9,20 @@ steps:
       mkdir -p "$RUNNER_TEMP/sync-release-inventory"
       tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory" --no-same-owner --no-same-permissions
   - name: Inventory the exact SDK archive
-    uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # Foundation's reviewed v0.24.0 pin
+    uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
     with:
       path: ${{ runner.temp }}/sync-release-inventory/package
       format: spdx-json
+      syft-version: v1.57.2
       artifact-name: sync-sdk-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+      dependency-snapshot: false
       upload-release-assets: false
   - name: Inventory source and qualification build inputs separately
-    uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # Foundation's reviewed v0.24.0 pin
+    uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
     with:
       path: .
       format: spdx-json
+      syft-version: v1.57.2
       artifact-name: sync-source-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+      dependency-snapshot: false
       upload-release-assets: false

@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+
+const connection = "postgresql://fixture:fixture@127.0.0.1:55432/";
+
+/** Exercise the pinned compose service's own PG tools, never a host substitute. */
+function pgTool(tool: "pg_dump" | "pg_restore", args: readonly string[], input?: Uint8Array) {
+  return execFileSync("docker", ["compose", "exec", "-T", "pg", tool, ...args], {
+    cwd: import.meta.dirname,
+    ...(input === undefined ? {} : { input }),
+    maxBuffer: 16 * 1024 * 1024,
+    timeout: 60_000,
+  });
+}
+
+function dump(database: string, schemaOnly = false) {
+  const archive = pgTool("pg_dump", [
+    "--username=fixture", "--format=custom", "--no-owner", "--no-acl",
+    "--no-publications", "--no-subscriptions", "--dbname=" + database,
+    ...(schemaOnly ? ["--schema-only"] : []),
+  ]);
+  assert.equal(archive.subarray(0, 5).toString("ascii"), "PGDMP", "a real custom-format engine archive is required");
+  return archive;
+}
+
+function restore(database: string, archive: Uint8Array) {
+  // A fresh owned destination needs no --clean or --create and cannot overwrite
+  // the fixture's shared database. Any restore error fails the journey.
+  pgTool("pg_restore", [
+    "--username=fixture", "--dbname=" + database, "--no-owner", "--no-acl",
+    "--single-transaction", "--exit-on-error",
+  ], archive);
+}
+
+/** Two isolated databases for the actual owner snapshot/restore journey. */
+export async function createPgRestoreFixture() {
+  const suffix = randomUUID().replaceAll("-", "");
+  const sourceName = "notes_restore_source_" + suffix;
+  const restoredName = "notes_restore_copy_" + suffix;
+  const admin = new Pool({ connectionString: connection + "fixture" });
+  const created: string[] = [];
+  const pools = new Set<Pool>();
+  let cleanup: Promise<void> | undefined;
+
+  async function stopPool(pool: Pool) {
+    if (!pools.has(pool)) { return; }
+    await pool.end();
+    pools.delete(pool);
+  }
+
+  async function dispose() {
+    const failures: unknown[] = [];
+    for (const pool of pools) {
+      try { await stopPool(pool); } catch (error) { failures.push(error); }
+    }
+    for (const name of created) {
+      try { await admin.query('DROP DATABASE "' + name + '" WITH (FORCE)'); }
+      catch (error) { failures.push(error); }
+    }
+    try { await admin.end(); } catch (error) { failures.push(error); }
+    if (failures.length > 0) { throw new AggregateError(failures, "Owned PG restore fixture cleanup failed"); }
+  }
+
+  const close = () => cleanup ??= dispose();
+  try {
+    for (const name of [sourceName, restoredName]) {
+      assert.match(name, /^notes_restore_(source|copy)_[0-9a-f]{32}$/u);
+      await admin.query('CREATE DATABASE "' + name + '" TEMPLATE template0');
+      created.push(name);
+    }
+    // The actual fixture schema is observed through the engine. Do not maintain
+    // another SQL schema or copy table rows to simulate an owner restore.
+    restore(sourceName, dump("fixture", true));
+    const source = new Pool({ connectionString: connection + sourceName });
+    const restored = new Pool({ connectionString: connection + restoredName });
+    pools.add(source);
+    pools.add(restored);
+    const version = await admin.query<{ server_version: string }>("SHOW server_version");
+    return {
+      source,
+      restored,
+      sourceName,
+      restoredName,
+      versions: {
+        server: version.rows[0]?.server_version,
+        dump: pgTool("pg_dump", ["--version"]).toString("utf8").trim(),
+        restore: pgTool("pg_restore", ["--version"]).toString("utf8").trim(),
+      },
+      snapshot: () => dump(sourceName),
+      restore: (archive: Uint8Array) => { restore(restoredName, archive); },
+      stopSource: () => stopPool(source),
+      close,
+    };
+  } catch (failure) {
+    try { await close(); }
+    catch (cleanupFailure) {
+      throw new AggregateError([failure, cleanupFailure], "PG restore fixture preparation failed", { cause: cleanupFailure });
+    }
+    throw failure;
+  }
+}

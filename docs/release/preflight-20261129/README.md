@@ -4,6 +4,25 @@ Prepared 2026-11-29. This is a retained release proposal and baseline evidence. 
 change the SDK manifest, registry, publication guard or license. The proposed
 manifest retains `private: true`.
 
+## Current private qualification candidate
+
+The accepted [private release qualification plan](../../plans/private-release-qualification-plan.md)
+now has a reconstructed development-only implementation in
+`tools/check-release.ts` and `tools/release-observation.ts`. It runs official
+Changesets 3.1.0 status/version in disposable Git with the actual three manifests,
+then checks independent observations through public Release Checks 0.1.0.
+The real SDK manifest and all publication decisions remain unchanged.
+
+The local reconstructed runner has executed the official engine: SDK 0.1.0 and
+dependent fixture 0.0.1 passed the public candidate relation; a fresh SDK export
+change was rejected. Source bytes and modes stayed unchanged. That run is
+explicitly local-working-tree evidence, not an exact clean CI qualification.
+
+The existing qualification workflow now includes separate read-only SDK and
+source/build SPDX steps, pinned to SBOM Action v0.24.4 and Syft v1.57.2. New
+source review, full CI and hosted SPDX inspection remain required for this
+reconstructed candidate; earlier receipts below are historical.
+
 ## Outcome
 
 The verified private SDK is small enough for a bounded first `0.1.0` release.
@@ -57,8 +76,10 @@ exact archive receipt; historical green evidence cannot be relabeled.
 Update: reviewed source `5f600c81f8f34f8ac8b68017e5d0455d52c210ad` subsequently
 passed its full qualification and produced the identical SDK archive digest.
 PR #5 merged normally at `1c26fae5b8bd5872e60faf433131d0a479a1068e`. The exact
-run/artifact bindings and the still-running main check are recorded separately
-in `qualification-update.json`; the original baseline receipt is preserved.
+resulting-main qualification [run 46254120033](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46254120033)
+completed successfully; its downloaded source-bound artifact was independently
+verified. Exact run/artifact bindings are recorded in `qualification-update.json`;
+the original baseline receipt is preserved.
 
 ## Deliverables
 
@@ -75,7 +96,7 @@ in `qualification-update.json`; the original baseline receipt is preserved.
 | `source-exposure-inventory.json` | All 98 tracked source paths at the baseline; no assertion that complete Git history is cleared for public exposure |
 | `release-checks-reference.json` | Actual published Release Checks 0.1.0 archive identity, public declarations and inspected provenance |
 | `release-checks-execution.json` | Actual public-root/conformance execution: 12 expected cases, malformed-input refusal, blocked private deep import and unchanged package-file hashes |
-| `qualification-update.json` | Later reviewed-source/merge pointers; no unobserved main success or final release claim |
+| `qualification-update.json` | Later reviewed-source and successful resulting-main qualification, with independently verified artifact bindings; no final release claim |
 | `sources.json` | Exact consulted source revisions, blobs and official provider references |
 
 ## Entry and dependency boundary
@@ -122,10 +143,11 @@ contract IDs, revisions and persisted application identities.
 
 ## Completion boundary
 
-The release proposal and baseline inventory are complete. Release workflow
-integration, exact engine-plan qualification, license materialization, final
-archive generation/signing and registry readback have not been executed. They
-must remain visible work, rather than being described as an npm-token blocker.
+The release proposal and baseline inventory are complete. Private engine/checker
+and read-only SBOM workflow integration are implemented as a new candidate.
+Their current checks and hosted receipts must be observed separately. License
+materialization, final public archive generation/signing and registry readback
+remain outstanding; they are not described as an npm-token blocker.
 The concrete next engineering steps and the owner-dependent steps are separated
 in `release-route.md`.
 

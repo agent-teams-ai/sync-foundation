@@ -113,7 +113,70 @@ content and format metadata, not credentials or an executable continuation.
 After a rejected storage write, keep the last saved revision and the unsaved
 editor text distinct. Recovery never starts by deleting an unknown queue head.
 
-## 6. Limits and the acceptance route
+## 6. Select bounded original-outcome recovery explicitly
+
+The [D6 profile](../plans/offline-retention-recovery-plan.md) adds finite original
+command validity and conservative owner restart/restore handling to this Notes
+reference. These APIs belong to the Notes feature and its Host, not to the
+portable Sync Foundation package. In the reference Host the composition is:
+
+```ts
+import { prepareNotesRecovery } from "./notes-recovery.ts";
+import { createNotesAuthorityRecovery } from "./notes-recovery.transport.ts";
+import { createNotesClient } from "./notes-client.ts";
+import { connector } from "./notes.ts";
+
+await database.init();
+const recovery = await prepareNotesRecovery(database, {
+  binding, access, clock,
+  authority: createNotesAuthorityRecovery(api, binding, () => ({
+    session, assertCurrent, onAccessDenied,
+  })),
+});
+const notes = createNotesClient(database, access, { version: 2, recovery });
+const backend = connector(api, () => session, onAccessDenied, {
+  prepared: recovery, assertCurrent,
+});
+```
+
+The Host supplies the fixed Target/actor binding, current access, one shared
+clock with a cancellable finite deadline notification, and captured generation
+guards. A real Host captures credentials and `onAccessDenied` for each request;
+late responses cannot revoke a replacement generation. Preparation does not
+connect the native engine. Share the same prepared context with the client,
+connector and existing Host observation/cleanup.
+
+Ordinary preparation is **existing-custody only**. Missing/corrupt custody stays
+held even when the owner currently admits new commands. Only a qualified actual
+fresh-store creation path supplies the one-shot `storeOrigin`: the native
+`createFreshNotesTestStore(binding)` owns its new directory and first database
+open; the browser harness owns a genuinely new persistent profile and supplies
+the factory only to its first opening. Reopen, reload, update and offline relaunch
+do not repeat bootstrap. This is a TEST creation contract, not a generic browser
+installation detector or a way to resume an unknown historical effect.
+
+| Current fact | User-visible action |
+| --- | --- |
+| Consistent unheld saved window before D | Cold offline draft admission can retain that exact incarnation/D under allowed cached access; the receiver rechecks before a new effect |
+| Pending original command | Check original result is read-only; it does not save the editor, upload, or complete the native queue |
+| Eligible exact original or fully bound terminal receipt | Explicit Resume captures that selected head and executes one owned uploader pass; it preserves newer saved and dirty input |
+| Fully bound local receipt, no bearer after restart | Resume can complete that original head without owner/network queries under still-permitted cached access |
+| New incarnation, expired/unconfirmed history, missing custody or legacy command without evidence | Preserve original bytes and identity; expose permitted read/draft/export and owner inspection; new admission remains held |
+| Current access denied | Protected read/export and authoring stop; saved work remains scoped to its original account/Target |
+
+An expired result or absent restored receipt is not evidence that the command
+never committed. A later owner window cannot change an existing command's D,
+incarnation or request ID. A positive receipt binds every original semantic
+field, actor and Target, and may remain useful after owner retention expires.
+Finishing its queue head does not clear a scope-wide hold or confirm historical
+projections, including after the FIFO becomes empty and the Host reopens.
+
+Close seals new calls. If a known hold could not be durably written, it reports
+retryable closing and retains database ownership until an explicit retry can
+persist that fact. The same retry path handles failed native database closure.
+Close never waits for remote queue drain or invents a new recovery identity.
+
+## 7. Limits and the acceptance route
 
 Notes admits eight live drafts and eight native pending commands, with titles
 limited to 256 UTF-16 code units. Settled admission/receipt mappings are retained
@@ -128,7 +191,7 @@ portion needs the isolated service prerequisites in [qualification](qualificatio
 Its exact packed-artifact checks, real browser process restart and v1/v2 build
 evidence establish the supported tuple. This guide alone is not an executed PASS.
 
-## 7. Product adoption remains concrete work
+## 8. Product adoption remains concrete work
 
 The planned future frontend owns drafts/UI; Orchestrator Work Coordination owns
 its admitted metadata commands, receipts, opaque ETags and Operation handles.

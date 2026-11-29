@@ -44,6 +44,28 @@ jobs:
           SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: pnpm check
+      - name: Stage the exact qualified SDK archive for its SBOM
+        run: |
+          mkdir -p "$RUNNER_TEMP/sync-release-inventory"
+          tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory" --no-same-owner --no-same-permissions
+      - name: Inventory the exact private SDK archive
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/sync-release-inventory/package
+          format: spdx-json
+          syft-version: v1.57.2
+          artifact-name: sync-sdk-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+          dependency-snapshot: false
+          upload-release-assets: false
+      - name: Inventory source and qualification build inputs separately
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          syft-version: v1.57.2
+          artifact-name: sync-source-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+          dependency-snapshot: false
+          upload-release-assets: false
       - name: Retain the qualified private artifact and input receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

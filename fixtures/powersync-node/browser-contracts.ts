@@ -1,5 +1,8 @@
 import type { NotesClient } from "./notes-client.contracts.ts";
 import type { RenameIntent } from "./notes.ts";
+import type { CommonPowerSyncDatabase } from "@powersync/common";
+import type { NotesRecoveryBinding, NotesRecoveryStoreOrigin } from "./notes-recovery.composition-contracts.ts";
+import type { NoteRecoveryConnect, NoteRecoveryResume, NoteRecoverySelection, NotesScopeRecoveryView } from "./notes-recovery.contracts.ts";
 
 export type BrowserAccount = "owner" | "other";
 
@@ -17,22 +20,31 @@ export interface BrowserState {
   readonly updateAvailable: boolean;
   readonly accessAllowed: boolean;
   readonly closeState: "idle" | "pending" | "retryable";
+  readonly scopeRecovery: NotesScopeRecoveryView | null;
   readonly error: BrowserIssue | null;
 }
+
+/** Only the harness that created the actual new profile supplies this first-open closure. */
+export type BrowserCreatedStore = (owned: {
+  readonly database: CommonPowerSyncDatabase;
+  readonly binding: NotesRecoveryBinding;
+  readonly assertCurrent: () => void;
+}) => NotesRecoveryStoreOrigin;
 
 /** The reference Host owns lifecycle; its renderer receives feature contracts. */
 export interface BrowserFixture {
   readonly ready: Promise<void>;
   readonly state: () => BrowserState;
   readonly subscribe: (changed: (state: BrowserState) => void) => () => void;
-  readonly open: (account: BrowserAccount, session: string) => Promise<void>;
+  readonly open: (account: BrowserAccount, session: string, createdStore?: BrowserCreatedStore) => Promise<void>;
   readonly openCached: (account: BrowserAccount) => Promise<void>;
   readonly refreshCredentials: (session: string) => Promise<void>;
   readonly close: () => Promise<void>;
-  readonly connect: () => Promise<void>;
+  readonly connect: () => Promise<NoteRecoveryConnect>;
   readonly disconnect: () => Promise<void>;
   readonly client: () => NotesClient;
-  readonly selectNote: (noteId: string) => void;
+  readonly selectNote: (noteId: string | null) => void;
+  readonly resumeOriginalSubmission: (selection: NoteRecoverySelection) => Promise<NoteRecoveryResume>;
   readonly checkForUpdate: () => Promise<void>;
   readonly applyUpdate: () => Promise<void>;
   readonly advanceClock: (milliseconds: number) => void;
@@ -44,4 +56,8 @@ export interface BrowserFixture {
   readonly queuedCommand: () => Promise<unknown>;
   readonly setStorageReadOnly: (enabled: boolean) => Promise<void>;
   readonly rejectNextClose: () => void;
+  /** Test setup from actual owner rows; this is not replicated delivery. */
+  readonly prepareProjection: (rows: readonly { readonly id: string; readonly title: string; readonly revision: number }[]) => Promise<void>;
+  /** Fault qualification only; never exposed as a user recovery action. */
+  readonly damageRecoveryCustody: (kind: "missing" | "corrupt") => Promise<void>;
 }

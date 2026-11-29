@@ -1,9 +1,22 @@
 # Release route proposal and executed public-tool proof
 
-This file describes a bounded owner release workflow. It is not installed in
-PR #5, does not enable publication, and keeps the current private guard intact.
+This file records the release preflight and its bounded private qualification
+successor. PR #5 retained the original proposal. The current reconstructed
+candidate implements the accepted development qualification described in the
+[private release plan](../../plans/private-release-qualification-plan.md).
+It keeps the current private guard intact and enables no publication.
 All cited Foundation source was inspected at main
 `3b9567633362e31834536c43a430389151481e5b`.
+
+The current two-helper Host freezes the actual official Changesets 3.1.0 plan
+before version, checks every nonempty generated changelog line, and passes
+independently read manifests/diff to Release Checks 0.1.0. A fresh SDK export
+tamper must reject against those same frozen inputs. Source bytes/modes are
+checked before and after; CI additionally requires a clean declared source SHA.
+The reconstructed local runner has passed the official private engine operation
+and public positive/export-tamper negative controls with unchanged source
+bytes/modes. Its evidence is labeled local-working-tree. Fresh source review,
+full clean CI and hosted SBOM receipts remain required after reconstruction.
 
 ## Reuse the actual supported boundaries
 
@@ -11,7 +24,7 @@ All cited Foundation source was inspected at main
 | --- | --- | --- |
 | Candidate relation | Public `@agent-teams/release-checks@0.1.0`, `checkReleaseCandidate` from the root export | A small development-only Sync Host supplies actual accepted inputs, an official engine plan and an independently observed candidate. The library compares those facts; it does not generate or authenticate them. |
 | Existing code/package qualification | Sync's current `pnpm check`, including `tools/check-packed.ts` and the exact installed independent Hosts | Keep the existing locked native/PG/PowerSync/Chromium route. Attach final artifact hashes and additional supply-chain outputs to that same exact-source run. |
-| SBOM | Foundation CI's `anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610`, SPDX JSON, no release-asset upload | Reuse the existing upstream action; retain separate SDK archive and source/build subjects. `sbom-steps.proposed.yml` is a read-only job extension, not a second installer. |
+| SBOM | `anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56` (v0.24.4), explicit Syft v1.57.2, SPDX JSON | The existing workflow inventories separate SDK archive and source/build subjects, with dependency-snapshot and release-asset upload disabled. Hosted outputs remain separate evidence. |
 | Provenance/publication | Official npm Trusted Publishing from an approved public source repository and a protected GitHub-hosted workflow | Bind the exact repository/workflow to the chosen namespace. Retain and verify the final archive SRI, provenance subject/source and registry readback. Publication is a separate approved action. |
 
 The current Foundation root package installed here is 4.0.3. Its manifest does
@@ -78,8 +91,10 @@ pins 2.31.1; the official registry currently reports eligible stable 3.1.0,
 published 2026-11-27, with a Node range including 26. The old Foundation pin is
 not a reason to install an arbitrary older version in a new consumer. Select
 the eligible version through the actual shared Stack/owner admission and
-qualify its real plan before adding it as a Sync development dependency. No
-Changesets package was installed and no engine plan is claimed in this preflight.
+qualify its real plan through the owner admission. The original preflight did
+not install Changesets or claim a Sync engine plan. The current private
+qualification successor pins Changesets 3.1.0 and Release Checks 0.1.0 as
+development dependencies and records its own exact execution receipt.
 
 ## Concrete small workflow
 

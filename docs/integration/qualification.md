@@ -9,6 +9,12 @@ web reference. Its [plan](../plans/offline-client-contracts-plan.md) and
 Current-source execution and independent review remain required; the earlier
 profile's successful runs do not qualify the new implementation.
 
+[PR #6](https://github.com/agent-teams-ai/sync-foundation/pull/6) adds the explicit
+[D6 owner recovery profile](../plans/offline-retention-recovery-plan.md) and
+private release preparation. Its source contracts were committed before the
+dependent implementation. The PR5 evidence remains evidence of that delivered
+profile; D6 requires its own current-source execution and independent review.
+
 This profile qualifies an embedded library and disposable Hosts. Product adoption,
 production operations and [public npm release](https://github.com/agent-teams-ai/sync-foundation/issues/2)
 are separate milestones. Read current exact-head CI results before claiming a
@@ -27,7 +33,8 @@ Foundation dependency enters the portable package.
 | `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, Notes durable draft/admission/access journeys, independent SQLite Template authoring and finite LMU join |
 | `pnpm test:packed` | One SDK archive, isolated installation, unchanged registry graph, strict installed fixture compilation and the same native journeys |
 | `pnpm test:packed:services` | The same installed SDK with actual PostgreSQL/PowerSync and Chromium |
-| `pnpm check` | Complete static/native route plus installed PostgreSQL/PowerSync and Chromium journeys |
+| `pnpm test:release` | Official Changesets status/version on actual private package inputs, independent full candidate readback and an unplanned-export rejection; no publication |
+| `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then private release qualification |
 | `pnpm test:replication` / `pnpm test:browser` | Direct fixture diagnostic routes; the full gate runs these against the installed archive |
 
 The full gate requires the disposable services in `fixtures/powersync-node/compose.yaml`,
@@ -79,11 +86,70 @@ note Host alone are not the independent-library-consumer evidence.
 Notes admits eight live drafts and eight pending commands. Its settled
 admission/receipt mappings are retained without a production retention bound;
 those two capacity limits must not be described as bounded lifetime storage.
-Template admits one mutable draft and eight retained creations. The reference
-profile does not qualify physical quota exhaustion, eviction recovery,
-long-offline retention, server restore or a production identity provider.
+Template admits one mutable draft and eight retained creations. The legacy
+reference profile does not qualify physical quota exhaustion, eviction recovery,
+long-offline retention, server restore or a production identity provider. D6's
+separate gate below has a narrower, explicit restore claim.
 Unknown remote revocation cannot immediately revoke a disconnected copy.
 Protected recovery uses the Host's current known access decision.
+
+## Bounded owner retention and restore gate
+
+The [real restore journey](../../fixtures/powersync-node/retention-restore.test.ts)
+runs within `test:replication` against the installed SDK. It creates two isolated
+databases in the pinned PostgreSQL service, obtains the actual fixture schema
+with `pg_dump`, and restores a genuine custom-format engine archive with
+`pg_restore`. It does not copy rows to simulate restore. The original owner and
+pool stop before the same Target opens on the restored store.
+
+- A real accepted command loses its HTTP response while its immutable native
+  queue entry and a newer draft remain saved.
+- Original validity ends at D. Full result disclosure ends at R even before GC;
+  the compact fingerprint remains until G. Changing an old deadline conflicts
+  while its guard exists; the exact expired original cannot create a new effect
+  after collection. A distinct command can use a renewed window.
+- Restored history omits the accepted command. A new incarnation starts with
+  admission closed, while the clock is still before the original D. Both client
+  and direct receiver attempts preserve the unknown head without a fresh effect.
+  Authorized D3 drafting and export remain usable.
+- A separate authentic receipt survives the snapshot and is readable under
+  closed admission. Its fully bound local copy can complete the original head
+  without bearer or network. Sticky hold survives the empty FIFO and reopen.
+- Cold-open admission within a consistent last-known window uses unchanged
+  metadata without owner queries. Current denial removes protected read/export
+  while preserving saved queue bytes.
+
+`retention-restore.json` binds actual PG server/tool versions, snapshot digest,
+D/R/G, source revision and asserted outcomes. `notes-before-command.dump` is the
+matching disposable TEST snapshot. A's production-built Chromium journey uses
+an actual fresh profile, isolated owner and explicit historical projection setup.
+Legacy service/PWA journeys retain real replication qualification. A additionally
+injects a real SQLite read-only failure: unsaved hold prevents graceful closure;
+after storage repair an explicit close retry persists it before reopening.
+
+D6 does not qualify restored PowerSync replication, projection rebootstrap,
+independent continuity authority, automatic unknown-effect reconciliation,
+production retention/IAM, physical quota exhaustion, full-machine backup or
+hostile local storage. Forced process loss while every write of a new hold is
+rejected is separate from the tested graceful-close guarantee.
+
+## Private release preparation gate
+
+The [release qualification Host](../../tools/check-release.ts) uses the official
+Changesets CLI and public Release Checks package. It copies the actual three
+private manifests and native workspace inputs into isolated disposable Git,
+captures the plan before versioning, then independently observes candidate paths,
+manifests and modes. A deliberately added SDK export must be rejected against the
+unchanged expectation. Changelog content has a separate owner check.
+
+`release-qualification.json` binds source bytes, engine files, plan and positive
+and negative results. CI requires a clean checkout at the declared source SHA;
+local dirty evidence says so. Separate SPDX subjects cover the exact qualified
+SDK archive and source/build inputs. Inspect actual artifacts and workflow
+duration before claiming success. This gate does not select a public name,
+license, source exposure or publication.
+
+## Installed artifact evidence
 
 `tools/check-packed.ts` creates one SDK archive, checks its installed `dist`
 bytes, rejects checkout symlinks/source leakage, and compares every unchanged

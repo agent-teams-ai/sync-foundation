@@ -180,6 +180,7 @@
         "packages": [
           "@agent-teams/engineering-foundation",
           "@agent-teams/feature-module-standard",
+          "@agent-teams/release-checks",
           "@get-modular/conformance",
           "yaml"
         ],
@@ -190,7 +191,8 @@
           "node:os",
           "node:child_process",
           "node:process",
-          "node:crypto"
+          "node:crypto",
+          "node:url"
         ],
         "runtimeReferences": []
       }

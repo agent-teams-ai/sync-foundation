@@ -2,6 +2,10 @@ import { Schema, Table, column } from "@powersync/common";
 import { createPowerSyncConnector, createPowerSyncUploader } from "@agent-teams/sync-foundation/powersync";
 import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from "@powersync/common";
 import type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
+import { writeNoteReceipt } from "./notes-receipts.ts";
+import type { NotesRecoveryConnectorPass } from "./notes-recovery.composition-contracts.ts";
+import { recoveryContractFailure } from "./notes-recovery.failure.ts";
+import { fetchNotesRecoveryCredentials, submitRecordedNoteRename } from "./notes-recovery.transport.ts";
 
 export type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
 
@@ -14,6 +18,8 @@ export function createNotesSchema(version: 1 | 2 = 2) {
       note_id: column.text,
       expected_revision: column.integer,
       title: column.text,
+      recovery_incarnation: column.text,
+      valid_until: column.integer,
     }),
     note_drafts: Table.createLocalOnly({
       format_version: column.integer,
@@ -32,11 +38,18 @@ export function createNotesSchema(version: 1 | 2 = 2) {
       accepted_revision: column.integer,
       resolution_of: column.text,
       admission_order: column.integer,
+      recovery_command: column.text,
+      recovery_receipt: column.text,
+      recovery_lookup: column.text,
     }, {
       indexes: {
         note_draft_revision: ["note_id", "draft_revision"],
         note_admission_order: ["note_id", "admission_order"],
       },
+    }),
+    notes_recovery_scope: Table.createLocalOnly({
+      target_id: column.text, actor_id: column.text, incarnation: column.text,
+      checked_at: column.integer, valid_until: column.integer, continuity_hold: column.integer,
     }),
   });
 }
@@ -108,23 +121,7 @@ export function uploadOptions(submit: (intent: RenameIntent) => Promise<Outcome>
     },
     submit,
     async persistReceipt(db: CommonPowerSyncDatabase, intent: RenameIntent, status: Outcome) {
-      await db.writeTransaction(async (tx) => {
-        const existing = await tx.getOptional<{ id: string }>("SELECT id FROM receipts WHERE id = ?", [intent.requestId]);
-        // This owner command performs one successful CAS increment. Its accepted
-        // revision is exactly the immutable expected revision plus one; this is
-        // not a generic rule for another product's receipt or Operation identity.
-        const acceptedRevision = status === "committed" ? intent.expectedRevision + 1 : null;
-        if (existing === null) {
-          await tx.execute(
-            "INSERT INTO receipts (id, status, conflict_title, note_id, submitted_title, expected_revision, accepted_revision) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [intent.requestId, status, status === "conflict" ? intent.title : null,
-              intent.noteId, intent.title, intent.expectedRevision, acceptedRevision],
-          );
-        } else {
-          await tx.execute("UPDATE receipts SET status = ?, conflict_title = ?, accepted_revision = ? WHERE id = ?",
-            [status, status === "conflict" ? intent.title : null, acceptedRevision, intent.requestId]);
-        }
-      });
+      await db.writeTransaction((tx) => writeNoteReceipt(tx, intent, status));
     },
   };
 }
@@ -133,7 +130,25 @@ export async function uploadOne(db: CommonPowerSyncDatabase, submit: (intent: Re
   await createPowerSyncUploader(uploadOptions(submit))(db);
 }
 
-export function connector(api: string, session: string, onAccessDenied?: () => void): PowerSyncBackendConnector {
+export function connector(api: string, session: string, onAccessDenied?: () => void): PowerSyncBackendConnector;
+export function connector(
+  api: string, session: () => string | undefined, onAccessDenied: () => void, pass: NotesRecoveryConnectorPass,
+): PowerSyncBackendConnector;
+export function connector(
+  api: string, session: string | (() => string | undefined), onAccessDenied?: () => void, pass?: NotesRecoveryConnectorPass,
+): PowerSyncBackendConnector {
+  if (typeof session === "function") {
+    if (pass === undefined || onAccessDenied === undefined) { throw recoveryContractFailure(); }
+    const capture = () => ({ session: session(), assertCurrent: pass.assertCurrent, onAccessDenied });
+    return createPowerSyncConnector({
+      ...pass.prepared.uploadOptions({
+        submitOriginal: (original) => submitRecordedNoteRename(api, original, capture()),
+        assertCurrent: pass.assertCurrent,
+        ...(pass.selection === undefined ? {} : { selection: pass.selection }),
+      }),
+      fetchCredentials: () => fetchNotesRecoveryCredentials(api, capture()),
+    });
+  }
   const headers = { Authorization: `Bearer ${session}`, "Content-Type": "application/json" };
   return createPowerSyncConnector({
     ...uploadOptions(async (intent) => {

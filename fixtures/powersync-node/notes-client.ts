@@ -6,14 +6,21 @@ import type { NoteSubscription } from "./notes-client.observation.ts";
 import { exportNoteDraft, readNote } from "./notes-client.read.ts";
 import { isNoteId, isRevision } from "./notes-client.storage.ts";
 import type { DraftAdmission, DraftSave, NoteReason, NotesAccess, NotesClient } from "./notes-client.contracts.ts";
+import { NotesRecoveryFailure } from "./notes-recovery.failure.ts";
+import type { NoteOutcomeLookup, NotesRecoveryFeature } from "./notes-recovery.contracts.ts";
+
+function unavailableLookup(reason: NoteReason): Extract<NoteOutcomeLookup, { readonly kind: "unavailable" }> {
+  return { kind: "unavailable", reason: reason.code === "notes.access-expired" || reason.code === "notes.scope-closed"
+    ? reason : { code: "notes.recovery-storage-unavailable" } };
+}
 
 /** The Host has already initialized and owns this fixed-scope database. */
 export function createNotesClient(
   database: CommonPowerSyncDatabase,
   access: NotesAccess,
-  options: { readonly version: 1 | 2 } = { version: 2 },
+  options: { readonly version?: 1 | 2; readonly recovery?: NotesRecoveryFeature } = {},
 ): NotesClient {
-  const version = options.version;
+  const version = options.version ?? 2;
   let closed = false;
   let closing: Promise<void> | null = null;
   const writes = new Set<Promise<unknown>>();
@@ -25,12 +32,25 @@ export function createNotesClient(
   async function write<Result>(action: () => Promise<Result>, failed: (reason: NoteReason) => Result): Promise<Result> {
     const denial = guard();
     if (denial !== null) { return failed(denial); }
-    const pending = Promise.resolve().then(action).catch(() => failed({ code: "notes.storage-unavailable" }));
+    const pending = Promise.resolve().then(action).catch((error: unknown) =>
+      failed(error instanceof NotesRecoveryFailure ? error.outcome.reason : guard() ?? { code: "notes.storage-unavailable" }));
     writes.add(pending);
     try { return await pending; } finally { writes.delete(pending); }
   }
   const client: NotesClient = {
-    read: (inputId) => readNote(database, version, inputId, guard),
+    resolveCommandOutcome: (selection) => write(
+      async (): Promise<NoteOutcomeLookup> => {
+        const before = guard();
+        if (before !== null) { return unavailableLookup(before); }
+        const outcome: NoteOutcomeLookup = options.recovery === undefined
+          ? { kind: "unavailable", reason: { code: "notes.recovery-contract-unavailable" } }
+          : await options.recovery.resolveCommandOutcome(selection);
+        const after = guard();
+        return after === null ? outcome : unavailableLookup(after);
+      },
+      unavailableLookup,
+    ),
+    read: (inputId) => readNote(database, version, inputId, guard, options.recovery),
     watch(noteId, changed) {
       if (closed || !isNoteId(noteId)) {
         changed({ kind: "unavailable", reason: guard() ?? { code: "notes.invalid-input" } });
@@ -39,11 +59,12 @@ export function createNotesClient(
       const subscription = observeNote(database, access, { noteId, changed }, {
         read: client.read, guard, isClosed: () => closed,
         remove: (value) => { subscriptions.delete(value); },
+        ...(options.recovery === undefined ? {} : { recovery: options.recovery }),
       });
       subscriptions.add(subscription);
       return subscription;
     },
-    saveDraft: (input) => write(() => saveNoteDraft(database, version, input, guard),
+    saveDraft: (input) => write(() => saveNoteDraft(database, version, input, guard, options.recovery),
       (reason): DraftSave => ({ kind: "refused", reason })),
     async submitDraft(input): Promise<DraftAdmission> {
       if (!isNoteId(input.noteId) || !isRevision(input.draftRevision)) {
@@ -51,6 +72,7 @@ export function createNotesClient(
       }
       return write(() => admitNoteDraft(database, {
         version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision,
+        ...(options.recovery === undefined ? {} : { recovery: options.recovery }),
       }, guard), (reason): DraftAdmission => ({ kind: "refused", reason }));
     },
     async resolveConflict(input): Promise<DraftAdmission> {
@@ -61,6 +83,7 @@ export function createNotesClient(
       return write(() => admitNoteDraft(database, {
         version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision,
         resolution: { requestId: input.requestId.toLowerCase(), observedRevision: input.observedRevision },
+        ...(options.recovery === undefined ? {} : { recovery: options.recovery }),
       }, guard), (reason): DraftAdmission => ({ kind: "refused", reason }));
     },
     exportDraft: (inputId) => exportNoteDraft(database, version, inputId, guard),
