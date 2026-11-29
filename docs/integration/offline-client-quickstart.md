@@ -197,7 +197,9 @@ The planned future frontend owns drafts/UI; Orchestrator Work Coordination owns
 its admitted metadata commands, receipts, opaque ETags and Operation handles.
 Choose that exact materialized slice before expanding greenfield implementation.
 Legacy Desktop remains reference-only. The
-[whole-goal outcome table](../plans/offline-client-contracts-plan.md#6-explicit-limits-and-production-handoff)
-keeps real product adoption, production Identity, long-offline replay/retention,
-server restore, storage/service operations and public release #2 open until
-their own implementation and end-to-end evidence exist.
+[production handoff table](../plans/offline-client-contracts-plan.md#6-explicit-limits-and-production-handoff)
+tracks subsequent real product adoption, production Identity, retention/restore,
+operations and public release #2 until their own implementation and end-to-end
+evidence exist. These later milestones do not block the accepted current
+library/reference E2E phase; its normal merge and resulting-main checks remain
+required.

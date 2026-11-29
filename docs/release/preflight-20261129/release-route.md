@@ -13,10 +13,14 @@ before version, checks every nonempty generated changelog line, and passes
 independently read manifests/diff to Release Checks 0.1.0. A fresh SDK export
 tamper must reject against those same frozen inputs. Source bytes/modes are
 checked before and after; CI additionally requires a clean declared source SHA.
-The reconstructed local runner has passed the official private engine operation
+The reconstructed local runner passed the official private engine operation
 and public positive/export-tamper negative controls with unchanged source
-bytes/modes. Its evidence is labeled local-working-tree. Fresh source review,
-full clean CI and hosted SBOM receipts remain required after reconstruction.
+bytes/modes. The same route subsequently passed in clean-source run 46266366712
+at `4b5a9840808a287b22cd060a1e3ac9d7c9974afe`, together with full native,
+installed, PostgreSQL and Chromium qualification. Artifact inspection then found
+that SDK SPDX needed the explicit installed-package cataloger; the corrected
+workflow asserts the actual npm component. Final exact-head and resulting-main
+receipts remain separately bound in PR #6's delivery record.
 
 ## Reuse the actual supported boundaries
 
@@ -144,20 +148,23 @@ documents a two-day validation window for newly configured relationships; do
 not provision a timed relationship or temporary credential long before the
 approved artifact is ready. No token was requested or provisioned here.
 
-## Reversible work available before owner publication decisions
+## Current phase and subsequent publication preparation
 
-- Complete the resulting main run after PR #5's normal merge; retain its exact
-  archive/source receipt without rewriting earlier 2c20/5f600 evidence.
-- Review/implement the small development-only candidate-observation Host and
-  qualify the real selected version engine against disposable manifests. This
-  requires ordinary engineering work, not publishing credentials.
-- Add the read-only SBOM extension, package-content/privacy checks and bounded
-  public README/API inventory; keep the publication guard and registry disabled.
-- Prepare the selected public-source tree inventory and inspect current/history
-  disclosure risks. A public visibility change remains an owner decision.
-- Update this proposal's hashes/source receipt after a final artifact exists.
+PR #5's resulting-main run and exact private archive were verified. The reviewed
+private version-engine/candidate Host and read-only SBOM workflow are now
+implemented. PR #6 records current-source evidence; corrected-head and
+resulting-main receipts are added only after their own verification. The current
+private/reference phase does not require a public package
+coordinate, production deployment or a new product frontend.
 
-Only the actual project license text, first public identity and public source
-exposure require owner decisions now. Final publication approval follows the
-completed concrete artifact. Ordinary workflow implementation or a failed check
-must not be mislabeled as an owner-access blocker.
+For the subsequent issue #2 milestone, prepare the chosen public-source tree
+inventory, consumer README and final source/archive evidence. Inspect current
+and historical disclosure risks for the selected exposure route while preserving
+the historical receipts. Keep the private guard until the concrete publication
+is approved.
+
+The actual project license text, first public identity and public source
+exposure need owner decisions for that later milestone. Final publication
+approval follows the completed concrete artifact. Ordinary implementation,
+failed checks or a pending CI run are engineering work; neither these future
+choices nor unselected product deployment are blockers of this reference phase.

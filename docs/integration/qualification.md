@@ -149,6 +149,33 @@ SDK archive and source/build inputs. Inspect actual artifacts and workflow
 duration before claiming success. This gate does not select a public name,
 license, source exposure or publication.
 
+## Executed D6 source record
+
+Runtime source `4b5a9840808a287b22cd060a1e3ac9d7c9974afe` passed
+[full run 46266366712](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46266366712),
+including all static gates, portable settlement, source and installed native
+30/30 each, actual PostgreSQL/PowerSync plus restore 2/2, and Chromium 2/2 with
+no skipped tests. The legacy browser completed three whole-process restarts;
+the bounded recovery profile completed two. Official Changesets/Release Checks
+passed the clean-source positive and same-input unplanned-export rejection.
+
+The [private qualification artifact 15312507520](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46266366712/artifacts/15312507520)
+was downloaded with ZIP SHA-256
+`a65b62bfaf8166f9bfe191232985f6dd71332445c0275468cae9d3d4401fd8c5`.
+Its installed receipt records the unchanged 4,510-byte SDK archive digest
+`b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c`.
+Restore evidence records actual PG server/dump/restore 18.7 and a 4,425-byte
+custom archive with SHA-256
+`6049a3c93f24ccbcf4d5f69e7b04630caa2a869a50d2b364d4c085c0c9003924`.
+
+Artifact inspection found that the first SDK SPDX described only its directory,
+without the npm component. A separate workflow correction enables the official
+installed-package cataloger for this exact archive and asserts actual package
+identity against its manifest. The source/build SPDX remains a separate subject.
+The earlier successful action alone is not a completed SDK inventory claim.
+Read the final [PR #6 delivery record](https://github.com/agent-teams-ai/sync-foundation/pull/6)
+for the corrected exact-head artifacts, normal merge and resulting-main result.
+
 ## Installed artifact evidence
 
 `tools/check-packed.ts` creates one SDK archive, checks its installed `dist`

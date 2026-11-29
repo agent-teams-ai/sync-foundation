@@ -64,6 +64,25 @@ Produce separate SPDX subjects: the exact extracted SDK archive and the complete
 source/build checkout. Their names bind the qualified source SHA. Observe the
 actual hosted receipts/SPDX before claiming qualification.
 
+The SDK scan uses an SDK-only `select-catalogers` configuration to add
+`+javascript-package-cataloger`. In pinned Syft 1.57.2, directory defaults
+select the JavaScript lockfile cataloger; the package manifest cataloger is
+selected for installed/image inputs. The extracted SDK has no lockfile.
+Keep all default directory catalogers and add the manifest reader; do not
+insert a package into the generated SPDX or infer its identity from a label.
+
+Before extraction, compare the actual archive SHA-256 to `installed-hosts.json`.
+Use the action's supported `config` and `output-file` inputs. Check its emitted
+SPDX with `jq -e`: exactly one component with a PURL must exist, and its npm PURL,
+name and version must match the extracted manifest. A directory-only document,
+wrong package/version/PURL or the separate source/build dependency inventory
+must fail this check. The source/build scan keeps its separate default selection.
+
+The selection follows the pinned upstream
+[task registration](https://github.com/anchore/syft/blob/v1.57.2/internal/task/package_tasks.go),
+[manifest reader](https://github.com/anchore/syft/blob/v1.57.2/syft/pkg/cataloger/javascript/cataloger.go)
+and [action inputs](https://github.com/anchore/sbom-action/blob/dfcb83b97731532d72be422cbc51ee64adb6fd56/action.yml).
+
 ## Required evidence
 
 The reconstructed code needs new independent review, strict/static checks,

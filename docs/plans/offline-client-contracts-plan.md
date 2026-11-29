@@ -270,11 +270,19 @@ capacity policy, its existing admission and runtime gates. These cannot be
 substituted with TEST identities or a renamed fixture. Keep each outstanding
 product prerequisite in the adoption guide after completing independent work.
 
-D5 completes this foundation increment, not the entire product-readiness request.
-The following remaining outcomes stay tracked until independently implemented
-and qualified; documentation cannot turn them into completed work.
+D5 delivers the original durable authoring baseline; D6 extends its bounded
+retention and recovery qualification. The accepted current phase is the Sync
+library, architecture/contracts, connection and usage UX, independent reference
+Hosts and their end-to-end delivery. It requires exact-head checks, review,
+normal merge and resulting-main qualification. Public npm publication was
+accepted as a later milestone and does not block this private/reference phase.
+Materializing an unselected product or deploying production is a distinct scope.
 
-| Remaining outcome | Owner and current status | Required next concrete step |
+The following subsequent outcomes remain tracked before their corresponding
+product or release claim. Their absence does not turn the current reference
+qualification into a missing-credentials or owner-decision blocker.
+
+| Subsequent outcome | Owner and current status | Required next concrete step |
 | --- | --- | --- |
 | Real product adoption | Future frontend + Orchestrator Work Coordination; planned candidate only | Owner selects exact frontend/metadata slice before broad greenfield expansion; materialize the accepted receiver and pass its existing readiness gates |
 | Production auth and cached-access policy | Selected product + Identity/authority integration; TEST-only here | Bind actual credential lifecycle, account/Target scope, expiry and receiver authorization; run that product's E2E |

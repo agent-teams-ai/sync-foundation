@@ -13,15 +13,22 @@ Changesets 3.1.0 status/version in disposable Git with the actual three manifest
 then checks independent observations through public Release Checks 0.1.0.
 The real SDK manifest and all publication decisions remain unchanged.
 
-The local reconstructed runner has executed the official engine: SDK 0.1.0 and
-dependent fixture 0.0.1 passed the public candidate relation; a fresh SDK export
-change was rejected. Source bytes and modes stayed unchanged. That run is
-explicitly local-working-tree evidence, not an exact clean CI qualification.
+The official engine executed locally and then in clean exact-source
+[run 46266366712](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46266366712)
+at `4b5a9840808a287b22cd060a1e3ac9d7c9974afe`. SDK 0.1.0 and dependent fixture
+0.0.1 passed the public candidate relation; a fresh SDK export change was
+rejected against the same frozen inputs. Source bytes and modes stayed unchanged.
+The hosted receipt explicitly binds that clean source; local dirty evidence is
+retained separately.
 
 The existing qualification workflow now includes separate read-only SDK and
 source/build SPDX steps, pinned to SBOM Action v0.24.4 and Syft v1.57.2. New
-source review, full CI and hosted SPDX inspection remain required for this
-reconstructed candidate; earlier receipts below are historical.
+source review and full runtime CI passed on the source above. Inspecting its
+first SDK SPDX exposed a directory-only inventory, so the workflow now requires
+the actual npm component from the exact archive. The
+[PR #6 delivery record](https://github.com/agent-teams-ai/sync-foundation/pull/6)
+must retain corrected-head and resulting-main receipts after each is verified;
+earlier receipts below remain historical.
 
 ## Outcome
 
@@ -153,5 +160,7 @@ in `release-route.md`.
 
 Publication of this SDK would still not close product adoption, production
 Identity/access policy, long-offline retention, restore, or operational recovery.
-Those remain the existing whole-goal owner deliverables; these fixtures are not
-a production product deployment.
+Those remain separately tracked subsequent product outcomes. The accepted
+current phase is library/contracts/UX and private reference E2E; public release
+was explicitly deferred and does not block that phase. These fixtures do not
+establish a production product deployment.
