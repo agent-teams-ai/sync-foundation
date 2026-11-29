@@ -10,8 +10,15 @@ import { assemblyFor, declareModule, defineContract, entriesOf, implement } from
 import type { CapabilitiesOf } from "@get-modular/assembly";
 import { compileComposition, required } from "@get-modular/core";
 import type { PowerSyncBackendConnector } from "@powersync/common";
-import { createPowerSyncGroup, PowerSyncConnectorContract } from "@agent-teams/sync-foundation/get-modular";
+import {
+  PowerSyncConnectorContract,
+  UnsupportedCommandTransactionError as GroupUnsupportedCommandTransactionError,
+} from "@agent-teams/sync-foundation/get-modular";
 import type { SyncCapabilities } from "@agent-teams/sync-foundation/get-modular";
+import { createPowerSyncUploader, UnsupportedCommandTransactionError } from "@agent-teams/sync-foundation/powersync";
+import { createTemplateAuthoring } from "./templates-client.ts";
+import { createTemplateOwner, initializeTemplateOwner } from "./templates-owner.ts";
+import { createTemplateSyncGroup, templateSchema, templateUploadOptions } from "./templates-sync.ts";
 
 const hostDeclaration = declareModule({
   moduleId: "fixture/templates",
@@ -25,19 +32,22 @@ const host = implement<SyncCapabilities>()(hostDeclaration, async (deps) => ({
   capabilities: {},
 }));
 
+async function openClient(path: string, schema: Schema = templateSchema): Promise<PowerSyncDatabase> {
+  const database = new PowerSyncDatabase({
+    schema,
+    database: { dbFilename: path, implementation: { type: "better-sqlite3" } },
+  });
+  await database.init();
+  return database;
+}
+
 await test("independent template host composes the SDK with real GM and a SQLite authority", async () => {
   const root = await mkdtemp(join(tmpdir(), "sync-template-"));
   const authority = new DatabaseSync(join(root, "owner.sqlite"));
-  authority.exec("CREATE TABLE templates (id TEXT PRIMARY KEY, label TEXT NOT NULL); CREATE TABLE applied (id TEXT PRIMARY KEY);");
-  const database = new PowerSyncDatabase({
-    schema: new Schema({
-      template_intents: Table.createInsertOnly({ template_id: column.text, label: column.text }),
-      template_receipts: Table.createLocalOnly({ status: column.text }),
-    }),
-    database: { dbFilename: join(root, "client.sqlite"), implementation: { type: "better-sqlite3" } },
-  });
+  initializeTemplateOwner(authority);
+  const database = await openClient(join(root, "client.sqlite"));
+  const authoring = createTemplateAuthoring(database, randomUUID);
   try {
-    await database.init();
     const absent = await assemblyFor<SyncCapabilities>().prepare({
       profileId: "fixture/templates-missing",
       modules: [host],
@@ -45,37 +55,12 @@ await test("independent template host composes the SDK with real GM and a SQLite
     });
     assert.equal(absent.status, "failed");
     assert.equal(absent.error.code, "assembly.prepare.unresolved-binding");
-    const templateId = randomUUID();
-    const requestId = randomUUID();
-    await database.writeTransaction(async (tx) => {
-      await tx.execute("INSERT INTO template_intents (id, template_id, label) VALUES (?, ?, ?)", [requestId, templateId, "new template"]);
-    });
-    const group = createPowerSyncGroup({
-      table: "template_intents",
-      fetchCredentials: async () => null,
-      decode(id: string, payload: unknown) {
-        assert.ok(typeof payload === "object" && payload !== null && "template_id" in payload && "label" in payload);
-        assert.ok(typeof payload.template_id === "string" && typeof payload.label === "string");
-        return { id, templateId: payload.template_id, label: payload.label };
-      },
-      async submit(command) {
-        authority.exec("BEGIN");
-        try {
-          const reserved = authority.prepare("INSERT OR IGNORE INTO applied (id) VALUES (?)").run(command.id);
-          if (reserved.changes === 1) {
-            authority.prepare("INSERT INTO templates (id, label) VALUES (?, ?)").run(command.templateId, command.label);
-          }
-          authority.exec("COMMIT");
-          return "created";
-        } catch (error) {
-          authority.exec("ROLLBACK");
-          throw error;
-        }
-      },
-      async persistReceipt(db, command, receipt) {
-        await db.execute("INSERT OR REPLACE INTO template_receipts (id, status) VALUES (?, ?)", [command.id, receipt]);
-      },
-    });
+    assert.deepEqual(await authoring.readDraft(), { kind: "available", draft: null, creation: null });
+    assert.deepEqual(await authoring.saveName("new template", 0),
+      { kind: "saved", draft: { name: "new template", revision: 1 } });
+    const admission = await authoring.createFromDraft(1);
+    assert.equal(admission.kind, "admitted");
+    const group = createTemplateSyncGroup(createTemplateOwner(authority));
     const nextContract = defineContract<PowerSyncBackendConnector>()({
       id: "sync-foundation/powersync-connector", revision: 2,
     });
@@ -84,8 +69,8 @@ await test("independent template host composes the SDK with real GM and a SQLite
       owner: { authority: "sync-qualification", path: ["templates"] },
       provides: [], slots: [nextContract.slot("connector", required())],
     }), async (deps) => ({ instance: deps.connector, capabilities: {} }));
-    // Typed Assembly already rejects combining these revision maps. Qualify
-    // the runtime admission boundary with their genuine public declarations.
+    // Typed Assembly rejects these revision maps; qualify the runtime boundary
+    // with their genuine public declarations.
     const declarations = entriesOf([group, incompatibleHost]).map(({ declaration }) => declaration);
     const provider = entriesOf([group])[0];
     assert.ok(provider !== undefined);
@@ -110,12 +95,219 @@ await test("independent template host composes the SDK with real GM and a SQLite
     const outcome = await selected.prepared.run({ signal: new AbortController().signal });
     assert.equal(outcome.status, "succeeded");
     await outcome.roots.templates.uploadData(database);
-    assert.equal((authority.prepare("SELECT label FROM templates WHERE id = ?").get(templateId))?.label, "new template");
-    assert.deepEqual(await database.getAll("SELECT status FROM template_receipts WHERE id = ?", [requestId]), [{ status: "created" }]);
+    assert.deepEqual(authority.prepare("SELECT label FROM templates").all().map((row) => row.label), ["new template"]);
+    assert.deepEqual(await authoring.readCreation(admission.requestId), { kind: "known", state: "created" });
     assert.equal(await database.getNextCrudTransaction(), null);
   } finally {
+    await authoring.close();
     await database.close();
     authority.close();
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("template draft and admission survive reopen, lost local response and lost owner acknowledgement", async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-template-reopen-"));
+  const ownerPath = join(root, "owner.sqlite");
+  const clientPath = join(root, "client.sqlite");
+  let authority = new DatabaseSync(ownerPath);
+  initializeTemplateOwner(authority);
+  let database = await openClient(clientPath);
+  let authoring = createTemplateAuthoring(database, randomUUID);
+  try {
+    await authoring.saveName("D1", 0);
+    await authoring.createFromDraft(1); // Deliberately discard the local response.
+    const admittedView = await authoring.readDraft();
+    assert.equal(admittedView.kind, "available");
+    assert.ok(admittedView.creation !== null);
+    const requestId = admittedView.creation.requestId;
+    assert.deepEqual(admittedView.creation, { requestId, draftRevision: 1, state: "pending-or-unknown" });
+    const initial = await database.getNextCrudTransaction();
+    assert.ok(initial !== null);
+    assert.equal(initial.crud[0]?.id, requestId);
+    const originalBytes = initial.crud.map((entry) => entry.toJSON());
+    assert.deepEqual(await authoring.saveName("D2", 1), { kind: "saved", draft: { name: "D2", revision: 2 } });
+    assert.deepEqual(await authoring.createFromDraft(2), { kind: "refused", reason: { code: "templates.pending-creation" } });
+    await authoring.close();
+    await database.close();
+    database = await openClient(clientPath);
+    authoring = createTemplateAuthoring(database, randomUUID);
+    assert.deepEqual(await authoring.readDraft(), {
+      kind: "available", draft: { name: "D2", revision: 2 },
+      creation: { requestId, draftRevision: 1, state: "pending-or-unknown" },
+    });
+    assert.deepEqual(await authoring.createFromDraft(1), { kind: "admitted", requestId, repeated: true });
+    assert.deepEqual((await database.getNextCrudTransaction())?.crud.map((entry) => entry.toJSON()), originalBytes);
+    const owner = createTemplateOwner(authority);
+    const loseResponse = createPowerSyncUploader(templateUploadOptions(async (command) => {
+      await owner(command);
+      throw new Error("TEST response lost after owner commit");
+    }));
+    await assert.rejects(() => loseResponse(database), /TEST response lost after owner commit/);
+    assert.deepEqual(await authoring.readCreation(requestId), { kind: "known", state: "pending-or-unknown" });
+    assert.equal(authority.prepare("SELECT count(*) AS count FROM templates").get()?.count, 1);
+    await authoring.close();
+    await database.close();
+    authority.close();
+    authority = new DatabaseSync(ownerPath);
+    database = await openClient(clientPath);
+    authoring = createTemplateAuthoring(database, randomUUID);
+    await createPowerSyncUploader(templateUploadOptions(createTemplateOwner(authority)))(database);
+    assert.equal(authority.prepare("SELECT count(*) AS count FROM templates").get()?.count, 1);
+    assert.equal(authority.prepare("SELECT count(*) AS count FROM applied").get()?.count, 1);
+    assert.deepEqual(await authoring.readCreation(requestId), { kind: "known", state: "created" });
+    assert.deepEqual(await authoring.createFromDraft(1), { kind: "admitted", requestId, repeated: true });
+    assert.equal(await database.getNextCrudTransaction(), null);
+    assert.deepEqual(await authoring.saveName("late D1", 1),
+      { kind: "refused", reason: { code: "templates.stale-draft", currentRevision: 2 } });
+    const stored = authority.prepare("SELECT template_id FROM applied WHERE id = ?").get(requestId);
+    assert.ok(stored !== undefined && typeof stored.template_id === "string");
+    assert.equal(await createTemplateOwner(authority)({ requestId, templateId: stored.template_id, name: "changed retry" }), "denied");
+    assert.equal(authority.prepare("SELECT label FROM templates").get()?.label, "D1");
+    const collision = createTemplateAuthoring(database, () => requestId);
+    assert.deepEqual(await collision.createFromDraft(2), { kind: "refused", reason: { code: "templates.storage-unavailable" } });
+    await collision.close();
+    assert.deepEqual(await authoring.readCreation(requestId), { kind: "known", state: "created" });
+    assert.equal(await database.getNextCrudTransaction(), null);
+    await authoring.close();
+    assert.deepEqual(await authoring.readDraft(), { kind: "unavailable", reason: { code: "templates.scope-closed" } });
+    assert.deepEqual(await authoring.saveName("closed", 2), { kind: "refused", reason: { code: "templates.scope-closed" } });
+    assert.deepEqual(await database.getAll("SELECT label FROM template_drafts WHERE id = 'current'"), [{ label: "D2" }]);
+    await database.close();
+    database = await openClient(clientPath);
+    authoring = createTemplateAuthoring(database, randomUUID);
+    assert.deepEqual(await authoring.readDraft(), {
+      kind: "available", draft: { name: "D2", revision: 2 },
+      creation: { requestId, draftRevision: 1, state: "created" },
+    });
+  } finally {
+    await authoring.close();
+    await database.close();
+    authority.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("template storage failures never claim saved and native enqueue failure rolls admission back", async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-template-storage-"));
+  const database = await openClient(join(root, "client.sqlite"));
+  const authoring = createTemplateAuthoring(database, randomUUID);
+  let databaseClosed = false;
+  try {
+    await authoring.saveName("retained", 0);
+    await database.writeLock(async (tx) => { await tx.execute("PRAGMA query_only=ON"); });
+    assert.deepEqual(await authoring.saveName("not saved", 1), { kind: "refused", reason: { code: "templates.storage-unavailable" } });
+    assert.deepEqual(await authoring.createFromDraft(1), { kind: "refused", reason: { code: "templates.storage-unavailable" } });
+    await database.writeLock(async (tx) => { await tx.execute("PRAGMA query_only=OFF"); });
+    assert.deepEqual(await authoring.readDraft(), { kind: "available", draft: { name: "retained", revision: 1 }, creation: null });
+    await database.writeLock(async (tx) => {
+      await tx.execute(`CREATE TEMP TRIGGER reject_template_intent
+        INSTEAD OF INSERT ON template_intents
+        BEGIN SELECT RAISE(ABORT, 'TEST rejected native intent'); END`);
+    });
+    assert.deepEqual(await authoring.createFromDraft(1), { kind: "refused", reason: { code: "templates.storage-unavailable" } });
+    assert.deepEqual(await database.getAll("SELECT id FROM template_receipts"), []);
+    assert.equal(await database.getNextCrudTransaction(), null);
+    assert.deepEqual(await authoring.readDraft(), { kind: "available", draft: { name: "retained", revision: 1 }, creation: null });
+    await database.writeLock(async (tx) => { await tx.execute("DROP TRIGGER reject_template_intent"); });
+    assert.equal((await authoring.createFromDraft(1)).kind, "admitted");
+    await database.close();
+    databaseClosed = true;
+    assert.deepEqual(await authoring.readDraft(), { kind: "unavailable", reason: { code: "templates.storage-unavailable" } });
+    assert.deepEqual(await authoring.saveName("closed store", 1), { kind: "refused", reason: { code: "templates.storage-unavailable" } });
+  } finally {
+    await authoring.close();
+    if (!databaseClosed) { await database.close(); }
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("template receipt custody is bounded without dropping the mutable draft or retained identities", async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-template-capacity-"));
+  const authority = new DatabaseSync(join(root, "owner.sqlite"));
+  initializeTemplateOwner(authority);
+  const database = await openClient(join(root, "client.sqlite"));
+  const authoring = createTemplateAuthoring(database, randomUUID);
+  try {
+    assert.deepEqual(await authoring.saveName("x".repeat(257), 0), { kind: "refused", reason: { code: "templates.invalid-name" } });
+    assert.deepEqual(await authoring.createFromDraft(1), { kind: "refused", reason: { code: "templates.draft-missing" } });
+    let firstRequest = "";
+    const upload = createPowerSyncUploader(templateUploadOptions(createTemplateOwner(authority)));
+    for (let index = 0; index < 8; index += 1) {
+      assert.equal((await authoring.saveName(`template ${index}`, index)).kind, "saved");
+      const admission = await authoring.createFromDraft(index + 1);
+      assert.equal(admission.kind, "admitted");
+      if (index === 0) { firstRequest = admission.requestId; }
+      await upload(database);
+    }
+    assert.deepEqual(await authoring.saveName("ninth retained draft", 8),
+      { kind: "saved", draft: { name: "ninth retained draft", revision: 9 } });
+    assert.deepEqual(await authoring.createFromDraft(9), { kind: "refused", reason: { code: "templates.capacity" } });
+    assert.deepEqual(await authoring.createFromDraft(1), { kind: "admitted", requestId: firstRequest, repeated: true });
+    assert.equal(authority.prepare("SELECT count(*) AS count FROM templates").get()?.count, 8);
+    assert.equal(await database.getNextCrudTransaction(), null);
+    assert.equal((await authoring.saveName("editing remains available", 9)).kind, "saved");
+    await database.execute("UPDATE template_receipts SET status = 'future-state' WHERE id = ?", [firstRequest]);
+    assert.deepEqual(await authoring.readCreation(firstRequest), { kind: "unavailable", reason: { code: "templates.storage-unavailable" } });
+    assert.deepEqual(await authoring.createFromDraft(1), { kind: "refused", reason: { code: "templates.storage-unavailable" } });
+  } finally {
+    await authoring.close();
+    await database.close();
+    authority.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("public typed unsupported-transaction refusal preserves actual native queue entries", async (context) => {
+  assert.equal(GroupUnsupportedCommandTransactionError, UnsupportedCommandTransactionError);
+  for (const reason of ["table", "cardinality", "operation"] as const) {
+    await context.test(reason, async () => {
+      const root = await mkdtemp(join(tmpdir(), `sync-template-refusal-${reason}-`));
+      const database = await openClient(join(root, "client.sqlite"), new Schema({
+        template_intents: new Table({ template_id: column.text, label: column.text }),
+        other_intents: Table.createInsertOnly({ label: column.text }),
+      }));
+      const protectedText = "private template contents";
+      try {
+        if (reason === "table") {
+          await database.execute("INSERT INTO other_intents (id, label) VALUES (?, ?)", [randomUUID(), protectedText]);
+        } else if (reason === "cardinality") {
+          await database.writeTransaction(async (tx) => {
+            await tx.execute("INSERT INTO template_intents (id, template_id, label) VALUES (?, ?, ?)", [randomUUID(), randomUUID(), protectedText]);
+            await tx.execute("INSERT INTO template_intents (id, template_id, label) VALUES (?, ?, ?)", [randomUUID(), randomUUID(), protectedText]);
+          });
+        } else {
+          const requestId = randomUUID();
+          await database.execute("INSERT INTO template_intents (id, template_id, label) VALUES (?, ?, ?)", [requestId, randomUUID(), "seed"]);
+          const seed = await database.getNextCrudTransaction();
+          assert.ok(seed !== null);
+          await seed.complete(); // Establish a real row so the next native entry is PATCH.
+          await database.execute("UPDATE template_intents SET label = ? WHERE id = ?", [protectedText, requestId]);
+        }
+        const original = await database.getNextCrudTransaction();
+        assert.ok(original !== null);
+        const originalBytes = original.crud.map((entry) => entry.toJSON());
+        const calls = { decode: 0, submit: 0, persist: 0 };
+        const upload = createPowerSyncUploader({
+          table: "template_intents",
+          decode(requestId) { calls.decode += 1; return requestId; },
+          async submit() { calls.submit += 1; return "unused"; },
+          async persistReceipt() { calls.persist += 1; },
+        });
+        await assert.rejects(() => upload(database), (error: unknown) => {
+          assert.ok(error instanceof UnsupportedCommandTransactionError);
+          assert.equal(error.code, "sync.command-upload.unsupported-transaction");
+          assert.equal(error.reason, reason);
+          assert.equal(JSON.stringify(error).includes(protectedText), false);
+          assert.equal(error.message.includes(protectedText), false);
+          return true;
+        });
+        assert.deepEqual(calls, { decode: 0, submit: 0, persist: 0 });
+        assert.deepEqual((await database.getNextCrudTransaction())?.crud.map((entry) => entry.toJSON()), originalBytes);
+      } finally {
+        await database.close();
+        await rm(root, { recursive: true, force: true });
+      }
+    });
   }
 });

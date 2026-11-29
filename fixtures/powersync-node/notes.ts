@@ -2,16 +2,38 @@ import { Schema, Table, column } from "@powersync/common";
 import { createPowerSyncConnector, createPowerSyncUploader } from "@agent-teams/sync-foundation/powersync";
 import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from "@powersync/common";
 
-export const schema = new Schema({
-  notes: new Table({ title: column.text, revision: column.integer }),
-  command_intents: Table.createInsertOnly({
-    schema_version: column.integer,
-    note_id: column.text,
-    expected_revision: column.integer,
-    title: column.text,
-  }),
-  receipts: Table.createLocalOnly({ status: column.text, conflict_title: column.text }),
-});
+/** The two built reference apps share use cases, but admit distinct saved formats. */
+export function createNotesSchema(version: 1 | 2 = 2) {
+  return new Schema({
+    notes: new Table({ title: column.text, revision: column.integer }),
+    command_intents: Table.createInsertOnly({
+      schema_version: column.integer,
+      note_id: column.text,
+      expected_revision: column.integer,
+      title: column.text,
+    }),
+    note_drafts: Table.createLocalOnly({
+      format_version: column.integer,
+      title: column.text,
+      revision: column.integer,
+      base_revision: column.integer,
+      ...(version === 2 ? { annotation: column.text } : {}),
+    }),
+    receipts: Table.createLocalOnly({
+      status: column.text,
+      conflict_title: column.text,
+      note_id: column.text,
+      draft_revision: column.integer,
+      submitted_title: column.text,
+      expected_revision: column.integer,
+      accepted_revision: column.integer,
+      resolution_of: column.text,
+      admission_order: column.integer,
+    }),
+  });
+}
+
+export const schema = createNotesSchema();
 
 export interface RenameIntent {
   readonly requestId: string;
@@ -28,6 +50,13 @@ export const maximumTitleLength = 256;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const admitting = new WeakSet<CommonPowerSyncDatabase>();
 
+/** One transient admission guard, shared by both reference entry paths. */
+export function reserveNoteAdmission(db: CommonPowerSyncDatabase): (() => void) | null {
+  if (admitting.has(db)) { return null; }
+  admitting.add(db);
+  return () => { admitting.delete(db); };
+}
+
 // This fixture Host owns one database handle per account (no multi-tab writers).
 // Refuse concurrent admission; retain no second queue or retry scheduler. The
 // real engine count remains authoritative across reopen and upload completion.
@@ -37,8 +66,8 @@ export async function enqueue(db: CommonPowerSyncDatabase, intent: RenameIntent)
       intent.title.length > maximumTitleLength) {
     throw new Error("Intent exceeds the admitted command shape");
   }
-  if (admitting.has(db)) { throw new Error("Concurrent intent admission refused"); }
-  admitting.add(db);
+  const release = reserveNoteAdmission(db);
+  if (release === null) { throw new Error("Concurrent intent admission refused"); }
   try {
     if ((await db.getUploadQueueStats()).count >= maximumPendingCommands) {
       throw new Error("Native command queue is full");
@@ -55,7 +84,7 @@ export async function enqueue(db: CommonPowerSyncDatabase, intent: RenameIntent)
       );
     });
   } finally {
-    admitting.delete(db);
+    release();
   }
 }
 
@@ -80,10 +109,23 @@ export function uploadOptions(submit: (intent: RenameIntent) => Promise<Outcome>
     },
     submit,
     async persistReceipt(db: CommonPowerSyncDatabase, intent: RenameIntent, status: Outcome) {
-      await db.execute(
-        "INSERT OR REPLACE INTO receipts (id, status, conflict_title) VALUES (?, ?, ?)",
-        [intent.requestId, status, status === "conflict" ? intent.title : null],
-      );
+      await db.writeTransaction(async (tx) => {
+        const existing = await tx.getOptional<{ id: string }>("SELECT id FROM receipts WHERE id = ?", [intent.requestId]);
+        // This owner command performs one successful CAS increment. Its accepted
+        // revision is exactly the immutable expected revision plus one; this is
+        // not a generic rule for another product's receipt or Operation identity.
+        const acceptedRevision = status === "committed" ? intent.expectedRevision + 1 : null;
+        if (existing === null) {
+          await tx.execute(
+            "INSERT INTO receipts (id, status, conflict_title, note_id, submitted_title, expected_revision, accepted_revision) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [intent.requestId, status, status === "conflict" ? intent.title : null,
+              intent.noteId, intent.title, intent.expectedRevision, acceptedRevision],
+          );
+        } else {
+          await tx.execute("UPDATE receipts SET status = ?, conflict_title = ?, accepted_revision = ? WHERE id = ?",
+            [status, status === "conflict" ? intent.title : null, acceptedRevision, intent.requestId]);
+        }
+      });
     },
   };
 }

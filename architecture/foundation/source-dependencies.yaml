@@ -147,7 +147,8 @@
           "playwright",
           "live-module-updates",
           "@get-modular/resources",
-          "@journeyapps/wa-sqlite"
+          "@journeyapps/wa-sqlite",
+          "vite-plugin-pwa"
         ],
         "builtins": [
           "node:assert/strict",

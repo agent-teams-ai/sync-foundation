@@ -4,6 +4,7 @@ export type NoteAction = "read" | "edit" | "submit" | "review-conflict" | "expor
 export type NoteReason =
   | { readonly code: "notes.stale-draft"; readonly currentRevision: number }
   | { readonly code: "notes.pending-command" }
+  | { readonly code: "notes.admission-busy" }
   | { readonly code: "notes.queue-capacity" }
   | { readonly code: "notes.draft-capacity" }
   | { readonly code: "notes.unsupported-version" }
@@ -52,32 +53,32 @@ export type DraftAdmission =
   | { readonly kind: "refused"; readonly reason: NoteReason };
 
 export interface NotesClient {
-  read(noteId: string): Promise<NoteRead>;
-  watch(noteId: string, changed: (value: NoteRead) => void): { close(): Promise<void> };
-  saveDraft(input: {
+  readonly read: (noteId: string) => Promise<NoteRead>;
+  readonly watch: (noteId: string, changed: (value: NoteRead) => void) => { readonly close: () => Promise<void> };
+  readonly saveDraft: (input: {
     readonly noteId: string;
     readonly title: string;
     /** Zero is accepted only when no draft exists. */
     readonly expectedDraftRevision: number;
-  }): Promise<DraftSave>;
-  submitDraft(input: { readonly noteId: string; readonly draftRevision: number }): Promise<DraftAdmission>;
-  resolveConflict(input: {
+  }) => Promise<DraftSave>;
+  readonly submitDraft: (input: { readonly noteId: string; readonly draftRevision: number }) => Promise<DraftAdmission>;
+  readonly resolveConflict: (input: {
     readonly noteId: string;
     readonly requestId: string;
     readonly draftRevision: number;
     readonly observedRevision: number;
-  }): Promise<DraftAdmission>;
-  exportDraft(noteId: string): Promise<
+  }) => Promise<DraftAdmission>;
+  readonly exportDraft: (noteId: string) => Promise<
     | { readonly kind: "exported"; readonly format: "notes-draft-v1"; readonly text: string }
     | { readonly kind: "refused"; readonly reason: NoteReason }
   >;
   /** Seal this feature and fence its callbacks; borrowed storage survives. */
-  close(): Promise<void>;
+  readonly close: () => Promise<void>;
 }
 
 /** The Host owns the fixed scope, clock and finite expiry notification. */
 export interface NotesAccess {
-  current(): { readonly kind: "allowed"; readonly expiresAt: number }
+  readonly current: () => { readonly kind: "allowed"; readonly expiresAt: number }
     | { readonly kind: "denied" };
-  subscribe(changed: () => void): () => void;
+  readonly subscribe: (changed: () => void) => () => void;
 }

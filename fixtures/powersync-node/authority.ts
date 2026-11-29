@@ -63,26 +63,63 @@ async function rename(pool: Pool, actor: string, command: RenameIntent): Promise
   }
 }
 
+interface SessionAccess {
+  readonly actor: "fixture-owner" | "fixture-other";
+  readonly allowed: boolean;
+  readonly expiresAt: number;
+}
+
 export async function startAuthority(pool: Pool, endpoint: string, signingKey: Uint8Array) {
   const session = randomUUID();
   const otherSession = randomUUID();
+  const target = "sync-reference-target";
+  const sessions = new Map<string, SessionAccess>([
+    [session, { actor: "fixture-owner", allowed: true, expiresAt: Date.now() + 30 * 60_000 }],
+    [otherSession, { actor: "fixture-other", allowed: true, expiresAt: Date.now() + 30 * 60_000 }],
+  ]);
   const attempts = new Map<string, number>();
+  const allowed = (access: SessionAccess | undefined): access is SessionAccess =>
+    access !== undefined && access.allowed && access.expiresAt > Date.now();
+  function setSessionAccess(identity: string, access: { readonly allowed: boolean; readonly expiresAt?: number }): void {
+    const previous = sessions.get(identity);
+    if (previous === undefined) { throw new Error("Unknown fixture session"); }
+    sessions.set(identity, { ...previous, ...access });
+  }
+  function rotateSession(account: "owner" | "other"): string {
+    const actor = account === "owner" ? "fixture-owner" : "fixture-other";
+    for (const [identity, access] of sessions) {
+      if (access.actor === actor) { sessions.set(identity, { ...access, allowed: false }); }
+    }
+    const identity = randomUUID();
+    sessions.set(identity, { actor, allowed: true, expiresAt: Date.now() + 30 * 60_000 });
+    return identity;
+  }
   let loseNextCommit = true;
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
-      const actor = req.headers.authorization === `Bearer ${session}`
-        ? "fixture-owner"
-        : req.headers.authorization === `Bearer ${otherSession}`
-          ? "fixture-other"
-          : undefined;
-      if (actor === undefined) {
+      res.setHeader("Cache-Control", "no-store");
+      const authorization = req.headers.authorization;
+      const identity = authorization?.startsWith("Bearer ") === true ? authorization.slice(7) : "";
+      const access = sessions.get(identity);
+      if (access === undefined) {
         res.writeHead(401).end();
         return;
       }
+      if (!allowed(access)) {
+        res.writeHead(403).end();
+        return;
+      }
+      const actor = access.actor;
       if (req.url === "/credentials" && req.method === "GET") {
         const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256", kid: "fixture-key" })
           .setSubject(actor).setAudience(endpoint).setIssuedAt().setExpirationTime("5m").sign(signingKey);
-        res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ endpoint, token }));
+        const current = sessions.get(identity);
+        if (!allowed(current)) {
+          res.writeHead(403).end();
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" })
+          .end(JSON.stringify({ endpoint, token, actor, target, expiresAt: current.expiresAt }));
         return;
       }
       if (req.url !== "/rename" || req.method !== "POST") {
@@ -100,6 +137,11 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
       }
       const command = parseIntent(JSON.parse(Buffer.concat(chunks).toString("utf8")));
       attempts.set(command.requestId, (attempts.get(command.requestId) ?? 0) + 1);
+      // Recheck after the asynchronous body read, immediately before the owner effect.
+      if (!allowed(sessions.get(identity))) {
+        res.writeHead(403).end();
+        return;
+      }
       const status = await rename(pool, actor, command);
       if (status === "committed" && loseNextCommit) {
         loseNextCommit = false;
@@ -123,7 +165,7 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
   const address = server.address();
   if (address === null || typeof address === "string") { throw new Error("No HTTP fixture address"); }
   return {
-    session, otherSession, attempts, api: `http://127.0.0.1:${address.port}`,
+    session, otherSession, attempts, setSessionAccess, rotateSession, api: `http://127.0.0.1:${address.port}`,
     close: () => new Promise<void>((resolve, reject) => {
       server.close((error) => {
         if (error !== undefined) { reject(error); } else { resolve(); }

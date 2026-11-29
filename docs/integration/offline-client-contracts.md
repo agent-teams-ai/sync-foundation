@@ -1,10 +1,10 @@
 # Offline client contracts — reference integration
 
-Status: D0 design under the [owner plan](../plans/offline-client-contracts-plan.md).
-The shapes below are the concrete contract review artifact before runtime code.
-They are reference feature contracts, not new universal Sync package exports or
-an adopted Orchestrator service schema. Compiled implementation source becomes
-authoritative when materialized; keep these examples aligned with that source.
+Status: materialized reference contracts under the [owner plan](../plans/offline-client-contracts-plan.md).
+The source contracts and runnable Hosts are in `fixtures/powersync-node`.
+They remain feature-owned reference APIs, not universal Sync package exports or
+an adopted Orchestrator service schema. Current-head qualification and product
+adoption are separate; consult the PR checks before treating a candidate as tested.
 
 ## 1. Library refusal and owner separation
 
@@ -18,16 +18,19 @@ the queued command. The root portable entry need not import PowerSync.
 
 Feature reasons use their own namespace. A reason carries safe typed parameters
 and allowed actions; presentation text is chosen by the renderer. Reasons are
-not inferred from error messages. Storage exceptions are retained internally
-without exposing raw query/payload/credentials to the UI.
+not inferred from error messages. Storage failures produce a typed feature refusal without exposing raw
+query/payload/credentials to the UI; the owning Host supplies operational diagnostics.
 
 ## 2. Notes: editable metadata with independent durable facts
 
 ```ts
+/** Reference feature contracts; these are not Sync Foundation package exports. */
 type NoteAction = "read" | "edit" | "submit" | "review-conflict" | "export";
+
 type NoteReason =
   | { readonly code: "notes.stale-draft"; readonly currentRevision: number }
   | { readonly code: "notes.pending-command" }
+  | { readonly code: "notes.admission-busy" }
   | { readonly code: "notes.queue-capacity" }
   | { readonly code: "notes.draft-capacity" }
   | { readonly code: "notes.unsupported-version" }
@@ -39,7 +42,8 @@ type NoteReason =
   | { readonly code: "notes.draft-missing" }
   | { readonly code: "notes.conflict-changed" };
 
-type NoteView = {
+/** A missing projection is unobserved data, not proof of deletion. */
+interface NoteView {
   readonly noteId: string;
   readonly projection: { readonly title: string; readonly revision: number } | null;
   readonly draft: {
@@ -56,39 +60,46 @@ type NoteView = {
     readonly state: "pending-or-unknown" | "committed" | "conflict" | "denied";
     readonly observation: "not-observed" | "observed";
   } | null;
+  /** Current actionable restriction without hiding authorized recoverable work. */
+  readonly reason: NoteReason | null;
   readonly actions: readonly NoteAction[];
-  readonly reason: NoteReason | null; // current actionable restriction; retain authorized content
-};
+}
+
 type NoteRead =
   | { readonly kind: "available"; readonly value: NoteView }
   | { readonly kind: "unavailable"; readonly reason: NoteReason };
+
 type DraftSave =
   | { readonly kind: "saved"; readonly revision: number }
   | { readonly kind: "refused"; readonly reason: NoteReason };
+
+/** Admission confirms the native durable queue, not remote acceptance. */
 type DraftAdmission =
   | { readonly kind: "admitted"; readonly requestId: string; readonly repeated: boolean }
   | { readonly kind: "refused"; readonly reason: NoteReason };
 
 interface NotesClient {
-  read(noteId: string): Promise<NoteRead>;
-  watch(noteId: string, changed: (value: NoteRead) => void): { close(): Promise<void> };
-  saveDraft(input: {
+  readonly read: (noteId: string) => Promise<NoteRead>;
+  readonly watch: (noteId: string, changed: (value: NoteRead) => void) => { readonly close: () => Promise<void> };
+  readonly saveDraft: (input: {
     readonly noteId: string;
     readonly title: string;
-    readonly expectedDraftRevision: number; // zero only if no draft exists
-  }): Promise<DraftSave>;
-  submitDraft(input: { readonly noteId: string; readonly draftRevision: number }): Promise<DraftAdmission>;
-  resolveConflict(input: {
+    /** Zero is accepted only when no draft exists. */
+    readonly expectedDraftRevision: number;
+  }) => Promise<DraftSave>;
+  readonly submitDraft: (input: { readonly noteId: string; readonly draftRevision: number }) => Promise<DraftAdmission>;
+  readonly resolveConflict: (input: {
     readonly noteId: string;
     readonly requestId: string;
     readonly draftRevision: number;
     readonly observedRevision: number;
-  }): Promise<DraftAdmission>;
-  exportDraft(noteId: string): Promise<
+  }) => Promise<DraftAdmission>;
+  readonly exportDraft: (noteId: string) => Promise<
     | { readonly kind: "exported"; readonly format: "notes-draft-v1"; readonly text: string }
     | { readonly kind: "refused"; readonly reason: NoteReason }
   >;
-  close(): Promise<void>; // seal this feature, fence callbacks; borrowed DB survives
+  /** Seal this feature and fence its callbacks; borrowed storage survives. */
+  readonly close: () => Promise<void>;
 }
 ```
 
@@ -98,7 +109,11 @@ explicit feature refusal variants; they do not fall through to success.
 The note fixture's numeric revision is not an Orchestrator ETag or Operation ID.
 
 `saveDraft` performs an expected-revision check in the local transaction. A late
-save cannot overwrite newer text. `submitDraft` binds the selected revision to
+save cannot overwrite newer text. A new revision of the latest already committed
+draft may start from its accepted base only when the authorized projection still
+has that exact accepted revision and submitted title. A newer draft created
+before settlement, or a foreign later projection, never changes base implicitly.
+`submitDraft` binds the selected revision to
 one request identity in existing owner draft/receipt storage atomically with
 native enqueue. Repeating it returns that identity even after queue completion;
 an expired/stale revision without retained mapping refuses. Do not add a second
@@ -124,8 +139,18 @@ type TemplateReason =
   | { readonly code: "templates.capacity" }
   | { readonly code: "templates.storage-unavailable" }
   | { readonly code: "templates.scope-closed" };
+type TemplateCreationState = "pending-or-unknown" | "created" | "denied";
+type TemplateCreation = {
+  readonly requestId: string;
+  readonly draftRevision: number;
+  readonly state: TemplateCreationState;
+};
 type TemplateRead =
-  | { readonly kind: "available"; readonly draft: TemplateDraft | null }
+  | {
+    readonly kind: "available";
+    readonly draft: TemplateDraft | null;
+    readonly creation: TemplateCreation | null;
+  }
   | { readonly kind: "unavailable"; readonly reason: TemplateReason };
 type TemplateSave =
   | { readonly kind: "saved"; readonly draft: TemplateDraft }
@@ -133,16 +158,16 @@ type TemplateSave =
 type TemplateAdmission =
   | { readonly kind: "admitted"; readonly requestId: string; readonly repeated: boolean }
   | { readonly kind: "refused"; readonly reason: TemplateReason };
+type TemplateCreationRead =
+  | { readonly kind: "known"; readonly state: TemplateCreationState }
+  | { readonly kind: "unknown" }
+  | { readonly kind: "unavailable"; readonly reason: TemplateReason };
 interface TemplateAuthoring {
-  readDraft(): Promise<TemplateRead>;
-  saveName(name: string, expectedRevision: number): Promise<TemplateSave>;
-  createFromDraft(revision: number): Promise<TemplateAdmission>;
-  readCreation(requestId: string): Promise<
-    | { readonly kind: "known"; readonly state: "pending-or-unknown" | "created" | "denied" }
-    | { readonly kind: "unknown" }
-    | { readonly kind: "unavailable"; readonly reason: TemplateReason }
-  >;
-  close(): Promise<void>;
+  readonly readDraft: () => Promise<TemplateRead>;
+  readonly saveName: (name: string, expectedRevision: number) => Promise<TemplateSave>;
+  readonly createFromDraft: (revision: number) => Promise<TemplateAdmission>;
+  readonly readCreation: (requestId: string) => Promise<TemplateCreationRead>;
+  readonly close: () => Promise<void>;
 }
 ```
 
@@ -154,6 +179,12 @@ sentence is a UI protocol. This create-only reference holds one mutable draft,
 a maximum 256-code-unit name and eight retained/admitted creations; excess
 admission refuses without losing the draft. It does not promise an unbounded
 creation history or production retention policy.
+
+`readDraft` returns the current draft and the latest retained creation in one
+local read snapshot. After reopening D2, the caller can discover the request
+identity and pending or terminal result of D1 without keeping it in memory or
+reading SQL. The creation is drawn from existing bounded admission/receipt
+custody, not a second queue or an unbounded history API.
 
 ## 4. Scope/access and lifetime
 
@@ -172,10 +203,11 @@ expiry and late callbacks after close are fenced. Refresh preserves the captured
 identity; switching identity constructs a different Host/store.
 
 ```ts
+/** The Host owns the fixed scope, clock and finite expiry notification. */
 interface NotesAccess {
-  current(): { readonly kind: "allowed"; readonly expiresAt: number }
+  readonly current: () => { readonly kind: "allowed"; readonly expiresAt: number }
     | { readonly kind: "denied" };
-  subscribe(changed: () => void): () => void;
+  readonly subscribe: (changed: () => void) => () => void;
 }
 ```
 
