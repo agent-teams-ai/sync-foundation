@@ -67,6 +67,10 @@ function failsWith(kind: string, code: string) {
   return (error: unknown) => error instanceof NotesRecoveryFailure && error.outcome.kind === kind && error.outcome.reason.code === code;
 }
 
+function failedClock(): never {
+  throw new NotesRecoveryFailure({ kind: "refused", reason: { code: "notes.invalid-command-window" } });
+}
+
 await test("watch publishes unavailable when the recovery clock fails at read or dispatch", { timeout: 30_000 }, async () => {
   const clock = testClock();
   const store = await createFreshNotesTestStore(binding);
@@ -78,7 +82,6 @@ await test("watch publishes unavailable when the recovery clock fails at read or
   const noteId = randomUUID();
   try {
     await seedProjection(store.db, noteId);
-    const failedClock = () => { throw new NotesRecoveryFailure({ kind: "refused", reason: { code: "notes.invalid-command-window" } }); };
     for (const phase of ["read", "dispatch"] as const) {
       const notes = createNotesClient(store.db, allowed, { recovery: phase === "read"
         ? { ...recovery, current: failedClock } : recovery });
