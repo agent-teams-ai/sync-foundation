@@ -57,6 +57,7 @@ type NoteView = {
     readonly observation: "not-observed" | "observed";
   } | null;
   readonly actions: readonly NoteAction[];
+  readonly reason: NoteReason | null; // current actionable restriction; retain authorized content
 };
 type NoteRead =
   | { readonly kind: "available"; readonly value: NoteView }
