@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Pool } from "pg";
 import { startAuthority } from "./authority.ts";
-import type { NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
 import { openClient } from "./client.ts";
 import { connector, enqueue } from "./notes.ts";
 import { compose, directRead, directSend, endpoint, observe, pgStorage, samples, startSync, stats } from "./topology-spike.test-support.ts";
