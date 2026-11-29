@@ -66,6 +66,40 @@ function failsWith(kind: string, code: string) {
   return (error: unknown) => error instanceof NotesRecoveryFailure && error.outcome.kind === kind && error.outcome.reason.code === code;
 }
 
+await test("watch publishes unavailable when the recovery clock fails at read or dispatch", { timeout: 30_000 }, async () => {
+  const clock = testClock();
+  const store = await createFreshNotesTestStore(binding);
+  const authority = {
+    inspectAuthority: async () => ownerObservation(clock.clock.now()),
+    resolveCommandOutcome: async (): Promise<NoteOutcomeLookup> => ({ kind: "unknown", reason: { code: "notes.recovery-transport-unavailable" } }),
+  };
+  const recovery = await prepareNotesRecovery(store.db, { binding, access: allowed, authority, clock: clock.clock, storeOrigin: store.storeOrigin });
+  const noteId = randomUUID();
+  try {
+    await seedProjection(store.db, noteId);
+    for (const failAt of [1, 3]) {
+      let reads = 0;
+      const notes = createNotesClient(store.db, allowed, { recovery: {
+        ...recovery,
+        current() {
+          reads++;
+          if (reads >= failAt) {
+            throw new NotesRecoveryFailure({ kind: "refused", reason: { code: "notes.invalid-command-window" } });
+          }
+          return recovery.current();
+        },
+      } });
+      try {
+        const observed = Promise.withResolvers<NoteRead>();
+        const watch = notes.watch(noteId, observed.resolve);
+        assert.deepEqual(await observed.promise, { kind: "unavailable", reason: { code: "notes.invalid-command-window" } });
+        assert.equal(reads, failAt);
+        await watch.close();
+      } finally { await notes.close(); }
+    }
+  } finally { await recovery.close(); await store.cleanup(); }
+});
+
 await test("offline reopen restores only the retained window; renewal never extends an already queued original", { timeout: 30_000 }, async () => {
   const clock = testClock();
   const store = await createFreshNotesTestStore(binding);

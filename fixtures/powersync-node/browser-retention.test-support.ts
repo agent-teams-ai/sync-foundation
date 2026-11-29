@@ -139,6 +139,21 @@ async function lateQueryDenial(page: Page, context: BrowserContext, authority: N
     "a delayed denial from the old generation cannot revoke refreshed access");
 }
 
+async function blockedCachedStorage(browser: CreatedBrowser) {
+  const state = await browser.page.evaluate(async () => {
+    const fixture = (globalThis as BrowserGlobal).syncFixture;
+    const original = Storage.prototype.getItem;
+    Storage.prototype.getItem = () => { throw new DOMException("Storage blocked", "SecurityError"); };
+    try { await fixture.openCached("owner"); }
+    catch { return fixture.state(); }
+    finally { Storage.prototype.getItem = original; }
+    throw new Error("A blocked cache must refuse opening");
+  });
+  assert.equal(state.error, "browser.cached-scope-unavailable");
+  assert.equal(state.account, null);
+  assert.equal(state.accessAllowed, false);
+}
+
 async function custodyControls(resources: Resources, directory: string, url: string, authority: NotesAuthorityTestHandle) {
   for (const kind of ["missing", "corrupt"] as const) {
     const browser = await createdBrowser(resources, directory, url);
@@ -171,6 +186,9 @@ async function custodyControls(resources: Resources, directory: string, url: str
     noReplication(browser.requests);
     await browser.context.close();
   }
+  const blocked = await createdBrowser(resources, directory, url);
+  await blockedCachedStorage(blocked);
+  await blocked.context.close();
   const failed = await createdBrowser(resources, directory, url);
   await rejectQueryOnce(failed.context, authority, "authority");
   await assert.rejects(failed.firstOpen(authority.session));
