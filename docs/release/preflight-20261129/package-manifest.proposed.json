@@ -1,0 +1,61 @@
+{
+  "name": "sync-foundation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./powersync": {
+      "types": "./dist/powersync.d.ts",
+      "import": "./dist/powersync.js"
+    },
+    "./get-modular": {
+      "types": "./dist/get-modular.d.ts",
+      "import": "./dist/get-modular.js"
+    }
+  },
+  "peerDependencies": {
+    "@powersync/common": "^2.5.0",
+    "@get-modular/assembly": "^0.8.0"
+  },
+  "peerDependenciesMeta": {
+    "@powersync/common": {
+      "optional": true
+    },
+    "@get-modular/assembly": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@powersync/common": "2.5.0",
+    "@get-modular/assembly": "0.8.0"
+  },
+  "agentTeamsArchitecture": {
+    "role": "platform",
+    "ownerDocument": "ADR-0001"
+  },
+  "description": "Owner-controlled command settlement with optional PowerSync and Get Modular adapters.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agent-teams-ai/sync-foundation.git",
+    "directory": "packages/sync-foundation"
+  },
+  "homepage": "https://github.com/agent-teams-ai/sync-foundation#readme",
+  "bugs": {
+    "url": "https://github.com/agent-teams-ai/sync-foundation/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "registry": "https://registry.npmjs.org/"
+  }
+}

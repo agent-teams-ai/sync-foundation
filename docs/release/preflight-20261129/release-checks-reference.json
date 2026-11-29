@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "inspectedAt": "2026-11-29T10:39:29.754Z",
+  "name": "@agent-teams/release-checks",
+  "version": "0.1.0",
+  "archiveSha256": "1df4ca8f09ab87befeb65902abc23624a478ac931466c5acd33564973d40fceb",
+  "integrity": "sha512-bspWdQYc85GCvmR6fFn1wffHk6ZNRlY7ox288X7zN6yfzXbEE+a4WVPa3FU3TCaiZ6e2dqsiutgR3V0gZTPXjw==",
+  "registry": "https://registry.npmjs.org/@agent-teams/release-checks/-/release-checks-0.1.0.tgz",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./conformance": {
+      "types": "./dist/features/candidate-checking/conformance.d.ts",
+      "import": "./dist/features/candidate-checking/conformance.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "runtimeDependencies": {},
+  "peerDependencies": {},
+  "engines": {
+    "node": "^24.18.0 || ^26.0.0",
+    "pnpm": ">=11.17.0 <12"
+  },
+  "publicDeclarations": "export { checkReleaseCandidate } from \"./features/candidate-checking/api.js\";\nexport type { ChangeKind, CheckReport, ConsumptionEffect, Diagnostic, DiagnosticCode, ExpectedInputs, FileChange, FileLeaf, InputBinding, Json, JsonRecord, LeafShape, ManifestSnapshot, ObservedCandidate, ObservedConsumption, ObservedManifest, PackageChange, PermittedChange, PlannedConsumption, PlannedRelease, ReleaseCandidateInput, ReleaseIntent, ReleaseType, WorkspacePackage, } from \"./features/candidate-checking/api.js\";\n//# sourceMappingURL=index.d.ts.map",
+  "provenance": [
+    {
+      "subject": [
+        {
+          "name": "pkg:npm/%40agent-teams/release-checks@0.1.0",
+          "digest": {
+            "sha512": "6eca5675061cf39182be647a7c59f5c1f7c793a64d46563ba31dbcf17ef337ac9fcd76c413e6b85953dadc55374c26a267a7b676ab22bad811dd5d206533d78f"
+          }
+        }
+      ],
+      "externalParameters": {
+        "workflow": {
+          "ref": "refs/heads/main",
+          "repository": "https://github.com/agent-teams-ai/engineering-foundation",
+          "path": ".github/workflows/release.yml"
+        }
+      },
+      "resolvedDependencies": [
+        {
+          "uri": "git+https://github.com/agent-teams-ai/engineering-foundation@refs/heads/main",
+          "digest": {
+            "gitCommit": "23b5a885ba46a2b43b5715ce82db28fcf04f2175"
+          }
+        }
+      ]
+    }
+  ],
+  "verification": "Archive SHA512 verified and provenance statement inspected. No npm audit-signatures or independent Sigstore cryptographic verification performed; this is proposal/reference evidence, not tool adoption or publication permission."
+}

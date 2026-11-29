@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "status": "verified private qualification baseline; not final release candidate",
+  "sourceCommit": "2c20ef502bd2fd8685700581b9e854171b80718d",
+  "archive": {
+    "filename": "sync-foundation.tgz",
+    "bytes": 4510,
+    "sha256": "b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c",
+    "sha512Integrity": "sha512-i/u3W0YWU56M34+05AQ/GjEQZpO8o70oo1RH3XlDYJvFEKtHvjrrKRmvaEIh5ec4Ri2IJJAUrR2ngk+iet3N0g==",
+    "fileCount": 28,
+    "unpackedBytes": 15266
+  },
+  "allDistFilesMatchInstalledHostReceipt": true,
+  "files": [
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.contracts.js",
+      "bytes": 185,
+      "sha256": "d22e9c56808e4cf9b2d79b958d9def3c672e880a47e6772bb55d83a8f1b7ebde",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.declaration.js",
+      "bytes": 436,
+      "sha256": "a5b22b182c83974582605a9d3c80411cbb7528dcb7df367abe633d4dff147efc",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.group.js",
+      "bytes": 227,
+      "sha256": "f865f1258ee87b7cceb84d37a93769f368008de8c71b07daa11032a473fb5b88",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.module.js",
+      "bytes": 561,
+      "sha256": "b92d0bb42e6b849d72d569799227884fabf74eb08e172a8a032af43cb77c37aa",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/connector.js",
+      "bytes": 392,
+      "sha256": "51235b14d73e64eae2cde48ac2717eb4d9808edba366ff86df3e6685069c13a8",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/get-modular.js",
+      "bytes": 319,
+      "sha256": "c7c60fb2613daa85c8a19dd84a90418b1aeeba81b963dc757c53ab0d11692ecf",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/index.js",
+      "bytes": 82,
+      "sha256": "c9684f3d907f17bfd9f9ac85ed74aa64704573829d8232d28887930e996a9533",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/portable.js",
+      "bytes": 74,
+      "sha256": "0228910fda64917d74bb94bc1d9e45057d6cd86587a37c5685fa1cafceba95a3",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/adapters/powersync-upload.js",
+      "bytes": 1382,
+      "sha256": "84032e30950fff534b038f8657f6691982640f69778f452418d8301d8b99e92d",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/powersync.js",
+      "bytes": 156,
+      "sha256": "3176735956e7f8e63f22736ddbc0f6e9738bb8f8157e690f89b456cbae492490",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/application/use-cases/settle-upload.js",
+      "bytes": 288,
+      "sha256": "65f30525467b37a071a09d5df7c5a50a480394ecaca728518a22c1a910dd7566",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/adapters/unsupported-command-transaction.js",
+      "bytes": 426,
+      "sha256": "c7f4488dd1f49789a6053230dd2cbd1bb22308687b72eac2dcf310e2d103ce56",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/dist/features/command-upload/application/ports/upload.js",
+      "bytes": 11,
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+      "mode": "0o644",
+      "kind": "javascript"
+    },
+    {
+      "path": "package/package.json",
+      "bytes": 918,
+      "sha256": "a6ce6e7dc6588ac9c2c79134a35897f8824d6e5f3a9c249c65540d5f203d73e6",
+      "mode": "0o644",
+      "kind": "manifest"
+    },
+    {
+      "path": "package/README.md",
+      "bytes": 2987,
+      "sha256": "f6daa27556e29af2e32d19a877d9703ed90bf9e89eb13e292b3a549735e1d78e",
+      "mode": "0o644",
+      "kind": "documentation"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.contracts.d.ts",
+      "bytes": 385,
+      "sha256": "335a47463afa545c83de16c93f4c00ec1d00d2d17c3d4a21f004ac3b985fa007",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.declaration.d.ts",
+      "bytes": 501,
+      "sha256": "9ff1524fc43b8525208c7ff58a6a756f5adb40649e4b168a235d6fccd64318b9",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.group.d.ts",
+      "bytes": 940,
+      "sha256": "76cf325ee42b5ddb390bd40b23daf109d27de1238c0f7d8f351a333ad28e5eb4",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/command-upload.module.d.ts",
+      "bytes": 884,
+      "sha256": "54855f04b9dc49153f1c61a1b1afe4cd81a9b9452a3274bd8fe3df35e996774d",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/connector.d.ts",
+      "bytes": 847,
+      "sha256": "273d3607c3028222bbd285e0025b08957fd7281bdd7debf20f1e90ab033d6bbf",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/get-modular.d.ts",
+      "bytes": 537,
+      "sha256": "6a6b912205be52bff1765ac483236d2926f8e88cd02ec42b547aee6f66460b61",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/index.d.ts",
+      "bytes": 185,
+      "sha256": "791bc91714aa34982c43fa9cb8e305dcb31cd8d956d6b59d25b530cb0c1f3d30",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/composition/portable.d.ts",
+      "bytes": 158,
+      "sha256": "16b7eb3909e77d8970af5e397ddcde5887640e4c6a9ee3d75f2c698000e4d6e5",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/adapters/powersync-upload.d.ts",
+      "bytes": 659,
+      "sha256": "dc0ee0bf949309799fdfeb1edce7b7a08dd0bdc2b7f8faef99ee447a4a0a2c5b",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/powersync.d.ts",
+      "bytes": 318,
+      "sha256": "d9c3bd92ca84f14bdb4d31b7540bc14fe120f53cf67353e021652bdcda84af0d",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/application/use-cases/settle-upload.d.ts",
+      "bytes": 304,
+      "sha256": "f3bdff1c7ecb8635ae57975d398f850b130310844d90ac4f55af34f364e0a5cd",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/adapters/unsupported-command-transaction.d.ts",
+      "bytes": 537,
+      "sha256": "6b4e144ea0c08fd534bd61d94c865d34a54b0d1e1692bf30ee8f4622235a956a",
+      "mode": "0o644",
+      "kind": "declaration"
+    },
+    {
+      "path": "package/dist/features/command-upload/application/ports/upload.d.ts",
+      "bytes": 567,
+      "sha256": "014841a741aedac1d6da13a89a91c3dc830282d31264c63fcdf27b1d81e2025e",
+      "mode": "0o644",
+      "kind": "declaration"
+    }
+  ],
+  "publicExports": {
+    ".": {
+      "values": [
+        "settleUpload"
+      ],
+      "types": [
+        "CommandUpload",
+        "PendingUpload"
+      ],
+      "installedExternalRuntimeClosure": []
+    },
+    "./powersync": {
+      "values": [
+        "createPowerSyncUploader",
+        "createPowerSyncConnector",
+        "UnsupportedCommandTransactionError"
+      ],
+      "types": [
+        "PowerSyncUploadOptions",
+        "PowerSyncConnectorOptions",
+        "UnsupportedCommandTransactionReason"
+      ],
+      "installedExternalRuntimeClosure": [
+        "@powersync/common@2.5.0"
+      ]
+    },
+    "./get-modular": {
+      "values": [
+        "createPowerSyncGroup",
+        "PowerSyncConnectorContract",
+        "UnsupportedCommandTransactionError"
+      ],
+      "types": [
+        "SyncCapabilities",
+        "UnsupportedCommandTransactionReason"
+      ],
+      "installedExternalRuntimeClosure": [
+        "@powersync/common@2.5.0",
+        "@get-modular/assembly@0.8.0",
+        "@get-modular/core@0.8.0"
+      ]
+    }
+  },
+  "notShipped": [
+    "fixture authoring APIs and UI",
+    "PostgreSQL or PowerSync service",
+    "SQLite/WASM/native binaries",
+    "LMU package",
+    "node_modules or lockfiles",
+    "test credentials or data",
+    "source maps",
+    "LICENSE or NOTICE (not yet selected/present)"
+  ],
+  "evidence": {
+    "runUrl": "https://github.com/agent-teams-ai/sync-foundation/actions/runs/46251959296",
+    "jobId": 141311962866,
+    "artifactId": 15305894926,
+    "artifactZipSha256": "7640ab86376382020541d9856308a98c8871075952a5d045e6df4abff5b40df3",
+    "sourceTests": "22/22",
+    "installedTests": "22/22",
+    "serviceTests": "1/1",
+    "chromiumTests": "1/1",
+    "wholeProcessColdRestarts": 3,
+    "node": "26.11.1",
+    "pnpm": "11.20.0"
+  }
+}

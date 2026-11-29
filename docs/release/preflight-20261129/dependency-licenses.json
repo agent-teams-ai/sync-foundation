@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "status": "verified baseline inventory; not a legal-license selection or final release SBOM",
+  "sourceCommit": "2c20ef502bd2fd8685700581b9e854171b80718d",
+  "sourceLockSha256": "b202edc74b6d69bf2170eaf5f454137613ef05bdc8724e23ccf4347490e9507a",
+  "sdk": {
+    "name": "@agent-teams/sync-foundation",
+    "version": "0.0.0",
+    "license": null,
+    "directRuntimeDependencies": [],
+    "bundledDependencies": [],
+    "nativeBinaries": []
+  },
+  "profiles": {
+    "portable": [],
+    "powersync": [
+      "@powersync/common@2.5.0"
+    ],
+    "getModular": [
+      "@powersync/common@2.5.0",
+      "@get-modular/assembly@0.8.0",
+      "@get-modular/core@0.8.0"
+    ]
+  },
+  "packages": [
+    {
+      "name": "@powersync/common",
+      "version": "2.5.0",
+      "declaredLicense": "Apache-2.0",
+      "engines": null,
+      "dependencies": {},
+      "optionalDependencies": {},
+      "peerDependencies": {},
+      "lockIntegrity": "sha512-kMlAfrQddGIAFuO7qCyYxf2yxAKdCrwGany9VcHs8Rx9f5KuqxqaCikzq/SC4Evf/f/sTS5eIwczZPPQboTjxw==",
+      "manifestSha256": "57ec7b09c9387d7b31e0d8d6945a6c0e7909595015c8274d5a134c1f23278a20",
+      "licenseFiles": [
+        {
+          "path": "LICENSE",
+          "bytes": 11357,
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ],
+      "noticeFilePresent": false,
+      "distribution": "consumer-installed optional peer closure; not bundled in SDK tarball"
+    },
+    {
+      "name": "@get-modular/assembly",
+      "version": "0.8.0",
+      "declaredLicense": "Apache-2.0",
+      "engines": {
+        "node": ">=24.18.0 <25 || >=26.10.0 <27"
+      },
+      "dependencies": {
+        "@get-modular/core": "0.8.0"
+      },
+      "optionalDependencies": {},
+      "peerDependencies": {},
+      "lockIntegrity": "sha512-UJjGxv+sXY6BzKXm+ffGAFC9gBK1CehDKQwz24LeLthUdhKT6WkZCjRPj8/Gr8XbFVx83pxdhxNtAXAdN/G5DQ==",
+      "manifestSha256": "c8a44e0bb7c4468a3362898ea9ade3a9070b4ad0d89620359bcb03ef847a2819",
+      "licenseFiles": [
+        {
+          "path": "LICENSE",
+          "bytes": 9150,
+          "sha256": "8ad24112b7943b64f35ce31623ddd9221de61b5cff49603095e921c4f1cd3ab7"
+        }
+      ],
+      "noticeFilePresent": false,
+      "distribution": "consumer-installed optional peer closure; not bundled in SDK tarball"
+    },
+    {
+      "name": "@get-modular/core",
+      "version": "0.8.0",
+      "declaredLicense": "Apache-2.0",
+      "engines": {
+        "node": ">=24.18.0 <25 || >=26.10.0 <27"
+      },
+      "dependencies": {},
+      "optionalDependencies": {},
+      "peerDependencies": {},
+      "lockIntegrity": "sha512-c2zLxvmvSAZPtHXbURkT4LNydqVY2YGRbcoF58hc2tvNe/JzH/6cVZbpO3XEQZXJ2z4W3eBPK9vpN8U9wmXMMQ==",
+      "manifestSha256": "38808ac90c588386ea00e742b17978bbf5234ab8e5af374b73a77be27c925970",
+      "licenseFiles": [
+        {
+          "path": "LICENSE",
+          "bytes": 11357,
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ],
+      "noticeFilePresent": false,
+      "distribution": "consumer-installed optional peer closure; not bundled in SDK tarball"
+    }
+  ],
+  "qualificationHost": {
+    "directDependencies": {
+      "@agent-teams/sync-foundation": "workspace:*",
+      "@powersync/node": "1.3.1",
+      "@powersync/common": "2.5.0",
+      "better-sqlite3": "13.2.0",
+      "pg": "8.23.1",
+      "jose": "6.2.18"
+    },
+    "developmentDependencies": {
+      "@types/node": "26.6.11",
+      "@types/pg": "8.23.1",
+      "@get-modular/assembly": "0.8.0",
+      "@get-modular/core": "0.8.0",
+      "@powersync/web": "2.7.0",
+      "vite": "8.1.7",
+      "playwright": "1.65.1",
+      "live-module-updates": "https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz",
+      "@get-modular/resources": "0.2.2",
+      "@journeyapps/wa-sqlite": "2.0.10",
+      "vite-plugin-pwa": "2.0.0",
+      "@vite-pwa/assets-generator": "2.0.0",
+      "workbox-build": "7.4.1",
+      "workbox-window": "7.4.1"
+    },
+    "note": "This service/browser/native build/test closure is not a dependency of the shipped SDK. Existing full locked qualification remains the evidence owner; no installation was repeated."
+  }
+}

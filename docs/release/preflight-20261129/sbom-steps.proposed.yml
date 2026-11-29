@@ -1,0 +1,23 @@
+# Proposal only: append after the existing successful `pnpm check` step.
+# Retain the existing job's `contents: read`; add no publication permission.
+# .qualification/sync-foundation.tgz is produced by the existing packed-host gate.
+# Its exact archive/file receipt remains authoritative; this creates no new pack.
+steps:
+  - name: Stage the already qualified SDK for its artifact SBOM
+    run: |
+      mkdir -p "$RUNNER_TEMP/sync-release-inventory"
+      tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory" --no-same-owner --no-same-permissions
+  - name: Inventory the exact SDK archive
+    uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # Foundation's reviewed v0.24.0 pin
+    with:
+      path: ${{ runner.temp }}/sync-release-inventory/package
+      format: spdx-json
+      artifact-name: sync-sdk-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+      upload-release-assets: false
+  - name: Inventory source and qualification build inputs separately
+    uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # Foundation's reviewed v0.24.0 pin
+    with:
+      path: .
+      format: spdx-json
+      artifact-name: sync-source-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+      upload-release-assets: false

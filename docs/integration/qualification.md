@@ -68,6 +68,7 @@ it does not extend qualification to uninstalled URLs or arbitrary migrations.
 | Browser account switch | Two account stores in one browser partition keep projections, receipts and pending queues separate; only the original account uploads its retained intent |
 | Cached access | Known expiry/revocation blocks read/watch/export and authoring; a receiver 401/403 also invalidates the persisted lease, including failed opening; transport failure alone does not invent a revocation |
 | Installed web startup and update | Whole-process offline restart loads precached shell/worker/WASM; the actual prompted v1-to-v2 build transition preserves the saved draft and original pending identity |
+| Failed native closure | A real public PowerSync closing listener rejects; the old scope stays sealed, explicit UI retry releases the database, and offline reopen preserves the exact draft and queued command |
 | Independent reuse | The note and separately authored template Hosts import the same installed SDK public exports; real GM admission rejects missing providers and incompatible contract revisions |
 | Finite replacement | New calls select B while A remains retained; A's continuation stays on A and its stale write is refused; B settles the same queue once; exact-instance cleanup preserves B and borrowed durable state |
 
@@ -149,6 +150,23 @@ remain historical baseline evidence. Read the exact current run before claiming
 a successful qualification; installing the caller or committing a test does not
 establish its execution result. After normal merge, verify the resulting main
 commit and its own complete qualification artifact.
+
+PR #5 completed that delivery on 2026-11-29. The independently reviewed source
+`5f600c81f8f34f8ac8b68017e5d0455d52c210ad` merged normally as
+`1c26fae5b8bd5872e60faf433131d0a479a1068e`, with the same tree and verified owner
+attribution. [Resulting-main run 46254120033](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46254120033)
+passed full qualification and repository admission. Its source and installed
+native journeys each passed 22 tests, alongside portable settlement, actual
+PostgreSQL/PowerSync and production Chromium. Chromium completed seven connected
+segments and three whole-process offline restarts, including failed-close retry.
+
+The [retained main artifact 15307336371](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46254120033/artifacts/15307336371)
+was independently downloaded and checked. ZIP SHA-256 is
+`6c7af8fef69511d4a3e9d6eaf993ab506c53bc41088516d88974d8f2304143f1`;
+the contained SDK archive SHA-256 is
+`b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c`.
+Its installed-host receipt identifies that exact main commit. This is a delivered
+baseline; later changes require their own qualification and artifact binding.
 
 The checker's `configured_not_qualified` result means configuration recognition.
 Central registration, managed Docs admission, required-check enforcement,

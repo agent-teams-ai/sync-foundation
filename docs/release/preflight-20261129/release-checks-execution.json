@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 1,
+  "status": "executed public dependency-free API proof; not a Sync candidate check or consumer installation qualification",
+  "tool": {
+    "name": "@agent-teams/release-checks",
+    "version": "0.1.0",
+    "archiveSha256": "1df4ca8f09ab87befeb65902abc23624a478ac931466c5acd33564973d40fceb",
+    "integrity": "sha512-bspWdQYc85GCvmR6fFn1wffHk6ZNRlY7ox288X7zN6yfzXbEE+a4WVPa3FU3TCaiZ6e2dqsiutgR3V0gZTPXjw=="
+  },
+  "allPackageFilesByteIdenticalAfterExecution": true,
+  "packageFileCount": 44,
+  "installerInvoked": false,
+  "repositoryOrLockMutated": false,
+  "node": "26.11.1",
+  "entryResolution": "unchanged published package self-reference through declared public exports",
+  "cases": [
+    {
+      "id": "direct-dependent-empty-and-unchanged-none",
+      "outcome": "passed",
+      "diagnosticCodes": [],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "no-release-with-empty-intent-and-none",
+      "outcome": "passed",
+      "diagnosticCodes": [],
+      "packageChanges": []
+    },
+    {
+      "id": "existing-retained-file-consumption",
+      "outcome": "passed",
+      "diagnosticCodes": [],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "nested-packages-without-root-manifest",
+      "outcome": "passed",
+      "diagnosticCodes": [],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "unclassified-root-manifest",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "package.unknown"
+      ],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "unknown-input",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "input.invalid"
+      ],
+      "packageChanges": []
+    },
+    {
+      "id": "stale-config-binding",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "binding.mismatch"
+      ],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "hidden-export-change-despite-permission",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "manifest.content-changed"
+      ],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "exact-planned-version-mismatch",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "plan.version-mismatch"
+      ],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.1"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "missing-original-consumption-digest",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "intent.consumption"
+      ],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "unlisted-generated-output",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "diff.unexpected"
+      ],
+      "packageChanges": [
+        {
+          "packageName": "@fixture/alpha",
+          "manifestPath": "packages/alpha/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.1.0"
+        },
+        {
+          "packageName": "@fixture/beta",
+          "manifestPath": "packages/beta/package.json",
+          "oldVersion": "1.0.0",
+          "newVersion": "1.0.1"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-direct-link",
+      "outcome": "rejected",
+      "diagnosticCodes": [
+        "identity.duplicate"
+      ],
+      "packageChanges": []
+    }
+  ],
+  "malformedInput": {
+    "schemaVersion": 1,
+    "outcome": "rejected",
+    "diagnostics": [
+      {
+        "code": "input.invalid",
+        "message": "Invalid release candidate input at $."
+      }
+    ],
+    "packageChanges": []
+  },
+  "privateDeepImportRefused": true
+}

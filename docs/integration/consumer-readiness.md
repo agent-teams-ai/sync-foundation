@@ -82,9 +82,107 @@ The public 0.x release remains a tracked follow-up after qualification.
 Move each consumer to an exact published pin via a reviewed migration, then
 remove temporary artifact wiring. No publication or product adoption is
 claimed by this guide.
+The [concrete release preflight](../release/preflight-20261129/README.md) retains
+the qualified archive inventory, optional dependency/license closure, proposed
+metadata and source-exposure choices. Its manifest keeps the private guard.
 
 The [remaining-outcome table](../plans/offline-client-contracts-plan.md#6-explicit-limits-and-production-handoff)
 keeps product adoption, production Identity/cached-access policy, long-offline
 retention and server restore, storage/service operations and public release
 separate. Completing the two reference Hosts does not complete those outcomes.
 Legacy Desktop is reference-only for this greenfield increment.
+
+## Work metadata adoption contract
+
+The smallest planned product connection is a future frontend's Task subject and
+description draft. Work Coordination owns the Task, authorization, ETag, receipt,
+Operation and PostgreSQL transaction. The frontend owns durable editing and
+visible recovery; its Host captures the account/Target store and uploader.
+PowerSync retains the single native queue. This slice introduces no Task
+lifecycle, assignment, Run dispatch or quota changes. [Work owner][work-owner]
+
+This mapping uses Orchestrator `88e3d6081055b3d16b0369197729adab2fa2867d` and the
+Sync reference implementation merged in
+[`1c26fae`](https://github.com/agent-teams-ai/sync-foundation/commit/1c26fae5b8bd5872e60faf433131d0a479a1068e).
+The golden Protobuf is admitted for the bounded ADR-0103 sandbox; it is not a
+shipped product API. Materialize through the owner's existing generation route,
+not copied Notes types or a second Sync IDL. Refresh the owning contracts at
+actual adoption. [Task wire source][work-tasks] [Control wire source][work-control]
+
+| Boundary | Required product mapping |
+| --- | --- |
+| Create | `CreateTask` supplies the bound Project `parent`, command identity, subject and description. Preserve the owner's create defaults; these strings do not have UpdateTask's optional-presence contract. Retain a local draft identity until the owner returns a Task resource; never derive a Task name from `requestId`. |
+| Update | `UpdateTask` supplies canonical `name`, opaque `etag`, command identity and a nonempty, duplicate-free mask containing only `subject` and/or `description`. Every masked value is present and every present value is masked. Absence is invalid; `description: ""` deliberately clears it; subject remains nonempty. |
+| Concurrency | Retain and compare opaque ETags for owner CAS. Never increment, parse, sort or apply Notes' numeric `>=` observation rule. A stale ETag preserves the draft and requires an explicit choice against newly authorized data. |
+| Draft and request | Save acknowledges durable bytes and returns a local editing revision. Atomically retain the original pending-request handle with admission. Repeating the same saved revision and semantic admission finds that identity. A deliberate conflict resolution against a new ETag is a distinct intent even if its text is unchanged. |
+| Operation | After acceptance, separately persist the complete server-owned Operation name and retention metadata. Never construct it from the request ID. An accepted Operation may be nonterminal; acceptance is distinct from Task success and local observation. |
+| Observation | Use authorized queries and the owner's snapshot/feed watermark or result correlation. A matching ETag can identify the accepted snapshot; a different opaque ETag does not establish that it is later. Without suitable evidence, retain the accepted state. Missing projection data or an expired cursor does not prove deletion or no effect. |
+
+These responsibilities follow the existing [admission contract][work-admission]
+and [ADR-0071][work-identity]; they do not declare new shared DTOs. Continued
+editing creates a separate newer draft, never a changed in-flight command.
+Create-and-place, if later selected, must retain separate `CreateTask` and
+`PlanWork` identities: failed placement leaves the created Task intact. Placement
+is outside this metadata slice.
+
+### Resolution and user actions
+
+Resolve the original scope, descriptor and request ID through
+`ResolveCommandOutcome`. The receiver checks current authorization before
+disclosing retained results. Keep transport failure separate from its four
+owner outcomes. [Admission semantics][work-admission]
+
+| Fact | Presentation and permitted recovery |
+| --- | --- |
+| Local save or pending command | Show saved-on-device separately from pending/outcome-unknown. Keep the original identity and allow continued editing of a distinct draft. Timeout, wait cancellation or HTTP 401/403 does not prove business rejection. |
+| `accepted` | Retain and inspect the Operation handle. Distinguish nonterminal acceptance, terminal owner result and authorized projection observation; preserve a newer draft. |
+| `rejected` | Present the retained refusal and currently permitted action. Conflict recovery may create a deliberate new intent after requery and review; it never changes the old payload. |
+| `expired` | The result is no longer available. Preserve draft and recovery handle; use currently authorized reconciliation/export. Expiry is not proof of failure or permission to recreate the effect. |
+| `not_seen` | No durable receipt is currently known. An earlier in-flight attempt might still commit. Only the original, still-valid command may follow the owner's supported retry policy; do not mint a fresh identity automatically. |
+
+Host opening captures immutable Target, principal and canonical Tenant/Project.
+Verified transport context establishes actor/grants; form fields and saved
+workspace files cannot select authority. Refresh preserves that binding; account
+or Target switching seals the old Host and retains its original queue. The
+product authorization owner supplies cached-access expiry and revoke behavior.
+Fully Local retains its independent local-principal profile. The reference TEST
+lease does not select a production privacy policy. [SDK boundary][work-sdk]
+[Identity/access owner][work-iam]
+
+### Implementation and acceptance
+
+The [readiness record][work-readiness] passes five gates for ADR-0103's bounded
+sandbox, including planned Work metadata. ADR-0117 additionally requires the
+pending, bounded module-foundation reconciliation and actual consumer/lifecycle
+evidence before business assembly. Larger growth envelopes do not block a
+smaller qualified one. First role materialization or a new handler retains its
+existing placement and real process/transport qualification. These engineering
+gates are not automatically owner-decision blockers. The exact frontend/Target
+and its product-visible access/retention policy still need owner selection.
+
+Keep command validity, full-result retention, reuse guards/tombstones and local
+draft retention separate. The owner's retained identity guard covers validity
+plus skew/recovery grace and cannot end before result expiry. An expired command
+cannot create a new effect after its tombstone is collected. A restored ledger's
+missing receipt, or a generation restored in that same snapshot, does not prove
+continuity. The [persistence owner][work-persistence] controls restore admission,
+reconciliation, rebootstrap and measured storage/service budgets. Preserve the
+sole pending copy and user drafts through that boundary; replication is not backup.
+
+The first actual product acceptance must connect offline draft/admission,
+continued editing, process restart/upgrade, lost response, one owner effect,
+authorized observation and preservation of a newer draft. Add Work's exact
+discriminators: masked clear versus absence, stale opaque ETag, original request
+resolution, nonterminal Operation, expired validity and account/Target change.
+Qualify the selected restore and deployment profile separately; this mapping
+does not implement or qualify them.
+
+[work-owner]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/domain/contexts/work-coordination/README.md
+[work-tasks]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/scripts/orchestration-specs/fixtures/desktop-first-slice-v1/agentteams/work_coordination/v1/tasks.proto
+[work-control]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/scripts/orchestration-specs/fixtures/desktop-first-slice-v1/agentteams/control/v1/control.proto
+[work-admission]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/contracts/desktop-runtime-migration-admission-v1.md
+[work-identity]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/decisions/0071-separate-request-id-and-routed-operation-identity.md
+[work-sdk]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/architecture/sdk-and-transports.md
+[work-iam]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/open-decisions/OD-012-identity-authorization-tenant-isolation.md
+[work-readiness]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/architecture/implementation-readiness-gates.md
+[work-persistence]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/architecture/persistence-boundary.md

@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "inspectedDate": "2026-11-29",
+  "engineeringFoundation": {
+    "commit": "3b9567633362e31834536c43a430389151481e5b",
+    "files": [
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/.github/workflows/release.yml",
+        "blobSha": "478cc8da0f547637a58eef661a8d9771a7e91778"
+      },
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/tools/release-profile.mts",
+        "blobSha": "73218043d6b0fe5b5a66878e62be3672734e1e5f"
+      },
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/scripts/release-publish.mjs",
+        "blobSha": "7c682acf09b812a85a28cd4e5bc7fa024408f416"
+      },
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/docs/release.md",
+        "blobSha": "03e950afcd129836e463c22280c6ab5241715012"
+      },
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/packages/release-checks/package.json",
+        "blobSha": "332107af51a620fdf2f001c35c7ffb24592e9dd4"
+      },
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/packages/release-checks/README.md",
+        "blobSha": "90b82ce05c88d4fbdc24c0796fe3add6d919d2e5"
+      },
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/docs/development/release-checks-admission.md",
+        "blobSha": "d1f2fb66baecaa936b87c9bc8e00325cd697a86c"
+      },
+      {
+        "url": "https://github.com/agent-teams-ai/engineering-foundation/blob/3b9567633362e31834536c43a430389151481e5b/.github/workflows/ci.yml",
+        "blobSha": "04b7327c01f001367dcf93b576c6a4a11222110c"
+      }
+    ]
+  },
+  "centralPolicy": {
+    "commit": "14a30449f4dc9736fd680b62aa3ea86567cc10e5",
+    "url": "https://github.com/agent-teams-ai/.github/blob/14a30449f4dc9736fd680b62aa3ea86567cc10e5/docs/engineering-quality-standard.md#universal-tooling-and-discoverability"
+  },
+  "syncIssue": {
+    "number": 2,
+    "url": "https://github.com/agent-teams-ai/sync-foundation/issues/2",
+    "stateObserved": "open",
+    "purpose": "Prepare qualified 0.x publication; explicit publication approval required"
+  },
+  "syncRepository": {
+    "url": "https://github.com/agent-teams-ai/sync-foundation",
+    "visibilityObserved": "private",
+    "licenseObserved": null
+  },
+  "npm": {
+    "trustedPublishing": "https://docs.npmjs.com/trusted-publishers/",
+    "stagedPublishing": "https://docs.npmjs.com/staged-publishing/",
+    "trustCommand": "https://docs.npmjs.com/cli/commands/npm-trust/",
+    "sbom": "https://docs.npmjs.com/cli/v11/commands/npm-sbom/"
+  },
+  "publicNamespaceObservations": [
+    {
+      "name": "@agent-teams/sync-foundation",
+      "status": 404
+    },
+    {
+      "name": "sync-foundation",
+      "status": 404
+    }
+  ],
+  "namespaceObservationLimit": "Public 404 does not establish reservation, ownership, publication permission or lack of credentials.",
+  "toolingFreshness": {
+    "releaseChecks": {
+      "name": "@agent-teams/release-checks",
+      "latest": "0.1.0",
+      "published": "2026-10-25T11:25:11.110Z",
+      "archiveAndPublicExecutionEvidence": "release-checks-reference.json and release-checks-execution.json"
+    },
+    "changesets": {
+      "name": "@changesets/cli",
+      "latest": "3.1.0",
+      "published": "2026-11-27T18:23:28.587Z",
+      "nodeRange": "^22.11 || ^24 || >=26",
+      "status": "Official registry preflight only; no installation or real Sync engine plan executed."
+    }
+  }
+}
+
