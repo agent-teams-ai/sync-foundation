@@ -4,6 +4,7 @@ import { commandSchemaVersion, maximumPendingCommands, maximumTitleLength } from
 import type { NoteReason, NoteView } from "./notes-client.contracts.ts";
 
 export type NotesReader = Pick<CommonPowerSyncDatabase, "getOptional" | "getAll">;
+export type NotesWriter = NotesReader & Pick<CommonPowerSyncDatabase, "execute">;
 
 export interface DraftRecord {
   readonly format: number;
@@ -98,7 +99,7 @@ export async function inspectNoteQueue(database: CommonPowerSyncDatabase, noteId
     if (first.table !== "command_intents" || first.op !== UpdateType.PUT || first.opData === undefined) {
       reason = { code: "notes.invalid-input" };
     } else {
-      const storedVersion = first.opData.schema_version;
+      const storedVersion: unknown = first.opData.schema_version;
       if (storedVersion !== undefined && storedVersion !== null && storedVersion !== commandSchemaVersion) {
         reason = { code: "notes.unsupported-version" };
       }

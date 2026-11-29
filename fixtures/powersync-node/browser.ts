@@ -1,58 +1,342 @@
 import { PowerSyncDatabase, WASQLiteVFS } from "@powersync/web";
-import { connector, enqueue, schema } from "./notes.ts";
-import type { RenameIntent } from "./notes.ts";
+import { registerSW } from "virtual:pwa-register";
+import { createBrowserAccess } from "./browser-access.ts";
+import { mountBrowserUi } from "./browser-ui.ts";
+import { createNotesClient } from "./notes-client.ts";
+import { connector, createNotesSchema, enqueue } from "./notes.ts";
+import type { PowerSyncBackendConnector } from "@powersync/common";
+import type { BrowserAccount, BrowserFixture, BrowserIssue, BrowserState } from "./browser-contracts.ts";
+import type { NotesClient } from "./notes-client.contracts.ts";
 
-export interface BrowserFixture {
-  readonly open: (account: "owner" | "other", session: string) => Promise<void>;
-  readonly close: () => Promise<void>;
-  readonly connect: () => Promise<void>;
-  readonly enqueue: (intent: RenameIntent) => Promise<void>;
-  readonly notes: () => Promise<readonly { id: string; title: string; revision: number }[]>;
-  readonly receipts: () => Promise<readonly { id: string; status: string }[]>;
-  readonly pending: () => Promise<boolean>;
+export type { BrowserFixture } from "./browser-contracts.ts";
+
+declare const __SYNC_REFERENCE_VERSION__: 1 | 2;
+const version = __SYNC_REFERENCE_VERSION__;
+const target = "sync-reference-target";
+const rememberedAccount = "sync-reference-last-account";
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+interface CachedLease {
+  readonly actor: "fixture-owner" | "fixture-other";
+  readonly target: typeof target;
+  readonly expiresAt: number;
 }
 
-let database: PowerSyncDatabase | undefined;
-let session: string | undefined;
-function current(): PowerSyncDatabase {
-  if (database === undefined) { throw new Error("Browser database not open"); }
-  return database;
+interface OpenScope {
+  readonly account: BrowserAccount;
+  readonly database: PowerSyncDatabase;
+  readonly notes: NotesClient;
+  readonly access: ReturnType<typeof createBrowserAccess>;
+  readonly stopStatus: () => void;
+  readonly stopAccess: () => void;
+  session: string | undefined;
+  noteId: string | null;
+  credentialGeneration: number;
+  closing: boolean;
+  closePromise: Promise<void> | undefined;
+}
+
+class BrowserFailure extends Error {
+  readonly code: BrowserIssue;
+  constructor(code: BrowserIssue) { super(code); this.code = code; }
+}
+
+let scope: OpenScope | undefined;
+let opening = false;
+let assetsReady = false;
+let updateAvailable = false;
+let registration: ServiceWorkerRegistration | undefined;
+let error: BrowserIssue | null = null;
+const listeners = new Set<(state: BrowserState) => void>();
+const actorOf = (account: BrowserAccount): CachedLease["actor"] => account === "owner" ? "fixture-owner" : "fixture-other";
+const leaseKey = (account: BrowserAccount) => "sync-reference-lease-" + account;
+const noteKey = (account: BrowserAccount) => "sync-reference-note-" + account;
+
+function current(): OpenScope {
+  if (scope === undefined || scope.closing) { throw new Error("Reference scope is not open"); }
+  return scope;
+}
+
+function state(): BrowserState {
+  const visible = scope?.closing === true ? undefined : scope;
+  return {
+    version,
+    account: visible?.account ?? null,
+    noteId: visible?.noteId ?? null,
+    connected: visible?.database.currentStatus.connected ?? false,
+    hasSession: visible?.session !== undefined,
+    assetsReady,
+    updateAvailable,
+    accessAllowed: visible?.access.access.current().kind === "allowed",
+    error,
+  };
+}
+
+function notify() { for (const listener of listeners) { listener(state()); } }
+
+function fail(code: BrowserIssue): never {
+  error = code;
+  notify();
+  throw new BrowserFailure(code);
+}
+
+function parseLease(value: unknown, account: BrowserAccount): CachedLease {
+  const actor = actorOf(account);
+  if (typeof value !== "object" || value === null || !("actor" in value) ||
+      !("target" in value) || !("expiresAt" in value) || value.actor !== actor ||
+      value.target !== target || typeof value.expiresAt !== "number" ||
+      !Number.isSafeInteger(value.expiresAt) || value.expiresAt < 0) {
+    throw new BrowserFailure("browser.scope-mismatch");
+  }
+  return { actor, target, expiresAt: value.expiresAt };
+}
+
+async function fetchCredentials(account: BrowserAccount, session: string) {
+  let response: Response;
+  try {
+    response = await fetch("/credentials", { headers: { Authorization: "Bearer " + session }, cache: "no-store" });
+  } catch { throw new BrowserFailure("browser.credentials-unavailable"); }
+  if (response.status === 401 || response.status === 403) { throw new BrowserFailure("browser.access-denied"); }
+  if (!response.ok) { throw new BrowserFailure("browser.credentials-unavailable"); }
+  let result: unknown;
+  try { result = await response.json(); } catch { throw new BrowserFailure("browser.credentials-unavailable"); }
+  const lease = parseLease(result, account);
+  if (typeof result !== "object" || result === null || !("endpoint" in result) || !("token" in result) ||
+      typeof result.endpoint !== "string" || typeof result.token !== "string" || result.token.length === 0) {
+    throw new BrowserFailure("browser.credentials-unavailable");
+  }
+  return { lease, credentials: { endpoint: result.endpoint, token: result.token } };
+}
+
+function rememberLease(account: BrowserAccount, lease: CachedLease) {
+  // Only validated, non-secret scope/expiry survives. Bearers stay in memory.
+  localStorage.setItem(leaseKey(account), JSON.stringify(lease));
+  localStorage.setItem(rememberedAccount, account);
+}
+
+async function openScope(account: BrowserAccount, lease: CachedLease, session: string | undefined) {
+  const database = new PowerSyncDatabase({
+    schema: createNotesSchema(version),
+    database: {
+      dbFilename: "sync-qualification-" + target + "-" + account + ".sqlite",
+      vfs: WASQLiteVFS.SimpleOpfsVFS,
+      enableMultiTabs: false,
+    },
+  });
+  const access = createBrowserAccess(lease.expiresAt);
+  let notes: NotesClient | undefined;
+  try {
+    await database.init();
+    notes = createNotesClient(database, access.access, { version });
+    const noteId = localStorage.getItem(noteKey(account));
+    rememberLease(account, lease);
+    const stopStatus = database.registerListener({ statusChanged: notify });
+    const stopAccess = access.access.subscribe(notify);
+    scope = { account, database, notes, access, stopStatus, stopAccess, session,
+      noteId: noteId !== null && uuid.test(noteId) ? noteId : null,
+      credentialGeneration: 0, closing: false, closePromise: undefined };
+    error = null;
+    notify();
+  } catch {
+    if (scope?.database === database) {
+      scope.closing = true;
+      scope.stopStatus();
+      scope.stopAccess();
+      scope = undefined;
+    }
+    await notes?.close();
+    access.close();
+    await database.close();
+    fail("browser.storage-unavailable");
+  }
+}
+
+async function open(account: BrowserAccount, session: string) {
+  if (scope !== undefined || opening) { throw new Error("Close the current scope before opening another"); }
+  opening = true;
+  try { await openScope(account, (await fetchCredentials(account, session)).lease, session); }
+  catch (failure) {
+    if (failure instanceof BrowserFailure) { error = failure.code; notify(); }
+    throw failure;
+  } finally { opening = false; }
+}
+
+async function openCached(account: BrowserAccount) {
+  if (scope !== undefined || opening) { throw new Error("Close the current scope before opening another"); }
+  opening = true;
+  try {
+    const raw = localStorage.getItem(leaseKey(account));
+    if (raw === null) { return fail("browser.cached-scope-unavailable"); }
+    let value: unknown;
+    try { value = JSON.parse(raw); } catch { return fail("browser.cached-scope-unavailable"); }
+    await openScope(account, parseLease(value, account), undefined);
+  } catch (failure) {
+    if (failure instanceof BrowserFailure) { error = failure.code; notify(); }
+    throw failure;
+  } finally { opening = false; }
+}
+
+function ownsCredentials(owned: OpenScope, generation: number) {
+  return scope === owned && !owned.closing && owned.credentialGeneration === generation;
+}
+
+function revokeScope(owned: OpenScope, generation: number) {
+  if (!ownsCredentials(owned, generation)) { return; }
+  owned.credentialGeneration++;
+  error = "browser.access-denied";
+  try { rememberLease(owned.account, { actor: actorOf(owned.account), target, expiresAt: 0 }); }
+  finally {
+    owned.session = undefined;
+    owned.access.revoke();
+    notify();
+    // Called from the native uploader, so do not wait for its own shutdown here.
+    void owned.database.disconnect().catch(() => {
+      if (scope === owned && !owned.closing) { error = "browser.storage-unavailable"; notify(); }
+    });
+  }
+}
+
+async function authenticate(owned: OpenScope, session: string, generation: number) {
+  if (!ownsCredentials(owned, generation)) { throw new Error("Credential scope is no longer current"); }
+  let result: Awaited<ReturnType<typeof fetchCredentials>>;
+  try { result = await fetchCredentials(owned.account, session); }
+  catch (failure) {
+    if (ownsCredentials(owned, generation) && failure instanceof BrowserFailure) {
+      error = failure.code;
+      if (failure.code === "browser.access-denied") { revokeScope(owned, generation); }
+      notify();
+    }
+    throw failure;
+  }
+  if (!ownsCredentials(owned, generation)) { throw new Error("Credential scope changed during refresh"); }
+  rememberLease(owned.account, result.lease);
+  owned.access.refresh(result.lease.expiresAt);
+  error = null;
+  notify();
+  return result.credentials;
+}
+
+async function refreshCredentials(session: string) {
+  const owned = current();
+  const generation = ++owned.credentialGeneration;
+  await owned.database.disconnect();
+  await authenticate(owned, session, generation);
+  if (!ownsCredentials(owned, generation)) { throw new Error("Scope closed during credential refresh"); }
+  owned.session = session;
+  notify();
+}
+
+async function close() {
+  const owned = scope;
+  if (owned === undefined) { return; }
+  if (owned.closePromise !== undefined) { return owned.closePromise; }
+  owned.closing = true;
+  owned.credentialGeneration++;
+  notify();
+  // Notes close seals and fences feature writes even when cleanup reports an
+  // error. Remote queue drain is never a prerequisite for releasing this Host.
+  owned.closePromise = (async () => {
+    const failures: unknown[] = [];
+    try { await owned.notes.close(); } catch (failure) { failures.push(failure); }
+    try { await owned.database.disconnect(); } catch (failure) { failures.push(failure); }
+    owned.stopStatus();
+    owned.stopAccess();
+    owned.access.close();
+    try {
+      await owned.database.close();
+      if (scope === owned) { scope = undefined; }
+    } catch (failure) { failures.push(failure); }
+    notify();
+    if (failures.length > 0) { throw new AggregateError(failures, "Reference scope cleanup failed"); }
+  })();
+  return owned.closePromise;
+}
+
+function scopeConnector(owned: OpenScope, session: string): PowerSyncBackendConnector {
+  const generation = owned.credentialGeneration;
+  const upstream = connector(globalThis.location.origin, session, () => { revokeScope(owned, generation); });
+  return {
+    fetchCredentials: () => authenticate(owned, session, generation),
+    async uploadData(database) {
+      if (!ownsCredentials(owned, generation) || owned.access.access.current().kind !== "allowed") {
+        throw new Error("The fixed upload scope is unavailable");
+      }
+      await upstream.uploadData(database);
+    },
+  };
+}
+
+const updateServiceWorker = registerSW({
+  immediate: true,
+  onOfflineReady() { assetsReady = true; notify(); },
+  onNeedRefresh() { updateAvailable = true; notify(); },
+  onRegisteredSW(_url, value) {
+    registration = value;
+    if (value?.active !== undefined && value.active !== null) { assetsReady = true; notify(); }
+  },
+  onRegisterError() { error = "browser.assets-unavailable"; notify(); },
+});
+
+async function restore() {
+  try {
+    const account = localStorage.getItem(rememberedAccount);
+    if (account === "owner" || account === "other") { await openCached(account); }
+  } catch {
+    error ??= "browser.cached-scope-unavailable";
+    notify();
+  }
 }
 
 const syncFixture: BrowserFixture = {
-  async open(account, credentials) {
-    if (database !== undefined) { throw new Error("Already open"); }
-    session = credentials;
-    database = new PowerSyncDatabase({
-      schema,
-      database: {
-        dbFilename: `sync-qualification-${account}.sqlite`,
-        vfs: WASQLiteVFS.SimpleOpfsVFS,
-        enableMultiTabs: false,
-      },
-    });
-    await database.init();
-  },
-  async close() {
-    await current().close();
-    database = undefined;
-    session = undefined;
-  },
+  ready: restore(),
+  state,
+  subscribe(changed) { listeners.add(changed); changed(state()); return () => { listeners.delete(changed); }; },
+  open,
+  openCached,
+  refreshCredentials,
+  close,
   async connect() {
-    if (session === undefined) { throw new Error("Browser account is not open"); }
-    await current().connect(connector(globalThis.location.origin, session));
+    const owned = current();
+    if (owned.session === undefined) { return fail("browser.credentials-unavailable"); }
+    await refreshCredentials(owned.session);
+    if (scope !== owned || owned.closing || owned.session === undefined) { throw new Error("Scope closed before connection"); }
+    await owned.database.connect(scopeConnector(owned, owned.session));
+    notify();
   },
-  async enqueue(intent) {
-    await enqueue(current(), intent);
+  async disconnect() { await current().database.disconnect(); notify(); },
+  client() { return current().notes; },
+  selectNote(noteId) {
+    if (!uuid.test(noteId)) { throw new Error("Invalid note identity"); }
+    const owned = current();
+    localStorage.setItem(noteKey(owned.account), noteId);
+    owned.noteId = noteId;
+    notify();
   },
-  async notes() {
-    return current().getAll("SELECT id, title, revision FROM notes");
+  async checkForUpdate() {
+    if (registration === undefined) { return fail("browser.update-unavailable"); }
+    await registration.update();
   },
-  async receipts() {
-    return current().getAll("SELECT id, status FROM receipts");
+  async applyUpdate() {
+    if (!updateAvailable || registration?.waiting === null || registration?.waiting === undefined) {
+      return fail("browser.update-unavailable");
+    }
+    if (scope !== undefined) { await close(); }
+    await updateServiceWorker();
   },
-  async pending() {
-    return (await current().getNextCrudTransaction()) !== null;
+  advanceClock(milliseconds) { current().access.advanceClock(milliseconds); notify(); },
+  async enqueue(intent) { await enqueue(current().database, intent); },
+  async notes() { return current().database.getAll("SELECT id, title, revision FROM notes"); },
+  async receipts() { return current().database.getAll("SELECT id, status FROM receipts"); },
+  async pending() { return (await current().database.getNextCrudTransaction()) !== null; },
+  async queuedCommand() {
+    const transaction = await current().database.getNextCrudTransaction();
+    return transaction === null ? null : transaction.crud.map((entry) => ({
+      id: entry.id, table: entry.table, op: entry.op, opData: entry.opData,
+    }));
+  },
+  async setStorageReadOnly(enabled) {
+    await current().database.execute(enabled ? "PRAGMA query_only = ON" : "PRAGMA query_only = OFF");
   },
 };
 Object.assign(globalThis, { syncFixture });
+mountBrowserUi(syncFixture, document);

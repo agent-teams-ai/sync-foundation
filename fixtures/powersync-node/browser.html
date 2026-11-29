@@ -1,6 +1,76 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <title>Sync qualification</title>
-  <script type="module" src="/browser.ts"></script>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline notes — Sync reference</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172b31; background: #f4f7f6; }
+      body { margin: 0; padding: 2rem 1rem; }
+      main { max-width: 860px; margin: auto; }
+      header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 1.5rem; }
+      h1 { margin: .3rem 0; font-size: 1.9rem; }
+      h2 { margin-top: 0; font-size: 1.05rem; }
+      p { line-height: 1.5; }
+      .eyebrow, .muted { color: #526b73; font-size: .875rem; }
+      .eyebrow { letter-spacing: .08em; text-transform: uppercase; }
+      section { background: white; border: 1px solid #d7e1df; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+      .row { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
+      label { display: grid; gap: .4rem; font-size: .875rem; font-weight: 600; }
+      .grow { flex: 1; min-width: 180px; }
+      input, select { font: inherit; border: 1px solid #9bb1ad; border-radius: 6px; padding: .65rem; box-sizing: border-box; width: 100%; }
+      button { font: inherit; font-weight: 600; border: 1px solid #9bb1ad; border-radius: 6px; padding: .65rem .9rem; background: white; color: #163d35; cursor: pointer; }
+      button.primary { background: #17634f; border-color: #17634f; color: white; }
+      button:disabled { opacity: .5; cursor: not-allowed; }
+      input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #6cbca5; outline-offset: 2px; }
+      .status { padding: .5rem .75rem; background: #edf5f1; border-radius: 6px; font-size: .875rem; }
+      .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; margin-top: 1rem; }
+      .fact { border-top: 2px solid #d7e1df; padding-top: .65rem; min-width: 0; }
+      .fact strong { font-size: .8rem; color: #526b73; display: block; margin-bottom: .4rem; }
+      .fact output { display: block; overflow-wrap: anywhere; line-height: 1.5; }
+      #message { min-height: 1.5rem; margin-bottom: 0; }
+      #export-result { white-space: pre-wrap; overflow-wrap: anywhere; padding: .75rem; background: #f4f7f6; }
+      [hidden] { display: none !important; }
+      @media (max-width: 500px) { header { display: block; } .row button { flex-grow: 1; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div><span class="eyebrow">Sync reference · <span id="app-version"></span></span><h1>Offline notes</h1><p class="muted">Save on this device. Send when you are ready.</p></div>
+        <div class="status" id="offline-status" role="status">Preparing offline resources…</div>
+      </header>
+      <section aria-labelledby="account-heading">
+        <h2 id="account-heading">Open your workspace</h2>
+        <form id="account-form" class="row">
+          <label>Account<select id="account"><option value="owner">Owner</option><option value="other">Other account</option></select></label>
+          <label class="grow">Test session<input id="session" type="password" autocomplete="off" placeholder="Used online; never stored" /></label>
+          <button type="submit" id="open-account">Open online</button>
+          <button type="button" id="open-cached">Open saved workspace</button>
+        </form>
+        <p class="muted" id="connection-status" role="status">No workspace is open.</p>
+        <div class="row"><button type="button" id="connect">Connect / refresh</button><button type="button" id="disconnect">Pause connection</button><button type="button" id="close">Close view</button></div>
+      </section>
+      <section aria-labelledby="note-heading">
+        <h2 id="note-heading">Your note</h2>
+        <div class="row"><label class="grow">Note ID<input id="note-id" autocomplete="off" /></label><button id="select-note" type="button">Open note</button></div>
+        <form id="note-form" style="margin-top: 1rem">
+          <label>Title<input id="note-title" maxlength="256" autocomplete="off" disabled /></label>
+          <p id="draft-status" class="muted" role="status">Open a workspace and select a note.</p>
+          <div class="row"><button id="save-draft" class="primary" type="submit" disabled>Save locally</button><button id="send-draft" type="button" disabled>Send saved draft</button><button id="resolve-conflict" type="button" hidden>Apply draft to current version</button><button id="export-draft" type="button" disabled>Export draft</button><button id="use-saved-draft" type="button" hidden>Use saved draft</button></div>
+        </form>
+        <div class="facts">
+          <div class="fact"><strong>Saved on this device</strong><output id="saved-draft">—</output></div>
+          <div class="fact"><strong>Submission</strong><output id="submission-status">—</output></div>
+          <div class="fact"><strong>Observed server version</strong><output id="server-state">—</output></div>
+        </div>
+        <p id="message" role="status" aria-live="polite"></p>
+        <pre id="export-result" hidden></pre>
+      </section>
+      <section aria-label="Application update">
+        <div class="row"><p id="update-status" class="grow muted">Updates preserve saved drafts and pending submissions.</p><button type="button" id="check-update">Check for update</button><button type="button" id="apply-update" class="primary" hidden>Save and update</button></div>
+      </section>
+    </main>
+    <script type="module" src="/browser.ts"></script>
+  </body>
 </html>

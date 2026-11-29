@@ -26,13 +26,11 @@ async function projection(database: CommonPowerSyncDatabase, id: string, title: 
 
 function admitted(result: DraftAdmission) {
   assert.equal(result.kind, "admitted");
-  if (result.kind !== "admitted") { throw new Error("Admission expected"); }
   return result;
 }
 
 function available(result: NoteRead) {
   assert.equal(result.kind, "available");
-  if (result.kind !== "available") { throw new Error("Readable note expected"); }
   return result.value;
 }
 
@@ -270,7 +268,8 @@ await test("supported saved formats reopen; unsupported work stays readable and 
       { kind: "refused", reason: { code: "notes.unsupported-version" } });
     const exported = await notes.exportDraft(id);
     assert.equal(exported.kind, "exported");
-    if (exported.kind === "exported") { assert.match(exported.text, /version two text/); assert.match(exported.text, /"complete": false/); }
+    assert.match(exported.text, /version two text/);
+    assert.match(exported.text, /"complete": false/);
     active = false;
     for (const changed of listeners) { changed(); }
     assert.deepEqual(await expired.promise, { kind: "unavailable", reason: { code: "notes.access-expired" } });
@@ -285,4 +284,44 @@ await test("supported saved formats reopen; unsupported work stays readable and 
     assert.deepEqual((await database.getNextCrudTransaction())?.crud, preserved);
     assert.equal((await database.getAll("SELECT title FROM note_drafts")).length, 1, "borrowed database survived facade close");
   } finally { await notes.close(); await database.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+await test("watch rechecks the Host lease at dispatch and cleanup failure still fences local calls", { timeout: 30_000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "notes-dispatch-lease-"));
+  const database = await openClient(join(root, "client.sqlite"));
+  const id = randomUUID();
+  let active = true;
+  let checks = 0;
+  const access: NotesAccess = {
+    current: () => {
+      checks += 1;
+      // The Host clock may cross its lease boundary after read's last check,
+      // before the already queued observer continuation runs.
+      if (checks === 2) { queueMicrotask(() => { active = false; }); }
+      return active ? { kind: "allowed", expiresAt: Date.now() + 60_000 } : { kind: "denied" };
+    },
+    subscribe: () => () => { throw new Error("TEST access listener cleanup failed"); },
+  };
+  const notes = createNotesClient(database, access);
+  try {
+    await projection(database, id, "authorized content", 1);
+    const first = Promise.withResolvers<NoteRead>();
+    let published = 0;
+    notes.watch(id, (value) => { published += 1; first.resolve(value); });
+    assert.deepEqual(await first.promise, { kind: "unavailable", reason: { code: "notes.access-expired" } });
+    active = true;
+    const saving = notes.saveDraft({ noteId: id, title: "in-flight text", expectedDraftRevision: 0 });
+    const closing = notes.close();
+    assert.equal(notes.close(), closing, "repeat close shares the same settlement fence");
+    await assert.rejects(closing, /cleanup failed after local writes settled/);
+    assert.deepEqual(await saving, { kind: "refused", reason: { code: "notes.scope-closed" } });
+    const sealedCount = published;
+    await database.execute("UPDATE notes SET title = ? WHERE id = ?", ["after close", id]);
+    assert.equal(published, sealedCount);
+    assert.equal((await database.getAll("SELECT title FROM notes")).length, 1);
+  } finally {
+    await notes.close().catch(() => {});
+    await database.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });

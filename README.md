@@ -17,7 +17,7 @@ for actual commands, evidence and limits; source presence is not a passing run.
 The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
 by the native gates. The central bootstrap caller is pinned to an accepted
 immutable checker revision; the [qualification guide](docs/integration/qualification.md)
-and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/1/checks)
+and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/5/checks)
 distinguish configuration recognition from actual execution. No npm release or
 product adoption is claimed. Fully Local products retain their independent
 authority.
@@ -26,6 +26,8 @@ authority.
 
 | Purpose | Document |
 | --- | --- |
+| Connect a feature and present offline states | [Offline client quickstart](docs/integration/offline-client-quickstart.md) |
+| Durable authoring contracts and current delivery | [Client contracts](docs/integration/offline-client-contracts.md) and [delivery plan](docs/plans/offline-client-contracts-plan.md) |
 | Design and implementation order | [Initial implementation plan](docs/plans/initial-implementation-plan.md) |
 | First component and PowerSync implementation sequence | [First relational profile](docs/architecture/first-relational-profile.md) |
 | SDK, public exports, developer experience and multi-language tooling | [SDK design](docs/integration/sdk-design.md) |

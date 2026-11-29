@@ -69,6 +69,10 @@ interface SessionAccess {
   readonly expiresAt: number;
 }
 
+function allowed(access: SessionAccess | undefined): access is SessionAccess {
+  return access !== undefined && access.allowed && access.expiresAt > Date.now();
+}
+
 export async function startAuthority(pool: Pool, endpoint: string, signingKey: Uint8Array) {
   const session = randomUUID();
   const otherSession = randomUUID();
@@ -78,8 +82,6 @@ export async function startAuthority(pool: Pool, endpoint: string, signingKey: U
     [otherSession, { actor: "fixture-other", allowed: true, expiresAt: Date.now() + 30 * 60_000 }],
   ]);
   const attempts = new Map<string, number>();
-  const allowed = (access: SessionAccess | undefined): access is SessionAccess =>
-    access !== undefined && access.allowed && access.expiresAt > Date.now();
   function setSessionAccess(identity: string, access: { readonly allowed: boolean; readonly expiresAt?: number }): void {
     const previous = sessions.get(identity);
     if (previous === undefined) { throw new Error("Unknown fixture session"); }

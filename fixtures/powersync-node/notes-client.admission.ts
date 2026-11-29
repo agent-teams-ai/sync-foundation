@@ -1,17 +1,45 @@
 import type { CommonPowerSyncDatabase } from "@powersync/common";
 import { commandSchemaVersion, maximumPendingCommands, reserveNoteAdmission } from "./notes.ts";
 import { inspectNoteQueue, isRevision, readAdmission, readDraft, readProjection, readSubmission } from "./notes-client.storage.ts";
+import type { NotesReader, SubmissionRecord } from "./notes-client.storage.ts";
 import type { DraftAdmission, NoteReason } from "./notes-client.contracts.ts";
+
+interface ConflictResolution {
+  readonly requestId: string;
+  readonly observedRevision: number;
+}
+
+interface NoteDraftAdmission {
+  readonly version: 1 | 2;
+  readonly noteId: string;
+  readonly draftRevision: number;
+  readonly resolution?: ConflictResolution;
+}
+
+async function expectedNoteRevision(
+  reader: NotesReader, noteId: string, baseRevision: number,
+  last: SubmissionRecord | null, resolution: ConflictResolution | null,
+): Promise<number | NoteReason> {
+  if (resolution === null) {
+    return last?.state === "conflict" ? { code: "notes.conflict-changed" } : baseRevision;
+  }
+  const conflict = await reader.getOptional<{ status: unknown }>(
+    "SELECT status FROM receipts WHERE id = ? AND note_id = ?", [resolution.requestId, noteId]);
+  const projection = await readProjection(reader, noteId);
+  if (conflict?.status !== "conflict" || projection?.revision !== resolution.observedRevision) {
+    return { code: "notes.conflict-changed" };
+  }
+  return resolution.observedRevision;
+}
 
 /** Feature-local admission; native PowerSync remains the only upload/retry owner. */
 export async function admitNoteDraft(
   database: CommonPowerSyncDatabase,
-  version: 1 | 2,
-  noteId: string,
-  draftRevision: number,
+  input: NoteDraftAdmission,
   guard: () => NoteReason | null,
-  resolution: { readonly requestId: string; readonly observedRevision: number } | null = null,
 ): Promise<DraftAdmission> {
+  const { version, noteId, draftRevision } = input;
+  const resolution = input.resolution ?? null;
   const release = reserveNoteAdmission(database);
   if (release === null) { return { kind: "refused", reason: { code: "notes.admission-busy" } }; }
   try {
@@ -37,18 +65,8 @@ export async function admitNoteDraft(
       if (queue.pending || last?.state === "pending-or-unknown") {
         return { kind: "refused", reason: { code: "notes.pending-command" } };
       }
-      let expectedRevision = draft.baseRevision;
-      if (resolution !== null) {
-        const conflict = await tx.getOptional<{ status: unknown }>(
-          "SELECT status FROM receipts WHERE id = ? AND note_id = ?", [resolution.requestId, noteId]);
-        const projection = await readProjection(tx, noteId);
-        if (conflict?.status !== "conflict" || projection?.revision !== resolution.observedRevision) {
-          return { kind: "refused", reason: { code: "notes.conflict-changed" } };
-        }
-        expectedRevision = resolution.observedRevision;
-      } else if (last?.state === "conflict") {
-        return { kind: "refused", reason: { code: "notes.conflict-changed" } };
-      }
+      const expectedRevision = await expectedNoteRevision(tx, noteId, draft.baseRevision, last, resolution);
+      if (typeof expectedRevision !== "number") { return { kind: "refused", reason: expectedRevision }; }
       if (expectedRevision >= Number.MAX_SAFE_INTEGER) {
         return { kind: "refused", reason: { code: "notes.invalid-input" } };
       }

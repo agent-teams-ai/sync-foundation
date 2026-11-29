@@ -134,13 +134,14 @@ export async function uploadOne(db: CommonPowerSyncDatabase, submit: (intent: Re
   await createPowerSyncUploader(uploadOptions(submit))(db);
 }
 
-export function connector(api: string, session: string): PowerSyncBackendConnector {
+export function connector(api: string, session: string, onAccessDenied?: () => void): PowerSyncBackendConnector {
   const headers = { Authorization: `Bearer ${session}`, "Content-Type": "application/json" };
   return createPowerSyncConnector({
     ...uploadOptions(async (intent) => {
       const response = await fetch(new URL("/rename", api), {
         method: "POST", headers, body: JSON.stringify(intent),
       });
+      if (response.status === 401 || response.status === 403) { onAccessDenied?.(); }
       if (!response.ok) { throw new Error("Unknown command outcome; retry same request"); }
       const result: unknown = await response.json();
       if (result !== "committed" && result !== "conflict" && result !== "denied") { throw new Error("Invalid receipt"); }
@@ -148,6 +149,7 @@ export function connector(api: string, session: string): PowerSyncBackendConnect
     }),
     async fetchCredentials() {
       const response = await fetch(new URL("/credentials", api), { headers });
+      if (response.status === 401 || response.status === 403) { onAccessDenied?.(); }
       if (!response.ok) { throw new Error("Credentials unavailable"); }
       const result: unknown = await response.json();
       if (typeof result !== "object" || result === null || !("endpoint" in result) ||

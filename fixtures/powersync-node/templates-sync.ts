@@ -15,6 +15,13 @@ export const templateSchema = new Schema({
   }),
 });
 
+function validatedReceipt(value: unknown): TemplateReceipt {
+  if (value !== "created" && value !== "denied") {
+    throw new Error("Unrecognized template receipt");
+  }
+  return value;
+}
+
 export function templateUploadOptions(
   submit: (command: CreateTemplate) => Promise<TemplateReceipt>,
 ): PowerSyncUploadOptions<CreateTemplate, TemplateReceipt> {
@@ -31,19 +38,17 @@ export function templateUploadOptions(
     },
     submit,
     async persistReceipt(database, command, receipt) {
-      if (receipt !== "created" && receipt !== "denied") {
-        throw new Error("Unrecognized template receipt");
-      }
+      const result = validatedReceipt(receipt);
       await database.writeTransaction(async (tx) => {
         const rows = await tx.getAll<{ template_id: string; label: string; status: string }>(
           "SELECT template_id, label, status FROM template_receipts WHERE id = ?", [command.requestId],
         );
         const original = rows[0];
         if (original === undefined || original.template_id !== command.templateId || original.label !== command.name ||
-          (original.status !== "pending-or-unknown" && original.status !== receipt)) {
+          (original.status !== "pending-or-unknown" && original.status !== result)) {
           throw new Error("Template receipt does not match its retained admission");
         }
-        await tx.execute("UPDATE template_receipts SET status = ? WHERE id = ?", [receipt, command.requestId]);
+        await tx.execute("UPDATE template_receipts SET status = ? WHERE id = ?", [result, command.requestId]);
       });
     },
   };
