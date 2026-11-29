@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test offline.test.ts template.test.ts lmu.test.ts recovery.test.ts",
+    "test": "node --test offline.test.ts notes-client.test.ts template.test.ts lmu.test.ts recovery.test.ts",
     "test:replication": "node --test replication.test.ts",
     "test:browser": "node --test browser.test.ts"
   },
@@ -26,6 +26,9 @@
     "playwright": "1.65.1",
     "live-module-updates": "https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz",
     "@get-modular/resources": "0.2.2",
-    "@journeyapps/wa-sqlite": "2.0.10"
+    "@journeyapps/wa-sqlite": "2.0.10",
+    "vite-plugin-pwa": "2.0.0",
+    "workbox-build": "7.4.1",
+    "workbox-window": "7.4.1"
   }
 }
