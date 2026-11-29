@@ -184,6 +184,16 @@ class BrowserUi {
     this.ui.message.textContent = noteMessages[reason.code];
   }
 
+  private renderRecovery(latest: NoteView) {
+    const nextRecovery = latest.commandRecovery === null ? null
+      : { noteId: latest.noteId, requestId: latest.commandRecovery.requestId };
+    if (nextRecovery?.noteId !== this.recoverySelection?.noteId ||
+        nextRecovery?.requestId !== this.recoverySelection?.requestId) { this.clearOriginalOutcome(); }
+    this.recoverySelection = nextRecovery;
+    this.ui.checkOriginal.hidden = latest.commandRecovery?.actions.includes("check-original-outcome") !== true;
+    this.ui.resumeOriginal.hidden = latest.commandRecovery?.actions.includes("resume-original-submission") !== true;
+  }
+
   private render(value: NoteRead) {
     if (value.kind === "unavailable") { this.unavailable(value.reason); return; }
     const latest = value.value;
@@ -193,13 +203,7 @@ class BrowserUi {
     this.ui.export.disabled = !latest.actions.includes("export");
     this.ui.resolve.hidden = !latest.actions.includes("review-conflict");
     this.ui.useSaved.hidden = !this.stale || latest.draft === null;
-    const nextRecovery = latest.commandRecovery === null ? null
-      : { noteId: latest.noteId, requestId: latest.commandRecovery.requestId };
-    if (nextRecovery?.noteId !== this.recoverySelection?.noteId ||
-        nextRecovery?.requestId !== this.recoverySelection?.requestId) { this.clearOriginalOutcome(); }
-    this.recoverySelection = nextRecovery;
-    this.ui.checkOriginal.hidden = latest.commandRecovery?.actions.includes("check-original-outcome") !== true;
-    this.ui.resumeOriginal.hidden = latest.commandRecovery?.actions.includes("resume-original-submission") !== true;
+    this.renderRecovery(latest);
     this.ui.discard.hidden = !(this.dirty && this.blocked);
     if (!this.dirty) {
       this.editingRevision = latest.draft?.revision ?? 0;
@@ -391,7 +395,7 @@ class BrowserUi {
       const result = await active.resolveCommandOutcome(selection);
       if (stamp !== this.generation || !this.host.state().accessAllowed) { return; }
       if (this.recoverySelection?.noteId !== selection.noteId ||
-          this.recoverySelection?.requestId !== selection.requestId) { return; }
+          this.recoverySelection.requestId !== selection.requestId) { return; }
       // Keep this explicit, read-only result separate from live note observations.
       this.ui.originalOutcome.textContent = originalOutcomeText(result);
       this.ui.originalOutcome.hidden = false;
