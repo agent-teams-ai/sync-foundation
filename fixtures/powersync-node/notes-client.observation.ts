@@ -2,6 +2,7 @@ import type { CommonPowerSyncDatabase } from "@powersync/common";
 import type { NoteRead, NoteReason, NotesAccess, NotesClient } from "./notes-client.contracts.ts";
 import type { NotesRecoveryScope } from "./notes-recovery.contracts.ts";
 import { fenceNoteRecovery } from "./notes-client.recovery.ts";
+import { NotesRecoveryFailure } from "./notes-recovery.failure.ts";
 
 export interface NoteSubscription {
   readonly close: () => Promise<void>;
@@ -13,6 +14,17 @@ interface ObservationScope {
   readonly isClosed: () => boolean;
   readonly remove: (subscription: NoteSubscription) => void;
   readonly recovery?: NotesRecoveryScope;
+}
+
+function currentNote(value: NoteRead, scope: ObservationScope): NoteRead {
+  const denied = scope.guard();
+  if (denied !== null) { return { kind: "unavailable", reason: denied }; }
+  if (value.kind === "unavailable") { return value; }
+  try { return fenceNoteRecovery(value, scope.recovery?.current()); }
+  catch (error) {
+    return { kind: "unavailable", reason: scope.guard() ?? (error instanceof NotesRecoveryFailure
+      ? error.outcome.reason : { code: "notes.storage-unavailable" }) };
+  }
 }
 
 /** All batched native writes matter, including upload completion without a connection. */
@@ -29,9 +41,7 @@ export function observeNote(
     const ownSerial = ++serial;
     const value = await scope.read(request.noteId);
     if (visible() && serial === ownSerial) {
-      const beforePublish = scope.guard();
-      request.changed(beforePublish === null ? fenceNoteRecovery(value, scope.recovery?.current())
-        : { kind: "unavailable", reason: beforePublish });
+      request.changed(currentNote(value, scope));
     }
   };
   const unwatchAccess = access.subscribe(() => { void publish(); });

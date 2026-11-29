@@ -116,12 +116,17 @@ async function lateQueryDenial(page: Page, context: BrowserContext, authority: N
   const received = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   await context.route("**/notes/recovery/" + path, async (route) => {
-    authority.setSessionAccess(authority.session, { allowed: false });
-    const response = await route.fetch();
-    assert.equal(response.status(), 403, "the delayed denial is the actual owner's response");
-    received.resolve();
-    await release.promise;
-    await route.fulfill({ response });
+    try {
+      authority.setSessionAccess(authority.session, { allowed: false });
+      const response = await route.fetch();
+      assert.equal(response.status(), 403, "the delayed denial is the actual owner's response");
+      received.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    } catch (error) {
+      received.reject(error);
+      throw error;
+    }
   }, { times: 1 });
   await page.locator(path === "outcome" ? "#check-original" : "#connect").click();
   try {

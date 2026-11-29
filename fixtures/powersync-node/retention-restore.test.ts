@@ -58,7 +58,10 @@ function cachedAccess(clock: NotesRecoveryClock) {
 
 function once(operation: () => Promise<void>) {
   let pending: Promise<void> | undefined;
-  return () => pending ??= operation();
+  return () => pending ??= Promise.resolve().then(operation).catch((error: unknown) => {
+    pending = undefined;
+    throw error;
+  });
 }
 
 function admitted(value: DraftAdmission) { assert.equal(value.kind, "admitted"); return value; }
@@ -128,7 +131,7 @@ async function nativeHost(
       active = false;
       await notes.close();
       await recovery.close();
-      await database.close();
+      if (!database.closed) { await database.close(); }
     }),
   };
 }

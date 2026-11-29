@@ -44,7 +44,8 @@ export function createNotesClient(
         if (before !== null) { return unavailableLookup(before); }
         const outcome: NoteOutcomeLookup = options.recovery === undefined
           ? { kind: "unavailable", reason: { code: "notes.recovery-contract-unavailable" } }
-          : await options.recovery.resolveCommandOutcome(selection);
+          : await options.recovery.resolveCommandOutcome({ noteId: selection.noteId.toLowerCase(),
+            requestId: selection.requestId.toLowerCase() });
         const after = guard();
         return after === null ? outcome : unavailableLookup(after);
       },

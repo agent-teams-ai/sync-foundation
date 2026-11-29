@@ -42,7 +42,10 @@ export const createFreshNotesTestStore: CreateFreshNotesTestStore = async (bindi
       cleaning ??= (async () => {
         if (!db.closed) { await db.close(); }
         await rm(directory, { recursive: true, force: true });
-      })();
+      })().catch((error: unknown) => {
+        cleaning = undefined;
+        throw error;
+      });
       return cleaning;
     },
   };

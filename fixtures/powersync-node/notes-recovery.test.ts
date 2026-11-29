@@ -149,7 +149,8 @@ await test("full local receipt completes the original without credentials while 
     const pending = await pendingOriginal(database);
     retained = receiptFor(pending.original);
     await notes.saveDraft({ noteId, title: "D2 newer", expectedDraftRevision: 1 });
-    assert.deepEqual(await notes.resolveCommandOutcome(selection), { kind: "settled", receipt: retained });
+    assert.deepEqual(await notes.resolveCommandOutcome({ noteId: noteId.toUpperCase(),
+      requestId: selection.requestId.toUpperCase() }), { kind: "settled", receipt: retained });
     assert.deepEqual((await pendingOriginal(database)).bytes, pending.bytes, "read-only result check never completes the queue");
     closed = true;
     await recovery.refreshAuthority();

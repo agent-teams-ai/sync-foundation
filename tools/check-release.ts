@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkReleaseCandidate } from "@agent-teams/release-checks";
 import type { ExpectedInputs, InputBinding, PermittedChange, PlannedRelease } from "@agent-teams/release-checks";
@@ -220,7 +220,7 @@ try {
   if (output !== undefined) {
     const destination = resolve(output);
     const fromSource = relative(workspace, destination);
-    assert.ok(fromSource === ".qualification" || fromSource === ".." || fromSource.startsWith("../") || isAbsolute(fromSource),
+    assert.ok(fromSource === ".qualification" || fromSource === ".." || fromSource.startsWith(".." + sep) || isAbsolute(fromSource),
       "retain evidence in the existing ignored qualification directory or outside the source checkout");
     await mkdir(destination, { recursive: true });
     assert.equal(await realpath(destination), destination, "evidence directory must not redirect into source files");

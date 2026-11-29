@@ -28,7 +28,9 @@ export function parseLease(value: unknown, account: BrowserAccount, target: stri
 }
 
 export function cachedLease(account: BrowserAccount, target: string): CachedLease {
-  const raw = localStorage.getItem(leaseKey(account));
+  let raw: string | null;
+  try { raw = localStorage.getItem(leaseKey(account)); }
+  catch { throw new BrowserFailure("browser.cached-scope-unavailable"); }
   if (raw === null) { throw new BrowserFailure("browser.cached-scope-unavailable"); }
   let value: unknown;
   try { value = JSON.parse(raw); } catch { throw new BrowserFailure("browser.cached-scope-unavailable"); }
