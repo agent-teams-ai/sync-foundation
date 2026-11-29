@@ -44,6 +44,7 @@ function controls(document: Document) {
     resolve: element(document, "resolve-conflict", HTMLButtonElement),
     export: element(document, "export-draft", HTMLButtonElement),
     useSaved: element(document, "use-saved-draft", HTMLButtonElement),
+    discard: element(document, "discard-close", HTMLButtonElement),
     message: element(document, "message", HTMLElement),
     draftStatus: element(document, "draft-status", HTMLElement),
     exportResult: element(document, "export-result", HTMLElement),
@@ -90,6 +91,7 @@ class BrowserUi {
   private busy = false;
   private dirty = false;
   private stale = false;
+  private blocked = false;
   private editorText = "";
   private editingRevision = 0;
 
@@ -109,6 +111,7 @@ class BrowserUi {
     this.ui.export.disabled = true;
     this.ui.resolve.hidden = true;
     this.ui.useSaved.hidden = true;
+    this.ui.discard.hidden = !(this.dirty && this.blocked);
     this.ui.exportResult.hidden = true;
     this.ui.exportResult.textContent = "";
     this.ui.draftStatus.textContent = "Open a workspace and select a note.";
@@ -118,6 +121,7 @@ class BrowserUi {
   }
 
   private unavailable(reason: NoteReason) {
+    if (this.dirty) { this.blocked = true; }
     if (reason.code === "notes.storage-unavailable" && this.host.state().accessAllowed) {
       // A rejected write/read does not erase the user's still-authorized buffer.
       this.ui.title.value = this.editorText;
@@ -132,6 +136,7 @@ class BrowserUi {
       this.resetVisible();
       this.ui.draftStatus.textContent = "Protected workspace data is unavailable.";
     }
+    this.ui.discard.hidden = !(this.dirty && this.blocked);
     this.ui.message.textContent = noteMessages[reason.code];
   }
 
@@ -144,6 +149,7 @@ class BrowserUi {
     this.ui.export.disabled = !latest.actions.includes("export");
     this.ui.resolve.hidden = !latest.actions.includes("review-conflict");
     this.ui.useSaved.hidden = !this.stale || latest.draft === null;
+    this.ui.discard.hidden = !(this.dirty && this.blocked);
     if (!this.dirty) {
       this.editingRevision = latest.draft?.revision ?? 0;
       this.editorText = initialText(latest);
@@ -191,6 +197,7 @@ class BrowserUi {
     this.selected = state.noteId;
     this.dirty = false;
     this.stale = false;
+    this.blocked = false;
     this.editGeneration++;
     this.editorText = "";
     this.editingRevision = 0;
@@ -212,6 +219,8 @@ class BrowserUi {
     const result = await active.saveDraft({ noteId: id, title: this.editorText, expectedDraftRevision: this.editingRevision });
     if (stamp !== this.generation) { return false; }
     if (result.kind === "refused") {
+      this.blocked = true;
+      this.ui.discard.hidden = !this.dirty;
       if (result.reason.code === "notes.stale-draft") {
         this.stale = true;
         const value = await active.read(id);
@@ -222,6 +231,7 @@ class BrowserUi {
       return false;
     }
     this.stale = false;
+    this.blocked = false;
     this.dirty = edited !== this.editGeneration;
     this.editingRevision = result.revision;
     const value = await active.read(id);
@@ -305,9 +315,22 @@ class BrowserUi {
     if (value.value.draft === null) { this.ui.message.textContent = "No saved draft is currently available."; return; }
     this.dirty = false;
     this.stale = false;
+    this.blocked = false;
     this.editGeneration++;
     this.render(value);
     this.ui.message.textContent = "Loaded the saved draft after your explicit choice.";
+  }
+
+  private async discardAndClose() {
+    // This explicit UI choice drops only the unsaved editor buffer.
+    // Saved drafts and native pending commands are never deleted.
+    this.editorText = "";
+    this.dirty = false;
+    this.stale = false;
+    this.blocked = false;
+    this.editGeneration++;
+    this.resetVisible();
+    await this.host.close();
   }
 
   private bindActions() {
@@ -343,6 +366,7 @@ class BrowserUi {
     click("resolve-conflict", () => this.resolve());
     click("export-draft", () => this.exportDraft());
     click("use-saved-draft", () => this.useSavedDraft());
+    click("discard-close", () => this.discardAndClose());
     click("check-update", () => this.host.checkForUpdate());
     click("apply-update", async () => { if (await this.save()) { await this.host.applyUpdate(); } });
   }

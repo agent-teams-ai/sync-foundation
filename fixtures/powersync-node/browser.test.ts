@@ -283,6 +283,7 @@ async function settlementJourney(scenario: BrowserScenario, original: QueuedComm
 
 async function accessJourney(scenario: BrowserScenario) {
   let page = scenario.page;
+  await page.getByLabel("Title", { exact: true }).fill("unsaved text before expiry");
   scenario.authority.setSessionAccess(scenario.ownerSession, { allowed: true, expiresAt: Date.now() + 5_000 });
   await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.refreshCredentials(session), scenario.ownerSession);
   await page.evaluate(() => { (globalThis as BrowserGlobal).syncFixture.advanceClock(6_000); });
@@ -292,8 +293,12 @@ async function accessJourney(scenario: BrowserScenario) {
   assert.deepEqual(await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client().exportDraft(id), scenario.noteId),
     { kind: "refused", reason: { code: "notes.access-expired" } });
   assert.equal(await page.getByLabel("Title", { exact: true }).inputValue(), "");
+  await page.locator("#discard-close").waitFor({ state: "visible" });
+  await press(page, "discard-close");
+  assert.equal(await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.state().account), null);
   scenario.ownerSession = scenario.authority.rotateSession("owner");
-  await page.evaluate((session) => (globalThis as BrowserGlobal).syncFixture.refreshCredentials(session), scenario.ownerSession);
+  await page.getByLabel("Test session").fill(scenario.ownerSession);
+  await press(page, "open-account");
   assert.equal((await view(page, scenario.noteId)).draft?.title, "v2 draft after recovery");
   const mismatch = await page.evaluate(async (session) => {
     try { await (globalThis as BrowserGlobal).syncFixture.refreshCredentials(session); return false; }
@@ -345,7 +350,7 @@ async function accessJourney(scenario: BrowserScenario) {
   await waitReceipt(page, admitted.requestId, "committed");
   await waitProjection(page, scenario.noteId, 5);
   await drained(page);
-  scenario.completed.push("timed expiry, same-actor credential rotation, upload403 invalidation and denied cold reopen");
+  scenario.completed.push("timed expiry, explicit editor discard, same-actor rotation, upload403 invalidation and denied cold reopen");
 }
 
 async function isolationJourney(scenario: BrowserScenario) {
