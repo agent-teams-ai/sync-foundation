@@ -17,9 +17,10 @@ The D6/D7 predecessor is verified main
    create another runtime package or require a speculative new release.
 2. Prepare the required [organization standard](https://github.com/agent-teams-ai/.github/pull/503)
    and [exact graph adapter](https://github.com/agent-teams-ai/.github/pull/507).
-   Both exact trees are independently reviewed and normal CI passes. Their ordinary
+   The initial exact trees were independently reviewed and passed normal CI. Their ordinary
    central merge is blocked by the existing required admission source's mismatch
    with the current protection profile; the SDK task does not alter that protection.
+   Current source revisions, checks and live delivery readbacks are retained in issue #8.
    Keep Sync on its already admitted Foundation 4.0.3 / FMS 0.4.4 / Stack 0.4.0
    tuple and immutable caller. These provide the authored Library mechanisms.
    The optional 4.2.1 / 0.4.7 upgrade waits for actual central admission.
@@ -84,9 +85,12 @@ Read-only investigation of central PR #507 run
 [46731617174](https://github.com/agent-teams-ai/.github/actions/runs/46731617174/job/142944242488)
 found that immutable v4 passed source preflight, frozen installation, strict
 compile, focused checks and full native central checks, then refused the live
-protection profile at final binding (`Required main scope drift`). The actual
-profile has an additional explicit main selector, an update restriction and an
+protection profile at final binding (`Required main scope drift`). That dated readback
+contained an additional explicit main selector, an update restriction and an
 owner actor in always mode; the immutable source admits the predecessor profile.
+Later live settings can change independently of this historical failure. Issue #8
+records the current readback, required GitHub approvals and exact delivery state;
+do not infer current settings from this archived run.
 Changing only the first comparison or rerunning it cannot qualify the current
 profile. The existing V14 transition is finite authority for its own PR/canaries,
 not permission to admit these SDK PRs. No protection, bypass, frozen source or
