@@ -22,6 +22,8 @@
   "toolingFiles": [
     "tools/check-feature-modules.ts",
     "tools/check-packed.ts",
+    "tools/check-release.ts",
+    "tools/release-observation.ts",
     "tools/module-profile.ts"
   ],
   "derivedFrom": [

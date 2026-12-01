@@ -1,8 +1,10 @@
-import type { CommonPowerSyncDatabase } from "@powersync/common";
+import type { CommonPowerSyncDatabase, Transaction } from "@powersync/common";
 import { commandSchemaVersion, maximumPendingCommands, reserveNoteAdmission } from "./notes.ts";
 import { inspectNoteQueue, isRevision, readAdmission, readDraft, readProjection, readSubmission } from "./notes-client.storage.ts";
 import type { NotesReader, SubmissionRecord } from "./notes-client.storage.ts";
 import type { DraftAdmission, NoteReason } from "./notes-client.contracts.ts";
+import type { NotesRecoveryFeature, RecordedNoteRename } from "./notes-recovery.contracts.ts";
+import { NotesRecoveryFailure, recoveryRestrictionFailure } from "./notes-recovery.failure.ts";
 
 interface ConflictResolution {
   readonly requestId: string;
@@ -14,6 +16,56 @@ interface NoteDraftAdmission {
   readonly noteId: string;
   readonly draftRevision: number;
   readonly resolution?: ConflictResolution;
+  readonly recovery?: NotesRecoveryFeature;
+}
+
+interface AdmissionWrite {
+  readonly original: RecordedNoteRename;
+  readonly draftRevision: number;
+  readonly order: number;
+  readonly resolutionOf: string | null;
+}
+
+function assertAdmissionCurrent(
+  input: NoteDraftAdmission, guard: () => NoteReason | null, original: RecordedNoteRename,
+): void {
+  const denied = guard();
+  if (denied?.code === "notes.access-expired" || denied?.code === "notes.scope-closed") {
+    throw new NotesRecoveryFailure({ kind: "unavailable", reason: denied });
+  }
+  const scope = input.recovery?.current();
+  if (scope?.admission.kind === "held") { throw recoveryRestrictionFailure(scope.admission.reason); }
+  if (original.format !== "bounded-v2" || scope === undefined) { return; }
+  if (original.command.recovery.validUntil <= scope.evaluatedAt) {
+    throw new NotesRecoveryFailure({ kind: "held", reason: {
+      code: "notes.command-validity-expired", validUntil: original.command.recovery.validUntil,
+    } });
+  }
+  if (scope.admission.window.incarnation !== original.command.recovery.incarnation) {
+    throw new NotesRecoveryFailure({ kind: "held", reason: { code: "notes.continuity-unconfirmed" } });
+  }
+}
+
+async function writeAdmission(tx: Transaction, value: AdmissionWrite): Promise<void> {
+  const { original } = value;
+  const { requestId, noteId, title, expectedRevision } = original.command;
+  await tx.execute(
+    "INSERT INTO receipts (id, status, note_id, draft_revision, submitted_title, expected_revision, resolution_of, admission_order, recovery_command) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [requestId, "pending-or-unknown", noteId, value.draftRevision, title, expectedRevision, value.resolutionOf, value.order,
+      original.format === "legacy" ? null : JSON.stringify(original)]);
+  await tx.execute(
+    "INSERT INTO command_intents (id, schema_version, note_id, expected_revision, title, recovery_incarnation, valid_until) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [requestId, original.format === "legacy" ? commandSchemaVersion : 2, noteId, expectedRevision, title,
+      original.format === "bounded-v2" ? original.command.recovery.incarnation : null,
+      original.format === "bounded-v2" ? original.command.recovery.validUntil : null]);
+}
+
+function newRecordedCommand(input: NoteDraftAdmission, expectedRevision: number, title: string): RecordedNoteRename {
+  const scope = input.recovery?.current();
+  if (scope?.admission.kind === "held") { throw recoveryRestrictionFailure(scope.admission.reason); }
+  const command = { requestId: globalThis.crypto.randomUUID(), noteId: input.noteId, expectedRevision, title };
+  return scope?.admission.kind === "open"
+    ? { format: "bounded-v2", command: { ...command, recovery: scope.admission.window } } : { format: "legacy", command };
 }
 
 async function expectedNoteRevision(
@@ -43,7 +95,7 @@ export async function admitNoteDraft(
   const release = reserveNoteAdmission(database);
   if (release === null) { return { kind: "refused", reason: { code: "notes.admission-busy" } }; }
   try {
-    const queue = await inspectNoteQueue(database, noteId);
+    const queue = await inspectNoteQueue(database, noteId, input.recovery !== undefined);
     return await database.writeTransaction(async (tx): Promise<DraftAdmission> => {
       const denied = guard();
       if (denied !== null) { return { kind: "refused", reason: denied }; }
@@ -75,14 +127,12 @@ export async function admitNoteDraft(
       if (order === null || !isRevision(order.value)) { throw new Error("Invalid note admission ordering"); }
       const beforeWrite = guard();
       if (beforeWrite !== null) { return { kind: "refused", reason: beforeWrite }; }
-      const requestId = globalThis.crypto.randomUUID();
-      await tx.execute(
-        "INSERT INTO receipts (id, status, note_id, draft_revision, submitted_title, expected_revision, resolution_of, admission_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [requestId, "pending-or-unknown", noteId, draftRevision, draft.title, expectedRevision, resolution?.requestId ?? null, order.value]);
-      await tx.execute(
-        "INSERT INTO command_intents (id, schema_version, note_id, expected_revision, title) VALUES (?, ?, ?, ?, ?)",
-        [requestId, commandSchemaVersion, noteId, expectedRevision, draft.title]);
-      return { kind: "admitted", requestId, repeated: false };
+      const original = newRecordedCommand(input, expectedRevision, draft.title);
+      await writeAdmission(tx, { original, draftRevision, order: order.value, resolutionOf: resolution?.requestId ?? null });
+      // Throw inside the transaction if access, scope or the immutable cutoff changed
+      // while native writes awaited; both receipt and queue entry roll back.
+      assertAdmissionCurrent(input, guard, original);
+      return { kind: "admitted", requestId: original.command.requestId, repeated: false };
     });
   } finally {
     release();

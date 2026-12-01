@@ -12,6 +12,7 @@ import { buildBrowserReference, serveBrowserReference } from "./browser-build.ts
 import type { BrowserContext, Page } from "playwright";
 import { closeRecoveryJourney, exported, press, queueBytes } from "./browser-recovery.test-support.ts";
 import type { BrowserGlobal, QueuedCommand } from "./browser-recovery.test-support.ts";
+import { browserRetentionJourney } from "./browser-retention.test-support.ts";
 
 interface BrowserResources {
   readonly cleanup: (() => Promise<void>)[];
@@ -170,6 +171,7 @@ async function updateJourney(scenario: BrowserScenario, original: QueuedCommand)
     noteId: scenario.noteId, title: "saved before version update",
     draftRevision: 4, baseRevision: 1, annotation: null,
   });
+
   assert.equal(await queueBytes(page), original.bytes);
   if (scenario.output !== undefined) {
     await mkdir(scenario.output, { recursive: true });
@@ -515,3 +517,6 @@ await test("production Chromium app preserves offline work across process restar
       }, null, 2) + "\n");
     }
   });
+
+await test("bounded recovery Host preserves original work and explicit recovery UX without claiming restored replication",
+  { timeout: 600_000 }, browserRetentionJourney);

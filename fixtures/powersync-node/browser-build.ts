@@ -12,6 +12,8 @@ const maximumPrecacheBytes = 24 * 1024 * 1024;
 
 export interface BrowserBuildEvidence {
   readonly version: 1 | 2;
+  readonly profile: "legacy" | "retention";
+  readonly targetId: string;
   readonly files: Readonly<Record<string, { readonly sha256: string; readonly bytes: number }>>;
   readonly precache: readonly { readonly url: string; readonly revision: string | null }[];
   readonly precacheSha256: string;
@@ -35,14 +37,22 @@ async function buildFiles(directory: string, prefix = ""): Promise<Record<string
 }
 
 /** Workbox owns asset precaching; native PowerSync owns command retries. */
-export async function buildBrowserReference(outDir: string, version: 1 | 2): Promise<BrowserBuildEvidence> {
+export async function buildBrowserReference(outDir: string, version: 1 | 2,
+  options: { readonly profile?: "legacy" | "retention"; readonly targetId?: string } = {},
+): Promise<BrowserBuildEvidence> {
+  const profile = options.profile ?? "legacy";
+  const targetId = options.targetId ?? "sync-reference-target";
   let precache: { url: string; revision: string | null }[] = [];
   await build({
     configFile: false,
     root: source,
     publicDir: false,
     logLevel: "warn",
-    define: { syncReferenceBuildVersion: String(version) },
+    define: {
+      syncReferenceBuildVersion: String(version),
+      syncReferenceTargetId: JSON.stringify(targetId),
+      syncReferenceRetentionEnabled: String(profile === "retention"),
+    },
     worker: { format: "es" },
     build: {
       outDir,
@@ -90,6 +100,8 @@ export async function buildBrowserReference(outDir: string, version: 1 | 2): Pro
   assert.ok(precache.every((entry) => entry.url !== "credentials" && entry.url !== "rename"));
   return {
     version,
+    profile,
+    targetId,
     files,
     precache,
     precacheSha256: createHash("sha256").update(JSON.stringify(precache)).digest("hex"),
@@ -108,7 +120,7 @@ export async function serveBrowserReference(outDir: string, api: string) {
     preview: {
       host: "127.0.0.1", port: 4173, strictPort: true,
       headers: { "Cache-Control": "no-store" },
-      proxy: { "/credentials": api, "/rename": api },
+      proxy: { "/credentials": api, "/rename": api, "/notes/recovery": api },
     },
   });
   return {

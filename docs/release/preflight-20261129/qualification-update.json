@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "evidenceClassification": "Baseline inventory retained; reviewed source and resulting main independently qualified with identical SDK archive bytes. Proposed public-release metadata is not yet qualified.",
+  "priorBaseline": "2c20ef502bd2fd8685700581b9e854171b80718d",
+  "reviewedSource": "5f600c81f8f34f8ac8b68017e5d0455d52c210ad",
+  "reviewedSourceRun": "https://github.com/agent-teams-ai/sync-foundation/actions/runs/46253711640",
+  "reviewedSourceQualification": "passed; source and downloaded artifact independently verified by root",
+  "artifactId": 15307530362,
+  "artifactZipSha256": "03cad5d4ea2a3fb646b326af8c8b35d3ae6ac4b7af6b13c42ed1275755069041",
+  "sdkArchiveSha256": "b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c",
+  "mergedMain": "1c26fae5b8bd5872e60faf433131d0a479a1068e",
+  "mainRun": "https://github.com/agent-teams-ai/sync-foundation/actions/runs/46254120033",
+  "mainRunState": "completed: success; downloaded source-bound main artifact independently verified",
+  "finalReleaseCandidate": false,
+  "resultingMainVerified": {
+    "sourceRevision": "1c26fae5b8bd5872e60faf433131d0a479a1068e",
+    "runId": 46254120033,
+    "runUrl": "https://github.com/agent-teams-ai/sync-foundation/actions/runs/46254120033",
+    "conclusion": "success",
+    "admission": "success",
+    "artifactId": 15307336371,
+    "artifactZipSha256": "6c7af8fef69511d4a3e9d6eaf993ab506c53bc41088516d88974d8f2304143f1",
+    "archiveSha256": "b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c",
+    "verification": "Independent download, ZIP digest, source-bound installed-host receipt, three cold Chromium restarts and all seven completed journey segments."
+  },
+  "d6QualifiedSource": {
+    "sourceRevision": "90c6e6df05e8cc643830d69fca2342d91a777fed",
+    "runId": 46271062683,
+    "conclusion": "success",
+    "admission": "success",
+    "artifactId": 15314461189,
+    "artifactZipSha256": "b031d182ea5c3c1236acb9a0ad8e738536e2b3c01a8ed09ab076397efdc3556f",
+    "archiveSha256": "b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c",
+    "sdkSpdxArtifactId": 15313959386,
+    "sourceSpdxArtifactId": 15314525731,
+    "resultingMainState": "pending; requalify subsequent review fixes and verify resulting main after merge"
+  }
+}

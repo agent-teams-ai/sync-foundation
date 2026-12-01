@@ -9,6 +9,12 @@ web reference. Its [plan](../plans/offline-client-contracts-plan.md) and
 Current-source execution and independent review remain required; the earlier
 profile's successful runs do not qualify the new implementation.
 
+[PR #6](https://github.com/agent-teams-ai/sync-foundation/pull/6) adds the explicit
+[D6 owner recovery profile](../plans/offline-retention-recovery-plan.md) and
+private release preparation. Its source contracts were committed before the
+dependent implementation. The PR5 evidence remains evidence of that delivered
+profile; D6 requires its own current-source execution and independent review.
+
 This profile qualifies an embedded library and disposable Hosts. Product adoption,
 production operations and [public npm release](https://github.com/agent-teams-ai/sync-foundation/issues/2)
 are separate milestones. Read current exact-head CI results before claiming a
@@ -27,7 +33,8 @@ Foundation dependency enters the portable package.
 | `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, Notes durable draft/admission/access journeys, independent SQLite Template authoring and finite LMU join |
 | `pnpm test:packed` | One SDK archive, isolated installation, unchanged registry graph, strict installed fixture compilation and the same native journeys |
 | `pnpm test:packed:services` | The same installed SDK with actual PostgreSQL/PowerSync and Chromium |
-| `pnpm check` | Complete static/native route plus installed PostgreSQL/PowerSync and Chromium journeys |
+| `pnpm test:release` | Official Changesets status/version on actual private package inputs, independent full candidate readback and an unplanned-export rejection; no publication |
+| `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then private release qualification |
 | `pnpm test:replication` / `pnpm test:browser` | Direct fixture diagnostic routes; the full gate runs these against the installed archive |
 
 The full gate requires the disposable services in `fixtures/powersync-node/compose.yaml`,
@@ -68,6 +75,7 @@ it does not extend qualification to uninstalled URLs or arbitrary migrations.
 | Browser account switch | Two account stores in one browser partition keep projections, receipts and pending queues separate; only the original account uploads its retained intent |
 | Cached access | Known expiry/revocation blocks read/watch/export and authoring; a receiver 401/403 also invalidates the persisted lease, including failed opening; transport failure alone does not invent a revocation |
 | Installed web startup and update | Whole-process offline restart loads precached shell/worker/WASM; the actual prompted v1-to-v2 build transition preserves the saved draft and original pending identity |
+| Failed native closure | A real public PowerSync closing listener rejects; the old scope stays sealed, explicit UI retry releases the database, and offline reopen preserves the exact draft and queued command |
 | Independent reuse | The note and separately authored template Hosts import the same installed SDK public exports; real GM admission rejects missing providers and incompatible contract revisions |
 | Finite replacement | New calls select B while A remains retained; A's continuation stays on A and its stale write is refused; B settles the same queue once; exact-instance cleanup preserves B and borrowed durable state |
 
@@ -78,11 +86,97 @@ note Host alone are not the independent-library-consumer evidence.
 Notes admits eight live drafts and eight pending commands. Its settled
 admission/receipt mappings are retained without a production retention bound;
 those two capacity limits must not be described as bounded lifetime storage.
-Template admits one mutable draft and eight retained creations. The reference
-profile does not qualify physical quota exhaustion, eviction recovery,
-long-offline retention, server restore or a production identity provider.
+Template admits one mutable draft and eight retained creations. The legacy
+reference profile does not qualify physical quota exhaustion, eviction recovery,
+long-offline retention, server restore or a production identity provider. D6's
+separate gate below has a narrower, explicit restore claim.
 Unknown remote revocation cannot immediately revoke a disconnected copy.
 Protected recovery uses the Host's current known access decision.
+
+## Bounded owner retention and restore gate
+
+The [real restore journey](../../fixtures/powersync-node/retention-restore.test.ts)
+runs within `test:replication` against the installed SDK. It creates two isolated
+databases in the pinned PostgreSQL service, obtains the actual fixture schema
+with `pg_dump`, and restores a genuine custom-format engine archive with
+`pg_restore`. It does not copy rows to simulate restore. The original owner and
+pool stop before the same Target opens on the restored store.
+
+- A real accepted command loses its HTTP response while its immutable native
+  queue entry and a newer draft remain saved.
+- Original validity ends at D. Full result disclosure ends at R even before GC;
+  the compact fingerprint remains until G. Changing an old deadline conflicts
+  while its guard exists; the exact expired original cannot create a new effect
+  after collection. A distinct command can use a renewed window.
+- Restored history omits the accepted command. A new incarnation starts with
+  admission closed, while the clock is still before the original D. Both client
+  and direct receiver attempts preserve the unknown head without a fresh effect.
+  Authorized D3 drafting and export remain usable.
+- A separate authentic receipt survives the snapshot and is readable under
+  closed admission. Its fully bound local copy can complete the original head
+  without bearer or network. Sticky hold survives the empty FIFO and reopen.
+- Cold-open admission within a consistent last-known window uses unchanged
+  metadata without owner queries. Current denial removes protected read/export
+  while preserving saved queue bytes.
+
+`retention-restore.json` binds actual PG server/tool versions, snapshot digest,
+D/R/G, source revision and asserted outcomes. `notes-before-command.dump` is the
+matching disposable TEST snapshot. A's production-built Chromium journey uses
+an actual fresh profile, isolated owner and explicit historical projection setup.
+Legacy service/PWA journeys retain real replication qualification. A additionally
+injects a real SQLite read-only failure: unsaved hold prevents graceful closure;
+after storage repair an explicit close retry persists it before reopening.
+
+D6 does not qualify restored PowerSync replication, projection rebootstrap,
+independent continuity authority, automatic unknown-effect reconciliation,
+production retention/IAM, physical quota exhaustion, full-machine backup or
+hostile local storage. Forced process loss while every write of a new hold is
+rejected is separate from the tested graceful-close guarantee.
+
+## Private release preparation gate
+
+The [release qualification Host](../../tools/check-release.ts) uses the official
+Changesets CLI and public Release Checks package. It copies the actual three
+private manifests and native workspace inputs into isolated disposable Git,
+captures the plan before versioning, then independently observes candidate paths,
+manifests and modes. A deliberately added SDK export must be rejected against the
+unchanged expectation. Changelog content has a separate owner check.
+
+`release-qualification.json` binds source bytes, engine files, plan and positive
+and negative results. CI requires a clean checkout at the declared source SHA;
+local dirty evidence says so. Separate SPDX subjects cover the exact qualified
+SDK archive and source/build inputs. Inspect actual artifacts and workflow
+duration before claiming success. This gate does not select a public name,
+license, source exposure or publication.
+
+## Executed D6 source record
+
+Runtime source `4b5a9840808a287b22cd060a1e3ac9d7c9974afe` passed
+[full run 46266366712](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46266366712),
+including all static gates, portable settlement, source and installed native
+30/30 each, actual PostgreSQL/PowerSync plus restore 2/2, and Chromium 2/2 with
+no skipped tests. The legacy browser completed three whole-process restarts;
+the bounded recovery profile completed two. Official Changesets/Release Checks
+passed the clean-source positive and same-input unplanned-export rejection.
+
+The [private qualification artifact 15312507520](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46266366712/artifacts/15312507520)
+was downloaded with ZIP SHA-256
+`a65b62bfaf8166f9bfe191232985f6dd71332445c0275468cae9d3d4401fd8c5`.
+Its installed receipt records the unchanged 4,510-byte SDK archive digest
+`b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c`.
+Restore evidence records actual PG server/dump/restore 18.7 and a 4,425-byte
+custom archive with SHA-256
+`6049a3c93f24ccbcf4d5f69e7b04630caa2a869a50d2b364d4c085c0c9003924`.
+
+Artifact inspection found that the first SDK SPDX described only its directory,
+without the npm component. A separate workflow correction enables the official
+installed-package cataloger for this exact archive and asserts actual package
+identity against its manifest. The source/build SPDX remains a separate subject.
+The earlier successful action alone is not a completed SDK inventory claim.
+Read the final [PR #6 delivery record](https://github.com/agent-teams-ai/sync-foundation/pull/6)
+for the corrected exact-head artifacts, normal merge and resulting-main result.
+
+## Installed artifact evidence
 
 `tools/check-packed.ts` creates one SDK archive, checks its installed `dist`
 bytes, rejects checkout symlinks/source leakage, and compares every unchanged
@@ -149,6 +243,23 @@ remain historical baseline evidence. Read the exact current run before claiming
 a successful qualification; installing the caller or committing a test does not
 establish its execution result. After normal merge, verify the resulting main
 commit and its own complete qualification artifact.
+
+PR #5 completed that delivery on 2026-11-29. The independently reviewed source
+`5f600c81f8f34f8ac8b68017e5d0455d52c210ad` merged normally as
+`1c26fae5b8bd5872e60faf433131d0a479a1068e`, with the same tree and verified owner
+attribution. [Resulting-main run 46254120033](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46254120033)
+passed full qualification and repository admission. Its source and installed
+native journeys each passed 22 tests, alongside portable settlement, actual
+PostgreSQL/PowerSync and production Chromium. Chromium completed seven connected
+segments and three whole-process offline restarts, including failed-close retry.
+
+The [retained main artifact 15307336371](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46254120033/artifacts/15307336371)
+was independently downloaded and checked. ZIP SHA-256 is
+`6c7af8fef69511d4a3e9d6eaf993ab506c53bc41088516d88974d8f2304143f1`;
+the contained SDK archive SHA-256 is
+`b731b9a90c149e2e049c79eeaf32411971aa0e4be7c47b12c99f900efc2c2e4c`.
+Its installed-host receipt identifies that exact main commit. This is a delivered
+baseline; later changes require their own qualification and artifact binding.
 
 The checker's `configured_not_qualified` result means configuration recognition.
 Central registration, managed Docs admission, required-check enforcement,

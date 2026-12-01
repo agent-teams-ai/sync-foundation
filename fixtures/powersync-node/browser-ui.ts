@@ -1,7 +1,8 @@
 import type { BrowserAccount, BrowserFixture, BrowserIssue, BrowserState } from "./browser-contracts.ts";
 import type { NoteRead, NoteReason, NotesClient, NoteView } from "./notes-client.contracts.ts";
+import type { NoteOutcomeLookup, NoteRecoveryRestrictionReason, NoteRecoverySelection } from "./notes-recovery.contracts.ts";
 
-const noteMessages: Record<NoteReason["code"], string> = {
+const noteMessages: Record<NoteReason["code"] | NoteRecoveryRestrictionReason["code"], string> = {
   "notes.stale-draft": "A newer draft is saved. Review it below. Choose Use saved draft to replace your current text.",
   "notes.pending-command": "An earlier draft is pending. You can keep saving your next edit locally.",
   "notes.admission-busy": "A local submission is being saved. Wait for its result before trying again.",
@@ -15,6 +16,19 @@ const noteMessages: Record<NoteReason["code"], string> = {
   "notes.projection-unavailable": "This note has not been observed locally. Connect to load it first.",
   "notes.draft-missing": "Save a draft before sending or exporting it.",
   "notes.conflict-changed": "The conflict or server version changed. Review the latest state before resolving it.",
+  "notes.continuity-unconfirmed": "Owner continuity is unconfirmed. Keep your draft or export it; sending is paused.",
+  "notes.legacy-command-unqualified": "This older submission has no qualified recovery window. Check its original result.",
+  "notes.command-validity-expired": "The original sending window has ended. Check the original result; your draft is retained.",
+  "notes.original-result-expired": "The owner's full original result is no longer available. The submission remains unconfirmed.",
+  "notes.recovery-transport-unavailable": "The owner could not be reached. The original submission and your draft are retained.",
+  "notes.recovery-storage-unavailable": "Recovery information could not be read or saved. Sending remains paused.",
+  "notes.recovery-contract-unavailable": "This owner does not provide the required recovery contract.",
+  "notes.credentials-unavailable": "Refresh access online to contact the owner. Permitted local drafts remain available.",
+  "notes.request-fingerprint-conflict": "The returned original identity does not match. No queued command was completed.",
+  "notes.invalid-command-window": "The command's original validity information cannot be used. No new deadline was substituted.",
+  "notes.recovery-selection-changed": "The selected submission changed. Review it before trying again.",
+  "notes.recovery-not-head": "Another submission is first in the queue. This action did not advance it.",
+  "notes.recovery-busy": "An owned sending action is still finishing. Wait before trying again.",
 };
 
 const hostMessages: Record<BrowserIssue, string> = {
@@ -46,7 +60,10 @@ function controls(document: Document) {
     export: element(document, "export-draft", HTMLButtonElement),
     useSaved: element(document, "use-saved-draft", HTMLButtonElement),
     discard: element(document, "discard-close", HTMLButtonElement),
+    checkOriginal: element(document, "check-original", HTMLButtonElement),
+    resumeOriginal: element(document, "resume-original", HTMLButtonElement),
     message: element(document, "message", HTMLElement),
+    originalOutcome: element(document, "original-outcome", HTMLElement),
     draftStatus: element(document, "draft-status", HTMLElement),
     exportResult: element(document, "export-result", HTMLElement),
     savedDraft: element(document, "saved-draft", HTMLElement),
@@ -55,13 +72,27 @@ function controls(document: Document) {
   };
 }
 
-function submissionText(value: NoteView["submission"]): string {
+function submissionText(view: NoteView): string {
+  const value = view.submission;
   if (value === null) { return "Nothing submitted"; }
+  let status: string;
   switch (value.state) {
-    case "pending-or-unknown": return "Pending or awaiting confirmation";
-    case "committed": return value.observation === "observed" ? "Accepted and observed" : "Accepted; waiting for observation";
-    case "conflict": return "Conflict · your input is retained";
-    case "denied": return "Denied · review current access";
+    case "pending-or-unknown": status = "Pending or awaiting confirmation"; break;
+    case "committed": status = value.observation === "observed" && view.scopeRecovery?.projectionContinuity !== "unconfirmed"
+      ? "Accepted and observed" : "Accepted; current projection not confirmed"; break;
+    case "conflict": status = "Conflict · your input is retained"; break;
+    case "denied": status = "Denied · review current access"; break;
+  }
+  return status + " · original text: " + value.title;
+}
+
+function originalOutcomeText(outcome: NoteOutcomeLookup): string {
+  switch (outcome.kind) {
+    case "settled": return "Original result found: " + outcome.receipt.result.status + ". Checking did not complete the queue.";
+    case "not-seen": return "No result is currently recorded within the stated coverage. This does not prove that no effect occurred.";
+    case "expired": return noteMessages["notes.original-result-expired"];
+    case "continuity-unconfirmed": return noteMessages["notes.continuity-unconfirmed"];
+    case "unknown": case "unavailable": case "refused": return noteMessages[outcome.reason.code];
   }
 }
 
@@ -97,6 +128,7 @@ class BrowserUi {
   private blocked = false;
   private editorText = "";
   private editingRevision = 0;
+  private recoverySelection: NoteRecoverySelection | null = null;
 
   constructor(host: BrowserFixture, document: Document) {
     this.host = host;
@@ -106,7 +138,13 @@ class BrowserUi {
     host.subscribe((state) => { this.renderHost(state); });
   }
 
+  private clearOriginalOutcome() {
+    this.ui.originalOutcome.textContent = "";
+    this.ui.originalOutcome.hidden = true;
+  }
+
   private resetVisible() {
+    this.clearOriginalOutcome();
     this.ui.title.value = "";
     this.ui.title.disabled = true;
     this.ui.save.disabled = true;
@@ -114,6 +152,9 @@ class BrowserUi {
     this.ui.export.disabled = true;
     this.ui.resolve.hidden = true;
     this.ui.useSaved.hidden = true;
+    this.ui.checkOriginal.hidden = true;
+    this.ui.resumeOriginal.hidden = true;
+    this.recoverySelection = null;
     this.ui.discard.hidden = !(this.dirty && this.blocked);
     this.ui.exportResult.hidden = true;
     this.ui.exportResult.textContent = "";
@@ -143,6 +184,16 @@ class BrowserUi {
     this.ui.message.textContent = noteMessages[reason.code];
   }
 
+  private renderRecovery(latest: NoteView) {
+    const nextRecovery = latest.commandRecovery === null ? null
+      : { noteId: latest.noteId, requestId: latest.commandRecovery.requestId };
+    if (nextRecovery?.noteId !== this.recoverySelection?.noteId ||
+        nextRecovery?.requestId !== this.recoverySelection?.requestId) { this.clearOriginalOutcome(); }
+    this.recoverySelection = nextRecovery;
+    this.ui.checkOriginal.hidden = latest.commandRecovery?.actions.includes("check-original-outcome") !== true;
+    this.ui.resumeOriginal.hidden = latest.commandRecovery?.actions.includes("resume-original-submission") !== true;
+  }
+
   private render(value: NoteRead) {
     if (value.kind === "unavailable") { this.unavailable(value.reason); return; }
     const latest = value.value;
@@ -152,6 +203,7 @@ class BrowserUi {
     this.ui.export.disabled = !latest.actions.includes("export");
     this.ui.resolve.hidden = !latest.actions.includes("review-conflict");
     this.ui.useSaved.hidden = !this.stale || latest.draft === null;
+    this.renderRecovery(latest);
     this.ui.discard.hidden = !(this.dirty && this.blocked);
     if (!this.dirty) {
       this.editingRevision = latest.draft?.revision ?? 0;
@@ -162,9 +214,10 @@ class BrowserUi {
       ? "No local draft yet." : "Saved locally · draft " + String(latest.draft.revision);
     this.ui.savedDraft.textContent = latest.draft === null ? "No saved draft"
       : latest.draft.title + " · draft " + String(latest.draft.revision);
-    this.ui.submission.textContent = submissionText(latest.submission);
+    this.ui.submission.textContent = submissionText(latest);
     this.ui.server.textContent = latest.projection === null ? "Not observed"
-      : latest.projection.title + " · revision " + String(latest.projection.revision);
+      : (latest.scopeRecovery?.projectionContinuity === "unconfirmed" ? "Cached; continuity unconfirmed · " : "") +
+        latest.projection.title + " · revision " + String(latest.projection.revision);
     this.ui.message.textContent = latest.reason === null ? "" : noteMessages[latest.reason.code];
   }
 
@@ -173,6 +226,15 @@ class BrowserUi {
     element(this.document, "offline-status", HTMLElement).textContent = state.assetsReady && state.account !== null && state.accessAllowed
       ? "Ready to reopen offline" : state.assetsReady ? "Offline resources ready" : "Preparing offline resources…";
     element(this.document, "connection-status", HTMLElement).textContent = connectionText(state);
+    const recovery = element(this.document, "recovery-status", HTMLElement);
+    recovery.hidden = state.scopeRecovery === null || !state.accessAllowed;
+    recovery.textContent = state.scopeRecovery?.admission.kind === "held"
+      ? noteMessages[state.scopeRecovery.admission.reason.code]
+      : state.scopeRecovery?.admission.basis === "last-known"
+        ? "Local sending eligibility uses the saved window. Current owner continuity has not been verified."
+        : "Sending eligibility is bounded by the owner's checked window; each effect is checked again.";
+    element(this.document, "connect", HTMLButtonElement).textContent = state.scopeRecovery?.admission.kind === "held"
+      ? "Refresh access / check owner" : "Connect / refresh";
     element(this.document, "apply-update", HTMLButtonElement).hidden = !state.updateAvailable;
     element(this.document, "update-status", HTMLElement).textContent = state.updateAvailable
       ? "An update is ready. Saved drafts and pending work will stay on this device."
@@ -258,6 +320,7 @@ class BrowserUi {
 
   private action(work: () => Promise<void>) {
     if (this.busy) { this.ui.message.textContent = "Wait for the current action to finish."; return; }
+    this.clearOriginalOutcome();
     this.busy = true;
     this.document.body.setAttribute("aria-busy", "true");
     void work().catch(() => {
@@ -317,6 +380,28 @@ class BrowserUi {
       : "Draft export is ready to copy. It contains no credentials or executable command.";
   }
 
+  private async recoverOriginal(resume: boolean) {
+    const active = this.client;
+    const selection = this.recoverySelection;
+    const stamp = this.generation;
+    if (active === undefined || selection === null) { return; }
+    if (resume) {
+      const result = await this.host.resumeOriginalSubmission(selection);
+      if (stamp !== this.generation || !this.host.state().accessAllowed) { return; }
+      this.ui.message.textContent = result.kind === "completed"
+        ? "The original submission has a verified result and its queued entry is complete. Recovery restrictions still apply."
+        : noteMessages[result.reason.code];
+    } else {
+      const result = await active.resolveCommandOutcome(selection);
+      if (stamp !== this.generation || !this.host.state().accessAllowed) { return; }
+      if (this.recoverySelection?.noteId !== selection.noteId ||
+          this.recoverySelection.requestId !== selection.requestId) { return; }
+      // Keep this explicit, read-only result separate from live note observations.
+      this.ui.originalOutcome.textContent = originalOutcomeText(result);
+      this.ui.originalOutcome.hidden = false;
+    }
+  }
+
   private async useSavedDraft() {
     const active = this.client;
     const id = this.selected;
@@ -367,11 +452,14 @@ class BrowserUi {
     click("open-cached", () => this.openAccount(true));
     click("select-note", async () => {
       const id = this.ui.noteId.value;
-      if (await this.save()) { this.host.selectNote(id); }
+      if (await this.save()) { this.host.selectNote(id.length === 0 ? null : id); }
     });
     click("connect", async () => {
       if (this.ui.session.value.length > 0) { await this.host.refreshCredentials(this.ui.session.value); this.ui.session.value = ""; }
-      await this.host.connect();
+      const result = await this.host.connect();
+      this.ui.message.textContent = result.kind === "started" ? "Connection requested; its status is shown above."
+        : result.kind === "recovery-only" ? "Access checked. Sending and replication remain paused for recovery."
+          : noteMessages[result.reason.code];
     });
     click("disconnect", () => this.host.disconnect());
     click("close", async () => {
@@ -383,6 +471,8 @@ class BrowserUi {
     click("send-draft", () => this.send());
     click("resolve-conflict", () => this.resolve());
     click("export-draft", () => this.exportDraft());
+    click("check-original", () => this.recoverOriginal(false));
+    click("resume-original", () => this.recoverOriginal(true));
     click("use-saved-draft", () => this.useSavedDraft());
     click("discard-close", () => this.discardAndClose());
     click("check-update", () => this.host.checkForUpdate());

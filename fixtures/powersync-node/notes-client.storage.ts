@@ -90,7 +90,7 @@ export async function readAdmission(
   return row.id;
 }
 
-export async function inspectNoteQueue(database: CommonPowerSyncDatabase, noteId: string) {
+export async function inspectNoteQueue(database: CommonPowerSyncDatabase, noteId: string, recovery = false) {
   const stats = await database.getUploadQueueStats();
   const batch = await database.getCrudBatch(maximumPendingCommands);
   let reason: NoteReason | null = null;
@@ -100,7 +100,8 @@ export async function inspectNoteQueue(database: CommonPowerSyncDatabase, noteId
       reason = { code: "notes.invalid-input" };
     } else {
       const storedVersion: unknown = first.opData.schema_version;
-      if (storedVersion !== undefined && storedVersion !== null && storedVersion !== commandSchemaVersion) {
+      if (storedVersion !== undefined && storedVersion !== null && storedVersion !== commandSchemaVersion &&
+          !(recovery && storedVersion === 2)) {
         reason = { code: "notes.unsupported-version" };
       }
     }

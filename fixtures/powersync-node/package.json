@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test offline.test.ts notes-client.test.ts template.test.ts lmu.test.ts recovery.test.ts",
-    "test:replication": "node --test replication.test.ts",
+    "test": "node --test offline.test.ts notes-client.test.ts template.test.ts lmu.test.ts recovery.test.ts authority-recovery.test.ts notes-recovery.test.ts",
+    "test:replication": "node --test replication.test.ts retention-restore.test.ts",
     "test:browser": "node --test browser.test.ts"
   },
   "dependencies": {

@@ -1,3 +1,5 @@
+import type { NoteRecoveryRestrictionReason, NotesOutcomeRecovery, NotesRecoveryViewFields } from "./notes-recovery.contracts.ts";
+
 /** Reference feature contracts; these are not Sync Foundation package exports. */
 export type NoteAction = "read" | "edit" | "submit" | "review-conflict" | "export";
 
@@ -14,10 +16,11 @@ export type NoteReason =
   | { readonly code: "notes.invalid-input" }
   | { readonly code: "notes.projection-unavailable" }
   | { readonly code: "notes.draft-missing" }
-  | { readonly code: "notes.conflict-changed" };
+  | { readonly code: "notes.conflict-changed" }
+  | NoteRecoveryRestrictionReason;
 
 /** A missing projection is unobserved data, not proof of deletion. */
-export interface NoteView {
+export interface NoteView extends NotesRecoveryViewFields {
   readonly noteId: string;
   readonly projection: { readonly title: string; readonly revision: number } | null;
   readonly draft: {
@@ -52,7 +55,7 @@ export type DraftAdmission =
   | { readonly kind: "admitted"; readonly requestId: string; readonly repeated: boolean }
   | { readonly kind: "refused"; readonly reason: NoteReason };
 
-export interface NotesClient {
+export interface NotesClient extends NotesOutcomeRecovery {
   readonly read: (noteId: string) => Promise<NoteRead>;
   readonly watch: (noteId: string, changed: (value: NoteRead) => void) => { readonly close: () => Promise<void> };
   readonly saveDraft: (input: {

@@ -44,6 +44,44 @@ jobs:
           SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: pnpm check
+      - name: Stage the exact qualified SDK archive for its SBOM
+        run: |
+          set -euo pipefail
+          jq -er '.archiveSha256 + "  .qualification/sync-foundation.tgz"' .qualification/installed-hosts.json | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/sync-release-inventory"
+          tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory" --no-same-owner --no-same-permissions
+          printf '%s\n' 'select-catalogers:' '  - +javascript-package-cataloger' > "$RUNNER_TEMP/sync-sdk-syft.yaml"
+      - name: Inventory the exact private SDK archive
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/sync-release-inventory/package
+          config: ${{ runner.temp }}/sync-sdk-syft.yaml
+          output-file: ${{ runner.temp }}/sync-sdk.spdx.json
+          format: spdx-json
+          syft-version: v1.57.2
+          artifact-name: sync-sdk-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+          dependency-snapshot: false
+          upload-release-assets: false
+      - name: Verify the SDK SPDX contains its actual npm component
+        run: |
+          jq -e --slurpfile manifest "$RUNNER_TEMP/sync-release-inventory/package/package.json" '
+            ($manifest[0] | "pkg:npm/" + (.name | split("/") | map(@uri) | join("/")) + "@" + (.version | @uri)) as $purl
+            | [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl"))] as $components
+            | ($components | length) == 1
+              and $components[0].name == $manifest[0].name
+              and $components[0].versionInfo == $manifest[0].version
+              and any($components[0].externalRefs[]?; .referenceType == "purl" and .referenceLocator == $purl)
+          ' "$RUNNER_TEMP/sync-sdk.spdx.json"
+          jq -c '{spdxVersion, creationInfo, packages: [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl")) | {name, versionInfo, externalRefs}]}' "$RUNNER_TEMP/sync-sdk.spdx.json"
+      - name: Inventory source and qualification build inputs separately
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          syft-version: v1.57.2
+          artifact-name: sync-source-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
+          dependency-snapshot: false
+          upload-release-assets: false
       - name: Retain the qualified private artifact and input receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

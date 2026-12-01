@@ -44,9 +44,14 @@ drafts, while retained settled receipt/admission history is not bounded by that
 limit. Template independently owns a create-only contract, one mutable draft and
 eight retained creations. Neither feature API is a universal SDK domain model.
 
-New native command payloads store schema version 1. The only supported legacy
-shape has the same validated fields with an absent/null version; actual saved
-legacy SQLite data is reopened and uploaded by the new schema in the test.
+The original qualification profile stores native command schema version 1. Its
+supported legacy shape has the same validated fields with an absent/null
+version; actual saved legacy SQLite data is reopened and uploaded in that
+profile. The explicitly selected bounded recovery profile stores command format
+2 with an immutable original deadline and authority incarnation. It preserves a
+legacy command unchanged and holds it unless a matching retained full receipt
+can settle the original outcome; refresh never fabricates missing provenance.
+Command format and saved-draft format are separate compatibility boundaries.
 Unknown future versions remain in the original native queue with their draft,
 without an authority call, receipt or completion. This is one explicit saved
 command compatibility rule, not a general migration framework.
@@ -74,6 +79,25 @@ The Host fences closing/opening and credential generations. Known expiry or
 receiver denial blocks protected facade access across reopen; a failed network
 request alone does not revoke a still-valid cached lease. TEST credentials are
 memory-only, and the cached scope/expiry record is a cooperative local policy.
+
+The bounded recovery profile adds actual receipt-retention and restore journeys
+to `test:replication`: two disposable PostgreSQL databases, a real `pg_dump`
+archive taken before a lost-acknowledgement command, and restoration into a
+closed-admission authority with a new incarnation. It checks original command
+expiry, separate full-result and reuse-guard horizons, receipt-only completion,
+retained unknown FIFO custody and newer drafts. No copied rows substitute for
+the database restore. Its isolated projection seed uses the public test Host
+boundary; it does not establish restored PowerSync stream continuity.
+
+The bounded Chromium journey uses a separate fresh persistent profile and real
+cold restarts. It checks retained drafts and pending commands, explicit Check
+and Resume, current HTTP denial, generation fencing, and sticky hold with an
+empty FIFO. A real SQLite `query_only` failure prevents hold persistence and
+graceful close; the Host retains its database and failed cleanup until storage
+repair and explicit Retry closing succeed. The original profile still runs its
+full PowerSync stream, installed-shell and saved-draft update journey. These
+profiles have distinct assertions and neither certifies production IAM,
+independent authority continuity or automatic replay after restore.
 
 Process termination is distinct from power loss and disk corruption. Eviction
 recovery, hostile device owners, mobile and multiple-tab writers are outside the
