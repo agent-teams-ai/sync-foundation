@@ -3,20 +3,11 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { eventually } from "./replication.test-support.ts";
 import { test } from "node:test";
 import { Pool } from "pg";
 import { connector, enqueue, openClient } from "./client.ts";
 import { startAuthority } from "./authority.ts";
-
-async function eventually(predicate: () => Promise<boolean>, label: string) {
-  const end = Date.now() + 90_000;
-  while (Date.now() < end) {
-    if (await predicate()) { return; }
-    await sleep(250);
-  }
-  throw new Error(`Timed out: ${label}`);
-}
 
 await test("offline device reopens, retries lost commit acknowledgement and converges with second replica", { timeout: 300_000 }, async () => {
   const key = process.env.PS_CLIENT_AUTH_KEY;

@@ -3,21 +3,17 @@ import { randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { concurrentEditorJourney, destructiveStorageJourney } from "./browser-multi-device.test-support.ts";
+import { drained, launch, openPage, ready, saveTitle, view, waitProjection, waitReceipt } from "./browser-flow.test-support.ts";
+import type { BrowserResources } from "./browser-flow.test-support.ts";
 import { test } from "node:test";
 import { Pool } from "pg";
-import { chromium } from "playwright";
 import { startAuthority } from "./authority.ts";
 import { buildBrowserReference, serveBrowserReference } from "./browser-build.ts";
 import type { BrowserContext, Page } from "playwright";
 import { closeRecoveryJourney, exported, press, queueBytes } from "./browser-recovery.test-support.ts";
 import type { BrowserGlobal, QueuedCommand } from "./browser-recovery.test-support.ts";
 import { browserRetentionJourney } from "./browser-retention.test-support.ts";
-
-interface BrowserResources {
-  readonly cleanup: (() => Promise<void>)[];
-  readonly pageErrors: string[];
-}
 
 interface BrowserScenario extends BrowserResources {
   readonly pool: Pool;
@@ -35,63 +31,6 @@ interface BrowserScenario extends BrowserResources {
   page: Page;
   ownerSession: string;
   restarts: number;
-}
-
-async function eventually(predicate: () => Promise<boolean>, label: string) {
-  const deadline = Date.now() + 90_000;
-  while (Date.now() < deadline) {
-    if (await predicate()) { return; }
-    await sleep(250);
-  }
-  throw new Error("Timed out: " + label);
-}
-
-async function launch(resources: BrowserResources, profile: string, offline: boolean) {
-  const context = await chromium.launchPersistentContext(profile, { headless: true, offline });
-  resources.cleanup.push(() => context.close());
-  return context;
-}
-
-async function ready(page: Page) {
-  await page.waitForFunction(() => "syncFixture" in globalThis);
-  await page.evaluate(() => (globalThis as BrowserGlobal).syncFixture.ready);
-}
-
-async function openPage(context: BrowserContext, resources: BrowserResources, url: string) {
-  const page = context.pages()[0] ?? await context.newPage();
-  page.on("pageerror", (failure) => { resources.pageErrors.push(failure.message); });
-  await page.goto(url);
-  await ready(page);
-  return page;
-}
-
-async function view(page: Page, noteId: string) {
-  const result = await page.evaluate((id) => (globalThis as BrowserGlobal).syncFixture.client().read(id), noteId);
-  assert.equal(result.kind, "available");
-  return result.value;
-}
-
-async function saveTitle(page: Page, title: string) {
-  await page.getByLabel("Title", { exact: true }).fill(title);
-  await press(page, "save-draft");
-  assert.ok((await page.locator("#saved-draft").innerText()).startsWith(title + " · draft "));
-}
-
-async function waitProjection(page: Page, noteId: string, revision: number) {
-  await eventually(async () => page.evaluate(async (expected) =>
-    (await (globalThis as BrowserGlobal).syncFixture.notes()).some((row) =>
-      row.id === expected.noteId && row.revision === expected.revision), { noteId, revision }), "observed note revision");
-}
-
-async function waitReceipt(page: Page, requestId: string, status: string) {
-  await eventually(async () => page.evaluate(async (expected) =>
-    (await (globalThis as BrowserGlobal).syncFixture.receipts()).some((row) =>
-      row.id === expected.requestId && row.status === expected.status), { requestId, status }), "native terminal receipt");
-}
-
-async function drained(page: Page) {
-  await eventually(async () => page.evaluate(async () =>
-    !(await (globalThis as BrowserGlobal).syncFixture.pending())), "native upload queue completion");
 }
 
 async function restartOffline(scenario: BrowserScenario) {
@@ -505,6 +444,8 @@ await test("production Chromium app preserves offline work across process restar
     t.diagnostic(scenario.completed.at(-1) ?? "current access");
     await isolationJourney(scenario);
     await inspectCacheAndSecrets(scenario);
+    await concurrentEditorJourney(t, scenario);
+    await destructiveStorageJourney(t, scenario);
     assert.deepEqual(resources.pageErrors, [], "no unhandled browser application errors");
     assert.equal(scenario.restarts, 3);
     if (scenario.output !== undefined) {
