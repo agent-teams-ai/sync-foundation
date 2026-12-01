@@ -11,7 +11,8 @@
   },
   "architectureDocument": "docs/architecture/module-adoption.md",
   "decisionRecords": [
-    "docs/decisions/0001-command-upload-sdk-candidate.md"
+    "docs/decisions/0001-command-upload-sdk-candidate.md",
+    "docs/decisions/0003-local-authority-and-sdk-engineering.md"
   ],
   "productionRoots": [
     "packages"
@@ -27,6 +28,35 @@
     "sourcePolicy": "architecture/foundation/source-dependencies.yaml"
   },
   "modules": [
+    {
+      "id": "sync-contracts",
+      "role": "platform",
+      "root": "packages/sync-contracts",
+      "sourceRoot": "packages/sync-contracts/src",
+      "testRoots": [],
+      "testFeaturesRoot": "packages/sync-contracts/tests/features",
+      "features": [
+        {
+          "id": "command-upload",
+          "root": "packages/sync-contracts/src/features/command-upload",
+          "layers": [
+            {
+              "role": "contracts",
+              "root": "packages/sync-contracts/src/features/command-upload/contracts"
+            }
+          ]
+        }
+      ],
+      "surfaces": {
+        "public": [
+          "packages/sync-contracts/src/features/command-upload/contracts/upload.ts"
+        ]
+      },
+      "moduleAssembly": [
+        "packages/sync-contracts/src/index.ts"
+      ],
+      "generatedRoots": []
+    },
     {
       "id": "sync-foundation",
       "role": "platform",

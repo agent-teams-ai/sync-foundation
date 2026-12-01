@@ -1,6 +1,10 @@
 # SDK design — easy consumption and cross-language readiness
 
-Status: proposed, owner-requested research and design, 2026-11-27.
+Status: historical research and design, 2026-11-27. The maintained authoring route
+is now [Universal SDK adoption](universal-sdk.md), under the required organization
+standard. [ADR-0003](../decisions/0003-local-authority-and-sdk-engineering.md) records
+the accepted 2026-12-01 local topology and migration decision. The illustrative
+APIs and estimates below remain design history unless the adoption record says otherwise.
 This is a companion to the [initial plan](../plans/initial-implementation-plan.md)
 and [first relational profile](../architecture/first-relational-profile.md).
 No new SDK generator, wire contract, package name, language runtime or

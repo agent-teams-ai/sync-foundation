@@ -14,7 +14,8 @@
     "@powersync/common": "2.5.0",
     "better-sqlite3": "13.2.0",
     "pg": "8.23.1",
-    "jose": "6.2.18"
+    "jose": "6.2.18",
+    "@agent-teams/sync-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

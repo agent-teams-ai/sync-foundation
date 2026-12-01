@@ -43,18 +43,20 @@ jobs:
         env:
           SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: pnpm check
-      - name: Stage the exact qualified SDK archive for its SBOM
+        run: pnpm sdk:check
+      - name: Stage both exact qualified SDK archives for their SBOM
         run: |
           set -euo pipefail
           jq -er '.archiveSha256 + "  .qualification/sync-foundation.tgz"' .qualification/installed-hosts.json | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/sync-release-inventory"
-          tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory" --no-same-owner --no-same-permissions
+          jq -er '.contractsArchiveSha256 + "  .qualification/sync-contracts.tgz"' .qualification/installed-hosts.json | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/sync-release-inventory/implementation" "$RUNNER_TEMP/sync-release-inventory/contracts"
+          tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory/implementation" --no-same-owner --no-same-permissions
+          tar -xzf .qualification/sync-contracts.tgz --directory "$RUNNER_TEMP/sync-release-inventory/contracts" --no-same-owner --no-same-permissions
           printf '%s\n' 'select-catalogers:' '  - +javascript-package-cataloger' > "$RUNNER_TEMP/sync-sdk-syft.yaml"
-      - name: Inventory the exact private SDK archive
+      - name: Inventory the exact private SDK artifacts
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          path: ${{ runner.temp }}/sync-release-inventory/package
+          path: ${{ runner.temp }}/sync-release-inventory
           config: ${{ runner.temp }}/sync-sdk-syft.yaml
           output-file: ${{ runner.temp }}/sync-sdk.spdx.json
           format: spdx-json
@@ -62,15 +64,16 @@ jobs:
           artifact-name: sync-sdk-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
           dependency-snapshot: false
           upload-release-assets: false
-      - name: Verify the SDK SPDX contains its actual npm component
+      - name: Verify the SDK SPDX contains both actual npm components
         run: |
-          jq -e --slurpfile manifest "$RUNNER_TEMP/sync-release-inventory/package/package.json" '
-            ($manifest[0] | "pkg:npm/" + (.name | split("/") | map(@uri) | join("/")) + "@" + (.version | @uri)) as $purl
-            | [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl"))] as $components
-            | ($components | length) == 1
-              and $components[0].name == $manifest[0].name
-              and $components[0].versionInfo == $manifest[0].version
-              and any($components[0].externalRefs[]?; .referenceType == "purl" and .referenceLocator == $purl)
+          jq -e --slurpfile implementation "$RUNNER_TEMP/sync-release-inventory/implementation/package/package.json" \
+            --slurpfile contracts "$RUNNER_TEMP/sync-release-inventory/contracts/package/package.json" '
+            [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl"))] as $components
+            | ($components | length) == 2
+              and all(($implementation + $contracts)[]; . as $manifest
+                | ($manifest | "pkg:npm/" + (.name | split("/") | map(@uri) | join("/")) + "@" + (.version | @uri)) as $purl
+                | any($components[]; .name == $manifest.name and .versionInfo == $manifest.version
+                    and any(.externalRefs[]?; .referenceType == "purl" and .referenceLocator == $purl)))
           ' "$RUNNER_TEMP/sync-sdk.spdx.json"
           jq -c '{spdxVersion, creationInfo, packages: [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl")) | {name, versionInfo, externalRefs}]}' "$RUNNER_TEMP/sync-sdk.spdx.json"
       - name: Inventory source and qualification build inputs separately

@@ -48,3 +48,10 @@ try {
 }
 await assert.rejects(import("@powersync/common"), { code: "ERR_MODULE_NOT_FOUND" });
 await assert.rejects(import("@get-modular/assembly"), { code: "ERR_MODULE_NOT_FOUND" });
+assert.throws(() => import.meta.resolve("@agent-teams/sync-foundation/dist/index.js"),
+  { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+assert.throws(() => import.meta.resolve("@agent-teams/sync-foundation/src/index.ts"),
+  { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+assert.throws(() => import.meta.resolve("@agent-teams/sync-contracts/dist/index.js"),
+  { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+assert.throws(() => import.meta.resolve("@agent-teams/engineering-foundation"), { code: "ERR_MODULE_NOT_FOUND" });

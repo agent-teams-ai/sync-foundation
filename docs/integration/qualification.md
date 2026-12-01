@@ -163,7 +163,7 @@ without an export.
 ## Private release preparation gate
 
 The [release qualification Host](../../tools/check-release.ts) uses the official
-Changesets CLI and public Release Checks package. It copies the actual three
+Changesets CLI and public Release Checks package. It copies the actual four
 private manifests and native workspace inputs into isolated disposable Git,
 captures the plan before versioning, then independently observes candidate paths,
 manifests and modes. A deliberately added SDK export must be rejected against the
@@ -172,7 +172,7 @@ unchanged expectation. Changelog content has a separate owner check.
 `release-qualification.json` binds source bytes, engine files, plan and positive
 and negative results. CI requires a clean checkout at the declared source SHA;
 local dirty evidence says so. Separate SPDX subjects cover the exact qualified
-SDK archive and source/build inputs. Inspect actual artifacts and workflow
+SDK artifacts (contract and implementation) and source/build inputs. Inspect actual artifacts and workflow
 duration before claiming success. This gate does not select a public name,
 license, source exposure or publication.
 
@@ -205,20 +205,25 @@ for the corrected exact-head artifacts, normal merge and resulting-main result.
 
 ## Installed artifact evidence
 
-`tools/check-packed.ts` creates one SDK archive, checks its installed `dist`
+`tools/check-packed.ts` creates contract and implementation archives, checks their installed `dist`
 bytes, rejects checkout symlinks/source leakage, and compares every unchanged
-registry lock record and non-SDK importer edge. Only the SDK workspace edge
-becomes the exact file artifact. Native pnpm may fetch missing registry metadata
-while deriving that edge; the complete unchanged graph must still compare equal.
+registry lock record and non-SDK importer edge. The two SDK workspace edges
+become the exact file artifacts; one explicit contract override resolves the
+unpublished dependency between them. Native pnpm may fetch missing registry metadata
+while deriving those edges; the complete unchanged graph must still compare equal.
 The resulting lock is frozen and its actual isolated installation is offline.
-The strictly checked `portable-consumer.ts` is copied alone into the minimal
+The guide's literal contract-only consumer is strictly compiled and run in a
+separate installation without the implementation, engines or tooling. Its actual
+package resolution rejects absent dependencies and private exports. The guide's
+implementation manifest and workspace override are also extracted verbatim.
+The strictly checked `portable-consumer.ts` is copied into that minimal
 portable installation. It performs a real file-backed local SQLite command
 and atomic receipt transaction, closes and reopens its store, and verifies both
 results. It also rejects PowerSync and Get Modular runtime imports when those
 optional adapters were not selected. This is service-independent local behavior,
 not a claim that the operating system denied every possible network operation.
 
-Successful hosted qualification retains the private archive and its SHA-256,
+Successful hosted qualification retains both private archives and their SHA-256,
 installed-file hashes and requested-profile receipt as an Actions artifact.
 The artifact is not an npm publication. Consumers must select its exact digest
 and remain within the reviewed profile; a moving branch is not an artifact pin.

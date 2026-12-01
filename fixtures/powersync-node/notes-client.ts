@@ -90,14 +90,20 @@ export function createNotesClient(
     exportDraft: (inputId) => exportNoteDraft(database, version, inputId, guard),
     close() {
       closed = true;
-      closing ??= (async () => {
+      if (closing !== null) { return closing; }
+      const attempt: Promise<void> = Promise.resolve().then(async () => {
         const cleanup = await Promise.allSettled([...subscriptions].map((subscription) => subscription.close()));
         await Promise.allSettled(writes);
         const failures: unknown[] = [];
         for (const result of cleanup) { if (result.status === "rejected") { failures.push(result.reason); } }
-        if (failures.length !== 0) { throw new AggregateError(failures, "Notes observation cleanup failed after local writes settled"); }
-      })();
-      return closing;
+        if (failures.length !== 0) { throw new AggregateError(failures, "Notes observation cleanup failed after tracked work settled"); }
+        return;
+      }).catch((error: unknown) => {
+        if (closing === attempt) { closing = null; }
+        throw error;
+      });
+      closing = attempt;
+      return attempt;
     },
   };
   return client;

@@ -190,9 +190,15 @@ custody, not a second queue or an unbounded history API.
 
 Construction captures a fixed principal, Target and data scope. Operations do
 not accept a new scope argument. A feature borrows its durable store; its close
-seals admission, waits only for local commits and stops its observation. The
-owning Host separately disconnects the uploader and closes its acquired store.
-An uncertain network result is retained, never equated to cancellation.
+seals admission, stops its observation and waits for its tracked operations.
+Notes tracks local writes and explicit original-outcome lookups; a lookup may
+still be waiting on the owner transport. This reference does not promise bounded
+close latency or physical cancellation of an unresponsive transport. It does
+not wait for the durable upload queue to drain. Failed observation disposers
+remain owned and sealed until an explicit close retry succeeds; successful
+disposers are not repeated. The owning Host separately disconnects the uploader
+and closes its acquired store after its dependent cleanup completes. An uncertain
+network result is retained, never equated to cancellation.
 
 An explicit owner access port returns allowed with a known expiry or denied,
 and notifies the feature when that decision changes. Notes normalizes known
