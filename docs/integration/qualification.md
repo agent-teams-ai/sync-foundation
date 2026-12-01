@@ -31,11 +31,12 @@ Foundation dependency enters the portable package.
 | --- | --- |
 | `pnpm check:static` | Tool metadata, dev-only/registry checks, FMS/CMS, source coverage, strict TypeScript, typed lint and full Foundation checks |
 | `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, Notes durable draft/admission/access journeys, independent SQLite Template authoring and finite LMU join |
-| `pnpm test:packed` | One SDK archive, isolated installation, unchanged registry graph, strict installed fixture compilation and the same native journeys |
+| `pnpm test:packed` | Independent contract and implementation archives, isolated installation, unchanged registry graph, strict installed fixture compilation and the same native journeys |
 | `pnpm test:packed:services` | The same installed SDK with actual PostgreSQL/PowerSync and Chromium |
 | `pnpm test:release` | Official Changesets status/version on actual private package inputs, independent full candidate readback and an unplanned-export rejection; no publication |
 | `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then private release qualification |
 | `pnpm test:replication` / `pnpm test:browser` | Direct fixture diagnostic routes; the full gate runs these against the installed archive |
+| `node tools/check-packed.ts --direct-no-wan` | Installed direct owner journey inside Linux network isolation; requires the exact Unix-socket PostgreSQL and environment prepared by the workflow |
 
 The full gate requires the disposable services in `fixtures/powersync-node/compose.yaml`,
 the exact service image and test JWT key configured by
@@ -159,6 +160,43 @@ claims. No real product, production IAM, automatic physical storage eviction or 
 release is represented by the fixtures. The controlled origin quota and clear
 route is not a claim of device-disk exhaustion or recovery of erased data
 without an export.
+
+## D8 direct owner and cached reader reference
+
+The private `NotesReader` contract is shared by the existing cached feature and
+the direct PostgreSQL adapter. It covers reads and current-state observation;
+drafting, durable client queues and conflict UI remain with the owning feature.
+An owner result is `snapshot-at-read`, a cached result is
+`replication-unconfirmed`, and denied or failed access is explicitly unavailable.
+The direct watcher establishes LISTEN before its first authorized snapshot,
+treats NOTIFY as an invalidation hint and rechecks access after every database
+await. A lost listener requires explicit close/reopen; no reconnect scheduler or
+durable notification log is implied.
+
+Four additional real service journeys exercise owner reads and notifications,
+the public `settleUpload` path after a lost acknowledgement, shared cached/direct
+observation during disconnection and catch-up, access revocation while a SELECT
+is blocked by an actual PostgreSQL table lock, and cleanup retry/reentrancy using
+two acquired PostgreSQL connections. The original request is replayed unchanged
+and its existing transactional owner receipt is confirmed before completion.
+This is owner receipt custody, not an independently durable direct client.
+
+The workflow's separate `direct-local-no-wan` job starts the pinned PostgreSQL
+image with Docker networking disabled and only a mounted Unix socket. The packed
+runner installs the exact two archives into an independent Host before starting
+a fresh Node worker in a network namespace containing only loopback and no
+default route. The worker rejects PowerSync, SQLite and Foundation imports and
+runs the actual owner command/read/watch journey. Runtime WAN independence is
+tested after installation; downloading dependencies and native installation are
+separate. This Linux case does not qualify desktop installers or all operating
+systems.
+
+The separate artifact retains `linux-direct-no-wan.json`,
+`linux-network-isolation.json`, both archives and `installed-hosts.json` with
+`directNoWan: true`. The ordinary native artifact records
+`serviceAndChromium: true` and the four added service journeys. Each binds the
+exact tested source revision. Inspect both jobs and artifacts before claiming
+this source passed; merely adding the cases is not qualification.
 
 ## Private release preparation gate
 

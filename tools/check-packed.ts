@@ -12,8 +12,11 @@ interface Archive { readonly name: string; readonly root: string; readonly path:
 const fixturePath = "fixtures/powersync-node";
 const workspace = resolve(import.meta.dirname, "..");
 const storePath = execFileSync("pnpm", ["store", "path"], { cwd: workspace, encoding: "utf8" }).trim();
-const services = process.argv.slice(2);
-assert.ok(services.length === 0 || (services.length === 1 && services[0] === "--services"));
+const options = process.argv.slice(2);
+assert.ok(options.length === 0 || (options.length === 1 &&
+  (options[0] === "--services" || options[0] === "--direct-no-wan")));
+const services = options[0] === "--services";
+const directNoWan = options[0] === "--direct-no-wan";
 const sourceRevision = process.env.SYNC_QUALIFICATION_SOURCE_SHA;
 if (sourceRevision !== undefined) {
   assert.match(sourceRevision, /^[0-9a-f]{40}$/u);
@@ -88,6 +91,21 @@ async function fileDigests(directory: string, prefix = ""): Promise<Record<strin
 
 function run(directory: string, args: readonly string[]) {
   execFileSync("pnpm", args, { cwd: directory, stdio: "inherit" });
+}
+
+async function runDirectNoWan(fixture: string) {
+  const socket = process.env.SYNC_PG_SOCKET_DIR;
+  const output = process.env.SYNC_QUALIFICATION_OUTPUT;
+  assert.ok(socket !== undefined && isAbsolute(socket), "the isolated owner requires an explicit Unix socket");
+  assert.ok(output !== undefined && isAbsolute(output), "retain the isolated qualification evidence");
+  assert.ok(sourceRevision !== undefined, "the isolated journey requires its exact source revision");
+  await mkdir(output, { recursive: true });
+  execFileSync("sudo", [
+    "env", "PGHOST=" + socket, "SYNC_QUALIFICATION_NO_WAN=1",
+    "SYNC_QUALIFICATION_SOURCE_SHA=" + sourceRevision, "SYNC_QUALIFICATION_OUTPUT=" + output,
+    "unshare", "--net", "--", "bash", "-c", 'set -e; ip link set lo up; exec "$@"', "--",
+    process.execPath, "--test", "direct-no-wan.test.ts",
+  ], { cwd: fixture, stdio: "inherit" });
 }
 
 async function installedHosts(root: string, archives: readonly Archive[]) {
@@ -168,9 +186,12 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
   run(host, ["exec", "stack-toolchain", "doctor"]);
   run(host, ["exec", "stack-toolchain", "compile", "--project", fixturePath + "/tsconfig.json"]);
   run(fixture, ["test"]);
-  if (services.length === 1) {
+  if (services) {
     run(fixture, ["test:replication"]);
     run(fixture, ["test:browser"]);
+  }
+  if (directNoWan) {
+    await runDirectNoWan(fixture);
   }
   for (const archive of archives) { assert.deepEqual(await readFile(archive.path), archive.bytes); }
   const evidence = {
@@ -189,7 +210,8 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
     contractsArchiveBytes: contract.bytes.byteLength,
     contractsFiles: artifactFiles[contracts],
     contractOnlyConsumer: true,
-    serviceAndChromium: services.length === 1,
+    serviceAndChromium: services,
+    directNoWan,
   };
   const output = process.env.SYNC_QUALIFICATION_OUTPUT;
   if (output !== undefined) {

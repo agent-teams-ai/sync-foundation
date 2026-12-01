@@ -18,7 +18,7 @@ for actual commands, evidence and limits; source presence is not a passing run.
 The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
 by the native gates. The central bootstrap caller is pinned to an accepted
 immutable checker revision; the [qualification guide](docs/integration/qualification.md)
-and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/5/checks)
+and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/10/checks)
 distinguish configuration recognition from actual execution. No npm release or
 product adoption is claimed. Fully Local products retain their independent
 authority.

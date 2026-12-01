@@ -7,6 +7,60 @@ on:
 permissions:
   contents: read
 jobs:
+  direct-local-no-wan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.11.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.20.0"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - name: Start the actual owner PostgreSQL with no network interface
+        run: |
+          set -euo pipefail
+          socket="$RUNNER_TEMP/sync-direct-pg-socket"
+          mkdir -p "$socket"
+          chmod 777 "$socket"
+          printf 'SYNC_PG_SOCKET_DIR=%s\n' "$socket" >> "$GITHUB_ENV"
+          docker run --name sync-direct-pg --detach --network none \
+            -e POSTGRES_DB=fixture -e POSTGRES_USER=fixture -e POSTGRES_PASSWORD=fixture \
+            -v "$socket:/var/run/postgresql" \
+            -v "$PWD/fixtures/powersync-node/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" \
+            postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35 \
+            -c wal_level=logical -c 'listen_addresses='
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' sync-direct-pg)" = none
+          for i in $(seq 1 60); do
+            if docker exec sync-direct-pg sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -h /var/run/postgresql -U fixture -d fixture'; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Run the real owner journey inside a network namespace with only loopback
+        env:
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
+        run: |
+          set -euo pipefail
+          pnpm build
+          node tools/check-packed.ts --direct-no-wan
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sync-direct-no-wan-${{ github.event.pull_request.head.sha || github.sha }}
+          path: .qualification/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Direct PostgreSQL diagnostics and cleanup
+        if: always()
+        run: |
+          docker logs --tail=100 sync-direct-pg || true
+          docker rm --force sync-direct-pg || true
   native-sync:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

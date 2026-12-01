@@ -83,6 +83,17 @@ measured tasks. The work includes installation, credentials, schema evolution,
 access revocation, unknown results and shutdown; a PostgreSQL backend alone does
 not make complete PowerSync integration a 20-line task.
 
+The maintained direct reference revised the optimistic first range. Against the
+D7 baseline, its private read/watch contracts, adapters, access bridge and SQL
+invalidation add **406 lines and remove 1** across seven files. Its three real
+journey files add **562 lines**, and the isolated Linux job initially adds
+**53 lines** before artifact-retention integration. These counts include comments
+and blank lines, exclude the shared packed runner, and are not public SDK runtime
+growth. The direct profile still does not provide independent durable drafts or
+original-request custody, so 405 net lines is not an estimate for a complete
+offline authoring client. Use this actual observation when reassessing feature
+duplication instead of retaining the 100–250 range as an implementation promise.
+
 ## What the spike actually showed
 
 Exact research source `a1b3bac46a820621ee0f10eae61bc25d3d1cee70` passed
@@ -130,9 +141,18 @@ is universally simpler because a SELECT is faster.
 
 The direct reference is a current-state observer, not a durable ordered event
 feed. PostgreSQL NOTIFY is a wake-up hint; establish LISTEN before the first
-authorized snapshot, reread after notifications/reconnects, and fence late
-callbacks. Consumers that require durable replay need the owner's existing
+authorized snapshot, reread after notifications, and fence late callbacks. This
+reference reports listener failure as unavailable and requires the Host to close
+and reopen it for a fresh snapshot; it has no automatic reconnect manager.
+Consumers that require durable replay need the owner's existing
 event/receipt contract, not an invented guarantee on NOTIFY.
+
+The common private `NotesReader` surface reports owner snapshots as
+`snapshot-at-read` and cached projections as `replication-unconfirmed`. A missing
+cached projection is unobserved; an empty owner snapshot is scope-filtered absence.
+The direct adapter borrows the Host's pool for its fixed owner database and actor;
+it is not a browser PostgreSQL client or a multi-Target pool router. Commands and
+receipt confirmation still use the same existing owner and public `settleUpload`.
 
 Keep cleanup debt after failed unsubscribe and allow an explicit close retry.
 Seal admission synchronously, share concurrent closure, do not repeat successful

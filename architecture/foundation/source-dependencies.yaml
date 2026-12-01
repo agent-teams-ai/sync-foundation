@@ -186,7 +186,8 @@
           "node:timers/promises",
           "node:process",
           "node:url",
-          "node:child_process"
+          "node:child_process",
+          "node:module"
         ],
         "runtimeReferences": []
       }

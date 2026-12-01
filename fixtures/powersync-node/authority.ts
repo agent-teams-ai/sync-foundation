@@ -23,6 +23,8 @@ class AuthorityAccessDenied extends Error {
 }
 
 function createSessions() {
+  const listeners = new Map<string, Set<() => void>>();
+  const changed = (identity: string) => { for (const listener of listeners.get(identity) ?? []) { listener(); } };
   const session = randomUUID();
   const otherSession = randomUUID();
   const sessions = new Map<string, SessionAccess>([
@@ -41,15 +43,35 @@ function createSessions() {
       const previous = sessions.get(identity);
       if (previous === undefined) { throw new Error("Unknown fixture session"); }
       sessions.set(identity, { ...previous, ...access });
+      changed(identity);
     },
     rotateSession(account: "owner" | "other"): string {
       const actor = account === "owner" ? "fixture-owner" : "fixture-other";
       for (const [identity, access] of sessions) {
-        if (access.actor === actor) { sessions.set(identity, { ...access, allowed: false }); }
+        if (access.actor === actor) { sessions.set(identity, { ...access, allowed: false }); changed(identity); }
       }
       const identity = randomUUID();
       sessions.set(identity, { actor, allowed: true, expiresAt: Date.now() + 30 * 60_000 });
       return identity;
+    },
+    subscribe(identity: string, listener: () => void): () => void {
+      const entries = listeners.get(identity) ?? new Set<() => void>();
+      listeners.set(identity, entries);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const emit = () => {
+        clearTimeout(timer);
+        const access = sessions.get(identity);
+        if (access?.allowed === true && access.expiresAt > Date.now()) {
+          timer = setTimeout(emit, Math.min(access.expiresAt - Date.now(), 2_147_483_647));
+        }
+        listener();
+      };
+      entries.add(emit);
+      emit();
+      return () => { clearTimeout(timer); entries.delete(emit); if (entries.size === 0) { listeners.delete(identity); } };
+    },
+    close(): void {
+      for (const [identity, access] of sessions) { sessions.set(identity, { ...access, allowed: false }); changed(identity); }
     },
   };
 }
@@ -188,6 +210,16 @@ export async function startAuthority(
   let closing: Promise<void> | undefined;
   return {
     session: sessions.session, otherSession: sessions.otherSession,
+    readAccess(identity) {
+      const actorId = sessions.require(identity).actor;
+      return { actorId, targetId: state.targetId, access: {
+        current: () => {
+          try { return { kind: "allowed", expiresAt: sessions.require(identity).expiresAt }; }
+          catch { return { kind: "denied" }; }
+        },
+        subscribe: (changed) => sessions.subscribe(identity, changed),
+      } };
+    },
     attempts: state.attempts, incarnation: recovery?.incarnation ?? null,
     setSessionAccess: (identity, access) => { sessions.setSessionAccess(identity, access); },
     rotateSession: (account) => sessions.rotateSession(account),
@@ -196,6 +228,7 @@ export async function startAuthority(
     collectReceipts: () => collectAuthorityReceipts(pool, requireAuthorityRecovery(recovery)),
     loseNextAcknowledgement: () => { state.loseNextCommit = true; },
     close() {
+      sessions.close();
       recovery?.close();
       closing ??= new Promise<void>((resolve, reject) => {
         server.close((error) => { if (error === undefined) { resolve(); } else { reject(error); } });
