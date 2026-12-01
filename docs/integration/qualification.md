@@ -133,6 +133,33 @@ production retention/IAM, physical quota exhaustion, full-machine backup or
 hostile local storage. Forced process loss while every write of a new hold is
 rejected is separate from the tested graceful-close guarantee.
 
+## D7 reproducible reference flow extension
+
+[The D7 plan](../plans/offline-reference-flows-plan.md) adds independent offline
+editors and an observer, a saturated eight-command burst with cold reopen and
+bounded drain, an actual fresh scoped stream from restored PostgreSQL using a
+separate disposable pinned PowerSync service, two independent Chromium
+editors resolving a real conflict through the reference UI, and a separate
+Chromium origin quota/clear journey with actual OPFS refusal and explicit
+exported-draft recovery. The original D6
+unknown queue is not rebound; its exact custody and held state are checked
+again after the fresh projection converges. This qualifies a clean read-only
+projection bootstrap, not automatic continuation of old replicas or unknown
+commands after server restore. The original `restoredReplicationQualified: false`
+D6 receipt remains specific to its older held-store guarantee.
+
+The existing `test:replication` and `test:browser` scripts run the additions
+against the same packed artifact. Retain the separate scenario JSON receipts,
+including measured timings (not an SLA), source SHA and matching PG snapshot
+digest. The restored projection sidecar uses loopback port 18080 and isolated
+fixture-owned PG storage; it must stop before the associated databases are
+removed. A successful build alone does not qualify any of these flows. Inspect
+the exact D7 run and resulting-main artifacts before changing qualification
+claims. No real product, production IAM, automatic physical storage eviction or public
+release is represented by the fixtures. The controlled origin quota and clear
+route is not a claim of device-disk exhaustion or recovery of erased data
+without an export.
+
 ## Private release preparation gate
 
 The [release qualification Host](../../tools/check-release.ts) uses the official

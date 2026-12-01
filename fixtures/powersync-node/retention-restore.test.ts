@@ -19,6 +19,7 @@ import { createFreshNotesTestStore } from "./notes-recovery.test-support.ts";
 import type { NotesRecoveryBinding, NotesRecoveryClock, NotesRecoveryStoreOrigin, PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
 import type { NoteRecoverySelection, RecordedNoteRename } from "./notes-recovery.contracts.ts";
 import { createPgRestoreFixture } from "./pg-restore.test-support.ts";
+import { qualifyRestoredProjection } from "./restored-projection.test-support.ts";
 
 const policy = { maximumCommandValidityMs: 10, fullResultGraceMs: 10, maximumClockSkewMs: 2, recoveryGraceMs: 10 };
 
@@ -419,7 +420,7 @@ async function qualifyRetainedReceipt(
   assert.deepEqual((await original(q.database)).bytes, qOriginal.bytes);
 }
 
-await test("actual PG snapshot restore fences an unknown original and retains drafts and receipt-only recovery", { timeout: 180_000 }, async (t) => {
+await test("actual PG snapshot restore fences an unknown original and retains drafts and receipt-only recovery", { timeout: 300_000 }, async (t) => {
   const encodedKey = process.env.PS_CLIENT_AUTH_KEY;
   assert.ok(encodedKey !== undefined && encodedKey.length > 0, "Run the isolated service fixture");
   const cleanup: (() => Promise<void>)[] = [];
@@ -438,6 +439,13 @@ await test("actual PG snapshot restore fences an unknown original and retains dr
     const originals = await acceptOriginalsAndSnapshot(journey);
     const fresh = await qualifyRetentionBoundaries(journey, originals);
     const restored = await restoreOwnerAndHoldOriginal(journey, originals, fresh);
+    await qualifyRestoredProjection(t, setup, {
+      signingKey: journey.signingKey, snapshotSha256: originals.snapshotSha256,
+      authority: { recovery: { targetId: journey.binding.targetId, clock: journey.time.clock, policy } },
+    }, cleanup);
+    assert.deepEqual((await original(restored.q.database)).bytes, originals.qOriginal.bytes,
+      "fresh restored projection does not rebind or drain the original held queue");
+    assert.equal(restored.q.recovery.current().admission.kind, "held");
     await qualifyRetainedReceipt(journey, originals, restored);
     const { ownerA, snapshot, snapshotSha256 } = originals;
     const { ownerB } = restored;
