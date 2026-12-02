@@ -167,13 +167,25 @@ jobs:
           status="$(curl --silent --show-error --output registry.json --write-out '%{http_code}' "https://registry.npmjs.org/%40agent-teams%2Fsync-foundation/$RELEASE_VERSION")"
           case "$status" in
             200) [[ "$(jq -er .dist.integrity registry.json)" == "$integrity" ]] || exit 1; echo 'RELEASE_NEW_PUBLISH=false' >> "$GITHUB_ENV" ;;
-            404) npm publish ./sync-foundation.tgz --access public --provenance --ignore-scripts; echo 'RELEASE_NEW_PUBLISH=true' >> "$GITHUB_ENV" ;;
+            404)
+              [[ "${GITHUB_RUN_ATTEMPT:-1}" == 1 ]] || { echo 'Version absent on rerun; reconcile previous attempt before starting a new run' >&2; exit 1; }
+              npm publish ./sync-foundation.tgz --access public --provenance --ignore-scripts
+              echo 'RELEASE_NEW_PUBLISH=true' >> "$GITHUB_ENV" ;;
             *) echo "Registry read failed: HTTP $status" >&2; exit 1 ;;
           esac
-          observed="$(npm view "@agent-teams/sync-foundation@$RELEASE_VERSION" dist.integrity --json | jq -er .)"
-          [[ "$observed" == "$integrity" ]] || exit 1
-          predicate="$(npm view "@agent-teams/sync-foundation@$RELEASE_VERSION" dist.attestations.provenance.predicateType --json | jq -er .)"
-          [[ "$predicate" == 'https://slsa.dev/provenance/v1' ]] || exit 1
+          ready=false
+          for attempt in $(seq 1 36); do
+            echo "Observing npm publication ($attempt/36)"
+            if observed="$(npm view "@agent-teams/sync-foundation@$RELEASE_VERSION" dist.integrity --json 2>/dev/null | jq -er .)"; then
+              [[ "$observed" == "$integrity" ]] || exit 1
+              if predicate="$(npm view "@agent-teams/sync-foundation@$RELEASE_VERSION" dist.attestations.provenance.predicateType --json 2>/dev/null | jq -er .)" && [[ "$predicate" == 'https://slsa.dev/provenance/v1' ]]; then
+                ready=true
+                break
+              fi
+            fi
+            sleep 5
+          done
+          [[ "$ready" == true ]] || { echo 'npm version or provenance did not become visible; reconcile this version before retrying' >&2; exit 1; }
       - name: Verify installed package and signed provenance
         run: |
           set -euo pipefail

@@ -158,9 +158,19 @@ integrity = (
     """#!/bin/bash\nset -eu\nwhile [[ $# -gt 0 ]]; do if [[ "$1" == "--output" ]]; then out="$2"; shift 2; else shift; fi; done\nprintf '{"dist":{"integrity":"%s"}}' "$MOCK_REMOTE_INTEGRITY" > "$out"\nprintf '%s' "$MOCK_HTTP_STATUS"\n"""
 )
 (root / "bin" / "curl").chmod(0o755)
-(root / "bin" / "npm").write_text(
-    """#!/bin/bash\nset -eu\nif [[ "$1" == publish ]]; then printf 'publish\\n' >> "$MOCK_LOG"; elif [[ "$1" == view && "$3" == dist.integrity ]]; then printf '"%s"\\n' "$MOCK_INTEGRITY"; elif [[ "$1" == view ]]; then printf '"%s"\\n' "$MOCK_PREDICATE"; else exit 9; fi\n"""
-)
+(root / "bin" / "npm").write_text("""#!/bin/bash
+set -eu
+if [[ "$1" == publish ]]; then
+  printf 'publish\\n' >> "$MOCK_LOG"
+elif [[ "$1" == view && "$3" == dist.integrity ]]; then
+  reads=0; [[ ! -f "$MOCK_READS" ]] || reads=$(cat "$MOCK_READS")
+  reads=$((reads + 1)); printf '%s' "$reads" > "$MOCK_READS"
+  if (( reads <= MOCK_PENDING_READS )); then exit 1; fi
+  printf '"%s"\\n' "$MOCK_INTEGRITY"
+elif [[ "$1" == view ]]; then
+  printf '"%s"\\n' "$MOCK_PREDICATE"
+else exit 9; fi
+""")
 (root / "bin" / "npm").chmod(0o755)
 
 
@@ -171,6 +181,8 @@ def publish_test(
     expected,
     expected_calls,
     predicate="https://slsa.dev/provenance/v1",
+    pending_reads=0,
+    run_attempt=1,
 ):
     with tempfile.TemporaryDirectory(dir=root / "output") as d:
         q = pathlib.Path(d) / "qualified"
@@ -187,6 +199,9 @@ def publish_test(
             "MOCK_INTEGRITY": integrity,
             "MOCK_PREDICATE": predicate,
             "MOCK_LOG": str(log),
+            "MOCK_READS": str(pathlib.Path(d) / "reads"),
+            "MOCK_PENDING_READS": str(pending_reads),
+            "GITHUB_RUN_ATTEMPT": str(run_attempt),
         }
         r = subprocess.run(
             ["bash", str(root / "publish.sh")],
@@ -209,6 +224,11 @@ def publish_test(
 
 
 publish_test("absent publishes once", "404", "", True, 1)
+publish_test("delayed registry visibility", "404", "", True, 1, pending_reads=3)
+publish_test(
+    "visibility timeout never republishes", "404", "", False, 1, pending_reads=40
+)
+publish_test("missing version on rerun refuses", "404", "", False, 0, run_attempt=2)
 publish_test("identical skips", "200", integrity, True, 0)
 publish_test("different integrity refuses", "200", "sha512-wrong", False, 0)
 publish_test("registry error refuses", "500", "", False, 0)
