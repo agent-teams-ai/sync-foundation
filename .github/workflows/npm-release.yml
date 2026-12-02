@@ -82,8 +82,9 @@ jobs:
           jq -er '.archiveSha256 + "  sync-foundation.tgz"' installed-hosts.json | sha256sum --check
           tar -xOzf sync-foundation.tgz package/package.json > manifest.json
           jq -e '.name == "@agent-teams/sync-foundation" and .private == false and .license == "Apache-2.0" and (.version | test("^0\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' manifest.json >/dev/null
-          tar -tzf sync-foundation.tgz | grep -qx 'package/LICENSE'
-          tar -tzf sync-foundation.tgz | grep -qx 'package/NOTICE'
+          tar -tzf sync-foundation.tgz > archive-files.txt
+          grep -qx 'package/LICENSE' archive-files.txt
+          grep -qx 'package/NOTICE' archive-files.txt
           printf 'RELEASE_SHA=%s\n' "$sha" >> "$GITHUB_ENV"
           printf 'RELEASE_VERSION=%s\n' "$(jq -r .version manifest.json)" >> "$GITHUB_ENV"
       - name: Publish or verify existing exact version
