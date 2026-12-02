@@ -215,3 +215,93 @@ publish_test("missing provenance refuses", "200", integrity, False, 0, "missing"
 admission["path"] = ".github/workflows/incorrect.yml"
 (fixtures / "admission.json").write_text(json.dumps(admission))
 test("spoofed admission workflow", False)
+
+script3 = subprocess.check_output(
+    [
+        "node",
+        "-e",
+        "const y=require('yaml'),f=require('fs');process.stdout.write(y.parse(f.readFileSync('.github/workflows/npm-release.yml','utf8')).jobs.publish.steps[3].run)",
+    ],
+    cwd=repo,
+    text=True,
+)
+(root / "attestation.sh").write_text(script3)
+(root / "bin" / "npm").write_text("""#!/bin/bash
+set -eu
+if [[ "$1" == install ]]; then
+  mkdir -p node_modules/@agent-teams/sync-foundation
+  printf '%s\\n' '{"type":"module","exports":"./index.js"}' > node_modules/@agent-teams/sync-foundation/package.json
+  printf '%s\\n' 'export function settleUpload() {}' > node_modules/@agent-teams/sync-foundation/index.js
+elif [[ "$1" == audit ]]; then cat "$MOCK_AUDIT"; else exit 9; fi
+""")
+statement = {
+    "subject": [{"digest": {"sha512": hashlib.sha512(arc.read_bytes()).hexdigest()}}],
+    "predicate": {
+        "buildDefinition": {
+            "externalParameters": {
+                "workflow": {
+                    "repository": "https://github.com/agent-teams-ai/sync-foundation",
+                    "path": ".github/workflows/npm-release.yml",
+                }
+            },
+            "resolvedDependencies": [
+                {
+                    "uri": "git+https://github.com/agent-teams-ai/sync-foundation@refs/heads/main",
+                    "digest": {"gitCommit": sha},
+                }
+            ],
+        }
+    },
+}
+
+
+def attestation_test(name, expected):
+    payload = base64.b64encode(json.dumps(statement).encode()).decode()
+    report = {
+        "verified": [
+            {
+                "name": "@agent-teams/sync-foundation",
+                "version": "0.1.0",
+                "attestationBundles": [
+                    {
+                        "predicateType": "https://slsa.dev/provenance/v1",
+                        "bundle": {"dsseEnvelope": {"payload": payload}},
+                    }
+                ],
+            }
+        ]
+    }
+    (fixtures / "audit.json").write_text(json.dumps(report))
+    with tempfile.TemporaryDirectory(dir=root / "output") as d:
+        q = pathlib.Path(d) / "qualified"
+        q.mkdir()
+        shutil.copy(arc, q / "sync-foundation.tgz")
+        e = env | {
+            "RUNNER_TEMP": d,
+            "RELEASE_SHA": sha,
+            "RELEASE_VERSION": "0.1.0",
+            "RELEASE_NEW_PUBLISH": "true",
+            "MOCK_AUDIT": str(fixtures / "audit.json"),
+        }
+        r = subprocess.run(
+            ["bash", str(root / "attestation.sh")],
+            env=e,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        ok = (r.returncode == 0) == expected
+        print(name, "PASS" if ok else "FAIL", r.returncode, r.stderr[-120:])
+        assert ok
+
+
+attestation_test("valid provenance", True)
+statement["subject"][0]["digest"]["sha512"] = "0" * 128
+attestation_test("wrong provenance subject", False)
+statement["subject"][0]["digest"]["sha512"] = hashlib.sha512(
+    arc.read_bytes()
+).hexdigest()
+statement["predicate"]["buildDefinition"]["resolvedDependencies"][0]["digest"][
+    "gitCommit"
+] = ("0" * 40)
+attestation_test("wrong provenance source", False)
