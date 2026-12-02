@@ -46,6 +46,6 @@ qualification. Public npm publication is a separate tracked release milestone.
 
 ## Paradev implementation reference (2026-12-02; advisory)
 
-[Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-02/10/11). Journal epochs and cursors, explicit replay/reset, local-to-remote chat sync, reconnect and cross-device continuation are reference patterns. Preserve product-owned authority and qualify offline launch, conflicts, deletion, queue recovery and isolation separately; a chat transport is not a full offline-first proof.
+[Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-02, PD-10, PD-11). Journal epochs and cursors, explicit replay/reset, local-to-remote chat sync, reconnect and cross-device continuation are reference patterns. Preserve product-owned authority and qualify offline launch, conflicts, deletion, queue recovery and isolation separately; a chat transport is not a full offline-first proof.
 
 Reference only: inspected source and documented claims, no executed competitor benchmark or adoption. Reconcile current owner evidence, existing contracts and counterexamples before considering a change; no new implementation is authorized by this link.
