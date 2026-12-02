@@ -14,7 +14,7 @@
     "test": "node --test packages/sync-foundation/tests/features/command-upload/settlement.test.ts && pnpm --filter @agent-teams/sync-powersync-qualification test",
     "test:replication": "pnpm --filter @agent-teams/sync-powersync-qualification test:replication",
     "test:packed": "node tools/check-packed.ts",
-    "check": "pnpm build && pnpm check:static && pnpm test && pnpm test:packed:services && pnpm test:release",
+    "check": "pnpm build && pnpm check:static && pnpm test && pnpm test:packed:services && pnpm test:release && pnpm test:release-workflow",
     "toolchain:doctor": "stack-toolchain doctor",
     "foundation:check": "agent-teams-foundation check --consumer .",
     "foundation:assert-dev-only": "agent-teams-foundation assert-dev-only",
@@ -27,7 +27,8 @@
     "check:fast": "pnpm check:static",
     "test:browser": "pnpm --filter @agent-teams/sync-powersync-qualification test:browser",
     "test:packed:services": "node tools/check-packed.ts --services",
-    "test:release": "node tools/check-release.ts"
+    "test:release": "node tools/check-release.ts",
+    "test:release-workflow": "python3 tests/release-workflow.test.py"
   },
   "devDependencies": {
     "@agent-teams/engineering-foundation": "4.0.3",

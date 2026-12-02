@@ -52,39 +52,52 @@ function assertSourceIdentity(before: SourceObservation, after: SourceObservatio
   assert.deepEqual(treeIdentity(after.tree), treeIdentity(before.tree), "source bytes, presence and modes must remain unchanged");
 }
 
-function expectedReleases(): readonly PlannedRelease[] {
+function expectedReleases(currentVersion: string, nextVersion: string): readonly PlannedRelease[] {
   return [
     { packageName: sdkName, manifestPath: sdkRoot + "/package.json", type: "minor",
-      oldVersion: "0.0.0", newVersion: "0.1.0", intentIds: [intentId] },
+      oldVersion: currentVersion, newVersion: nextVersion, intentIds: [intentId] },
     { packageName: fixtureName, manifestPath: fixtureRoot + "/package.json", type: "patch",
       oldVersion: "0.0.0", newVersion: "0.0.1", intentIds: [] },
   ];
 }
 
-function permittedChanges(): readonly PermittedChange[] {
+function permittedChanges(before: CapturedTree): readonly PermittedChange[] {
   const ordinary = { type: "file", mode: "100644" } as const;
   const changes: PermittedChange[] = [];
   for (const root of [sdkRoot, fixtureRoot]) {
     changes.push({ path: root + "/package.json", classification: "package-manifest", kind: "modified",
       before: ordinary, after: ordinary, contentAuthority: "release-checks-version-only-manifest-relation" });
-    changes.push({ path: root + "/CHANGELOG.md", classification: "package-changelog", kind: "added",
-      before: null, after: ordinary, contentAuthority: "sync-private-release-exact-changelog-lines" });
+    const exists = before.has(root + "/CHANGELOG.md");
+    changes.push({ path: root + "/CHANGELOG.md", classification: "package-changelog", kind: exists ? "modified" : "added",
+      before: exists ? ordinary : null, after: ordinary, contentAuthority: "sync-release-exact-changelog-lines" });
   }
   changes.push({ path: intentPath, classification: "consumed-intention", kind: "deleted",
     before: ordinary, after: null, contentAuthority: "original-intention-removal" });
   return changes;
 }
 
-function validateChangelogs(tree: CapturedTree, temporaryCommit: string): void {
-  const lines = (path: string) => Buffer.from(requiredFile(tree, path).bytes).toString("utf8")
+function changelogLines(captured: CapturedTree, path: string): string[] {
+  return Buffer.from(requiredFile(captured, path).bytes).toString("utf8")
     .split("\n").map((line) => line.trimEnd()).filter((line) => line.trim().length > 0);
+}
+
+function validateChangelogs(before: CapturedTree, tree: CapturedTree, temporaryCommit: string, nextVersion: string): void {
+  const previous = (root: string, name: string) => {
+    const path = root + "/CHANGELOG.md";
+    if (!before.has(path)) { return []; }
+    const prior = changelogLines(before, path);
+    assert.equal(prior[0], "# " + name);
+    return prior.slice(1);
+  };
   const commit = temporaryCommit.slice(0, 7);
-  assert.deepEqual(lines(sdkRoot + "/CHANGELOG.md"), [
-    "# " + sdkName, "## 0.1.0", "### Minor Changes", "- " + commit + ": " + intentSummary,
+  assert.deepEqual(changelogLines(tree, sdkRoot + "/CHANGELOG.md"), [
+    "# " + sdkName, "## " + nextVersion, "### Minor Changes", "- " + commit + ": " + intentSummary,
+    ...previous(sdkRoot, sdkName),
   ], "every nonempty SDK changelog line is owned and independently checked");
-  assert.deepEqual(lines(fixtureRoot + "/CHANGELOG.md"), [
+  assert.deepEqual(changelogLines(tree, fixtureRoot + "/CHANGELOG.md"), [
     "# " + fixtureName, "## 0.0.1", "### Patch Changes",
-    "- Updated dependencies [" + commit + "]", "  - " + sdkName + "@0.1.0",
+    "- Updated dependencies [" + commit + "]", "  - " + sdkName + "@" + nextVersion,
+    ...previous(fixtureRoot, fixtureName),
   ], "every nonempty dependent changelog line is owned and independently checked");
 }
 
@@ -105,9 +118,11 @@ async function qualify(root: string) {
     assert.equal(source.head, declaredRevision);
   }
   const actualPackages = inventory(source.tree);
-  for (const pkg of actualPackages) {
-    assert.equal(source.tree.has(pkg.root + "/CHANGELOG.md"), false, "this initial private qualification expects no package changelog history");
-  }
+  const currentVersion = actualPackages.find((pkg) => pkg.name === sdkName)?.before.semantic.version;
+  assert.ok(typeof currentVersion === "string");
+  const versionMatch = /^0\.(0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.exec(currentVersion);
+  assert.ok(versionMatch !== null && Number.isSafeInteger(Number(versionMatch[1]) + 1));
+  const nextVersion = "0." + (Number(versionMatch[1]) + 1) + ".0";
   await engineIdentity();
   await copyInputs(source.tree, candidate);
   await mkdir(join(candidate, ".changeset"));
@@ -127,15 +142,15 @@ async function qualify(root: string) {
   assert.deepEqual(treeIdentity(await candidateTree(candidate)), treeIdentity(before), "official status must leave every candidate leaf unchanged");
   const planBytes = await readFile(planPath);
   const releases = officialReleases(planBytes, packages);
-  for (const expected of expectedReleases()) {
+  for (const expected of expectedReleases(currentVersion, nextVersion)) {
     assert.deepEqual(releases.find((release) => release.packageName === expected.packageName), expected);
   }
-  const permissions = permittedChanges();
+  const permissions = permittedChanges(before);
   const policyPath = join(control, "accepted-policy.json");
   const policy = {
-    profile: "private-sync-release-qualification", config,
+    profile: "sync-release-qualification", config,
     classifications: packages.map(({ name, root: packageRoot, classification, versioning }) => ({ name, root: packageRoot, classification, versioning })),
-    releases: expectedReleases(), permittedChanges: permissions,
+    releases: expectedReleases(currentVersion, nextVersion), permittedChanges: permissions,
     changelogAuthority: "every nonempty line checked against temporary commit, intent and versions",
   };
   await writeFile(policyPath, JSON.stringify(policy, null, 2) + "\n", { mode: 0o444 });
@@ -175,7 +190,7 @@ async function qualify(root: string) {
   const versionOutput = runEngine(candidate, environment, ["version"]);
   const after = await candidateTree(candidate);
   const observed = observedCandidate(committedTree(candidate, environment), after, await binding(), permissions);
-  validateChangelogs(after, temporaryCommit);
+  validateChangelogs(before, after, temporaryCommit, nextVersion);
   assert.equal(JSON.stringify(expected, null, 2) + "\n", frozenExpected);
   assert.equal(await readFile(expectedPath, "utf8"), frozenExpected);
   const positive = checkReleaseCandidate({ schemaVersion: 1, expected, observed });
@@ -199,7 +214,7 @@ async function qualify(root: string) {
   assertSourceIdentity(source, await sourceObservation(workspace, environment));
   assert.equal(git(candidate, environment, ["remote"]).trim(), "");
   return {
-    schemaVersion: 1, qualification: "private-release-engine-and-candidate-relation",
+    schemaVersion: 1, qualification: "release-engine-and-candidate-relation",
     source: { revision: source.head, state: source.status === "" ? "clean" : "local-working-tree",
       declaredRevision: declaredRevision ?? null, dirtyStatus: source.status, digest: treeDigest(source.tree) },
     nodeVersion: process.versions.node, temporaryCommit,
