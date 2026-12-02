@@ -30,8 +30,8 @@ must have matching integrity; a mismatch or a registry error fails closed.
 
 The first package was bootstrapped with a temporary staged prerelease because
 npm requires a package to exist before configuring a trusted publisher. Its
-staging record was rejected after `0.1.0` became public; npm retains the public
-`0.0.0-stage` placeholder, while `latest` points to `0.1.0`. Do not treat a
+staging record was rejected after `0.1.0` became public, and the temporary
+`0.0.0-stage` placeholder was removed. `latest` points to `0.1.0`. Do not treat a
 staged or failed attempt as a release or blindly retry an uncertain publish.
 
 For each subsequent release, verify registry version, archive integrity, signed
