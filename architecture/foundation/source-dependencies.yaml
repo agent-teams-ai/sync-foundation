@@ -5,6 +5,7 @@
     "manifest": "pnpm-workspace.yaml"
   },
   "governedRoots": [
+    "packages/sync-contracts/src",
     "packages/sync-foundation/src",
     "packages/sync-foundation/tests",
     "fixtures/powersync-node",
@@ -12,18 +13,38 @@
   ],
   "boundaries": [
     {
+      "id": "sync.contracts",
+      "roots": [
+        "packages/sync-contracts/src"
+      ],
+      "entrypoints": [
+        "packages/sync-contracts/src/index.ts"
+      ],
+      "dependencyMode": "runtime",
+      "packageExports": [
+        "."
+      ],
+      "allow": {
+        "boundaries": [],
+        "packages": [],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
       "id": "sync.application",
       "roots": [
         "packages/sync-foundation/src/features/command-upload/application"
       ],
       "entrypoints": [
-        "packages/sync-foundation/src/features/command-upload/application/use-cases/settle-upload.ts",
-        "packages/sync-foundation/src/features/command-upload/application/ports/upload.ts"
+        "packages/sync-foundation/src/features/command-upload/application/use-cases/settle-upload.ts"
       ],
       "dependencyMode": "runtime",
       "allow": {
         "boundaries": [],
-        "packages": [],
+        "packages": [
+          "@agent-teams/sync-contracts"
+        ],
         "builtins": [],
         "runtimeReferences": []
       }
@@ -70,7 +91,8 @@
         ],
         "packages": [
           "@powersync/common",
-          "@get-modular/assembly"
+          "@get-modular/assembly",
+          "@agent-teams/sync-contracts"
         ],
         "builtins": [],
         "runtimeReferences": []
@@ -149,7 +171,8 @@
           "@get-modular/resources",
           "@journeyapps/wa-sqlite",
           "vite-plugin-pwa",
-          "workbox-window"
+          "workbox-window",
+          "@agent-teams/sync-contracts"
         ],
         "builtins": [
           "node:assert/strict",
@@ -163,7 +186,8 @@
           "node:timers/promises",
           "node:process",
           "node:url",
-          "node:child_process"
+          "node:child_process",
+          "node:module"
         ],
         "runtimeReferences": []
       }

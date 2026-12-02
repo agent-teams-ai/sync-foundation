@@ -1,4 +1,4 @@
-import type { CommandUpload, PendingUpload } from "../ports/upload.js";
+import type { CommandUpload, PendingUpload } from "@agent-teams/sync-contracts";
 
 /** The upstream queue is the sole retry owner. Never acknowledge an unknown result. */
 export async function settleUpload<Command, Receipt>(

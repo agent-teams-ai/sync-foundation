@@ -40,5 +40,9 @@
   "agentTeamsArchitecture": {
     "role": "platform",
     "ownerDocument": "ADR-0001"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@agent-teams/sync-contracts": "workspace:*"
   }
 }

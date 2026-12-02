@@ -369,7 +369,7 @@ await test("watch rechecks the Host lease at dispatch and cleanup failure still 
     const saving = notes.saveDraft({ noteId: id, title: "in-flight text", expectedDraftRevision: 0 });
     const closing = notes.close();
     assert.equal(notes.close(), closing, "repeat close shares the same settlement fence");
-    await assert.rejects(closing, /cleanup failed after local writes settled/);
+    await assert.rejects(closing, /cleanup failed after tracked work settled/);
     assert.deepEqual(await saving, { kind: "refused", reason: { code: "notes.scope-closed" } });
     const sealedCount = published;
     await database.execute("UPDATE notes SET title = ? WHERE id = ?", ["after close", id]);
@@ -377,6 +377,67 @@ await test("watch rechecks the Host lease at dispatch and cleanup failure still 
     assert.equal((await database.getAll("SELECT title FROM notes")).length, 1);
   } finally {
     await notes.close().catch(() => {});
+    await database.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("failed observation cleanup remains owned until explicit close retry releases only its debt", { timeout: 30_000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "notes-close-retry-"));
+  const database = await openClient(join(root, "client.sqlite"));
+  const id = randomUUID();
+  const listeners = new Set<() => void>();
+  const attempts: number[] = [];
+  const access: NotesAccess = {
+    current: allowed.current,
+    subscribe(changed) {
+      const index = attempts.length;
+      attempts.push(0);
+      listeners.add(changed);
+      return () => {
+        attempts[index] = (attempts[index] ?? 0) + 1;
+        if (index === 0 && attempts[index] === 1) { throw new Error("One-shot access unsubscribe failure"); }
+        listeners.delete(changed);
+      };
+    },
+  };
+  const notes = createNotesClient(database, access);
+  try {
+    await projection(database, id, "original", 1);
+    assert.deepEqual(await notes.saveDraft({ noteId: id, title: "retained draft", expectedDraftRevision: 0 }),
+      { kind: "saved", revision: 1 });
+    let published = 0;
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    notes.watch(id, () => { published++; first.resolve(); });
+    notes.watch(id, () => { published++; second.resolve(); });
+    await Promise.all([first.promise, second.promise]);
+    const closing = notes.close();
+    assert.equal(notes.close(), closing, "concurrent callers join the same attempt");
+    await assert.rejects(closing, /cleanup failed after tracked work settled/);
+    assert.deepEqual(attempts, [1, 1], "failure does not prevent other subscriptions from releasing");
+    assert.equal(listeners.size, 1, "the failed unsubscribe is still owned");
+    assert.equal(database.closed, false, "facade close never releases the borrowed store");
+    const sealedCount = published;
+    for (const changed of listeners) { changed(); }
+    assert.deepEqual(await notes.saveDraft({ noteId: id, title: "late write", expectedDraftRevision: 1 }),
+      { kind: "refused", reason: { code: "notes.scope-closed" } });
+    assert.equal(published, sealedCount, "late callbacks remain fenced while cleanup is retryable");
+    const retry = notes.close();
+    assert.notEqual(retry, closing);
+    assert.equal(notes.close(), retry);
+    await retry;
+    assert.equal(notes.close(), retry, "successful closure remains settled");
+    assert.deepEqual(attempts, [2, 1], "retry invokes only the retained failed unsubscribe");
+    assert.equal(listeners.size, 0);
+    await projection(database, id, "after facade close", 2);
+    assert.equal((await database.getAll<{ title: string }>("SELECT title FROM notes WHERE id = ?", [id]))[0]?.title,
+      "after facade close");
+    assert.equal((await database.getAll<{ title: string }>("SELECT title FROM note_drafts WHERE id = ?", [id]))[0]?.title,
+      "retained draft");
+    assert.equal(published, sealedCount, "released observations publish no further native changes");
+  } finally {
+    await notes.close();
     await database.close();
     await rm(root, { recursive: true, force: true });
   }

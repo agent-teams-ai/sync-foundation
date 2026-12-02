@@ -7,8 +7,9 @@ explicit product ownership.
 
 ## Current status
 
-Private TEST candidate runtime package with portable, PowerSync and optional Get
-Modular exports. The qualification route builds one archive and installs it
+Private TEST candidates with an independent contract package and an implementation
+with portable, PowerSync and optional Get Modular exports. The qualification route
+builds both archives and installs them
 into independent note and template Hosts, then exercises native SQLite,
 PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
 replacement. See the [qualification guide](docs/integration/qualification.md)
@@ -17,7 +18,7 @@ for actual commands, evidence and limits; source presence is not a passing run.
 The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
 by the native gates. The central bootstrap caller is pinned to an accepted
 immutable checker revision; the [qualification guide](docs/integration/qualification.md)
-and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/5/checks)
+and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/10/checks)
 distinguish configuration recognition from actual execution. No npm release or
 product adoption is claimed. Fully Local products retain their independent
 authority.
@@ -26,6 +27,8 @@ authority.
 
 | Purpose | Document |
 | --- | --- |
+| Build or extend an SDK using the required shared route | [Universal SDK adoption](docs/integration/universal-sdk.md) |
+| Fully Local decision and its history | [ADR-0003](docs/decisions/0003-local-authority-and-sdk-engineering.md) |
 | Connect a feature and present offline states | [Offline client quickstart](docs/integration/offline-client-quickstart.md) |
 | Durable authoring contracts and current delivery | [Client contracts](docs/integration/offline-client-contracts.md) and [delivery plan](docs/plans/offline-client-contracts-plan.md) |
 | Design and implementation order | [Initial implementation plan](docs/plans/initial-implementation-plan.md) |

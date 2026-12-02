@@ -13,6 +13,11 @@ exclusive uploader handoff and LMU live replacement require separate lifecycle
 qualification. This candidate is private, not an npm release or production
 admission. The root entry requires neither PowerSync nor Get Modular.
 
+For contract-only ownership, import `CommandUpload` and `PendingUpload` from
+`@agent-teams/sync-contracts`, which installs without this implementation. The root
+keeps the existing type re-exports. This package declares the contract dependency
+so its declarations resolve in an ordinary consumer.
+
 ## Public entries
 
 | Entry | Capability |
@@ -32,8 +37,8 @@ request identity. Feature validation and business outcomes remain owner-defined.
 ## Runnable private quickstart
 
 From the repository, use its exact Node/pnpm pins, run `pnpm install
---frozen-lockfile`, `pnpm build`, then `pnpm test:packed`. This builds one archive
-and installs it into isolated consumers. The direct local example uses a
+--frozen-lockfile`, `pnpm build`, then `pnpm test:packed`. This builds the contract and implementation archives
+and installs them into isolated consumers. The direct local example uses a
 file-backed SQLite command/receipt transaction without PowerSync or Get Modular;
 the note and independent template Hosts use the actual adapter exports.
 `pnpm test:packed:services` adds the PostgreSQL/PowerSync and Chromium journeys

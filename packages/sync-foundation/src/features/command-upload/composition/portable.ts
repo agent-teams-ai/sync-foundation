@@ -1,2 +1,2 @@
-export type { CommandUpload, PendingUpload } from "../application/ports/upload.js";
+export type { CommandUpload, PendingUpload } from "@agent-teams/sync-contracts";
 export { settleUpload } from "../application/use-cases/settle-upload.js";

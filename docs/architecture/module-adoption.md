@@ -2,7 +2,9 @@
 
 The command-upload platform feature owns only the portable settlement ordering
 and narrow PowerSync uploader. Composition exposes the portable, PowerSync and
-Get Modular surfaces. The portable application ports remain engine-neutral;
+Get Modular surfaces. The independent `sync-contracts` platform module owns only engine-neutral public
+contract types. The implementation imports that package through its public entry.
+Its contracts-only feature needs no artificial application or composition layer;
 optional composition contracts expose their PowerSync and Get Modular types.
 The fixture and tooling roots are not shipped as production package modules;
 they remain governed and type-checked. FMS v1.1 and CMS are pinned in the

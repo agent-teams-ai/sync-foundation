@@ -121,7 +121,7 @@ async function qualify(root: string) {
   const before = committedTree(candidate, environment);
   assert.deepEqual(treeIdentity(await candidateTree(candidate)), treeIdentity(before));
   const packages = inventory(before);
-  assert.deepEqual(packages, actualPackages, "the actual three source manifests are copied without semantic or byte edits");
+  assert.deepEqual(packages, actualPackages, "the actual four source manifests are copied without semantic or byte edits");
   const planPath = join(control, "official-status.json");
   const statusOutput = runEngine(candidate, environment, ["status", "--output", planPath]);
   assert.deepEqual(treeIdentity(await candidateTree(candidate)), treeIdentity(before), "official status must leave every candidate leaf unchanged");

@@ -23,3 +23,15 @@ CREATE INDEX command_receipts_result_expiry
 CREATE INDEX command_receipts_guard_expiry
   ON command_receipts (target_id, reuse_expires_at) WHERE reuse_expires_at IS NOT NULL;
 CREATE PUBLICATION powersync FOR TABLE notes;
+
+-- Commit-delivered invalidation only. The owner table/receipt transaction remains
+-- the sole authority; notifications carry no title, result or authorization grant.
+CREATE FUNCTION notify_reference_note() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN PERFORM pg_notify('sync_reference_notes', OLD.id::text); END IF;
+  IF TG_OP <> 'DELETE' THEN PERFORM pg_notify('sync_reference_notes', NEW.id::text); END IF;
+  RETURN NULL;
+END;
+$$;
+CREATE TRIGGER reference_note_changed AFTER INSERT OR UPDATE OR DELETE ON notes
+  FOR EACH ROW EXECUTE FUNCTION notify_reference_note();
