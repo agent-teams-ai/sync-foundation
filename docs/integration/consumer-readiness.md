@@ -32,11 +32,11 @@ architecture/ADR (no new central per-field registry):
   no mandatory cloud or second database in a fully local product.
 
 These decisions permit ordinary backend/frontend implementation immediately.
-The existing private SDK has an installed-artifact qualification route. Its
+The SDK has an installed-artifact qualification route. Its
 [offline client extension](offline-client-quickstart.md) supplies concrete
 reference authoring/Host contracts; read its current exact-head evidence before
-adoption. Select the actual retained archive instead of an unpublished package
-name. Do not implement an independent generic sync engine, modify accepted ADRs
+adoption. Select an exact published version or a separately qualified retained
+archive. Do not implement an independent generic sync engine, modify accepted ADRs
 or block unrelated development while an additional profile is being qualified.
 
 ## Intended first adoption map
@@ -57,9 +57,9 @@ authority; optional client SQLite remains a projection/intent store.
 
 ## Connect the first artifact
 
-After the library's P1/P2 gates and reviewed owner acceptance, use the exact
-built/packed private artifact with digest, peer/runtime closure and frozen
-consumer lock. For local development use the existing Foundation local
+The first public package is `@agent-teams/sync-foundation@0.1.0`. Install that
+exact version with a frozen consumer lock and verify its integrity and peer/runtime
+closure. For local development use the existing Foundation local
 link/pack route where supported; validate ordinary isolated install as well.
 Do not point a production dependency at a mutable branch, copy private
 deep-import sources or invent an npm version that has not been published.
@@ -78,17 +78,18 @@ See [first profile](../architecture/first-relational-profile.md) and
 [SDK design](sdk-design.md). Optional document/file
 profiles have distinct contracts; no mandatory extra adapter dependencies.
 
-The public 0.x release remains a tracked follow-up after qualification.
-Move each consumer to an exact published pin via a reviewed migration, then
-remove temporary artifact wiring. No publication or product adoption is
-claimed by this guide.
-The [concrete release preflight](../release/preflight-20261129/README.md) retains
-the qualified archive inventory, optional dependency/license closure, proposed
-metadata and source-exposure choices. Its manifest keeps the private guard.
+The published archive's SHA-256 is
+`859380ff69d1111a8fba05b9f0eaa111a86f8b91593bfeed595531c9d7ee6ccc`;
+its signed provenance binds source commit `5d5ec069a49e963d716b91ed40e80b814917070a`.
+Move each actual consumer to an exact published pin via a reviewed migration,
+then remove its temporary artifact wiring. Publication does not claim product
+adoption. The [first release record](../release/first-public-release.md) and
+[historical preflight](../release/preflight-20261129/README.md) preserve the
+release boundaries and earlier private-artifact evidence.
 
 The [remaining-outcome table](../plans/offline-client-contracts-plan.md#6-explicit-limits-and-production-handoff)
 keeps product adoption, production Identity/cached-access policy, long-offline
-retention and server restore, storage/service operations and public release
+retention and server restore, storage/service operations and product rollout
 separate. Completing the two reference Hosts does not complete those outcomes.
 Legacy Desktop is reference-only for this greenfield increment.
 
