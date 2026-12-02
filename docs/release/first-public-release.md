@@ -14,9 +14,10 @@ peer versions and qualified platforms are described in the package README.
 The qualification workflow packs the actual candidate, installs that archive
 in isolated Hosts, runs the native, PostgreSQL/PowerSync and Chromium journeys,
 and retains the archive, source binding, SHA-256 and separate SDK/source SPDX
-inventories. The npm workflow requires a successful push qualification for the
-current `main`, the corresponding admission and CodeQL checks, and the exact
-archive digest. It publishes through npm trusted publishing only when repository
+inventories. A separate publishing job in the same qualification workflow
+requires its successful qualification job for the current `main`, the
+corresponding admission and CodeQL checks, and the exact archive digest. It
+publishes through npm trusted publishing only when repository
 variable `SYNC_NPM_RELEASE_ENABLED` is `true`. A previously published version
 must have matching integrity; a mismatch or a registry error fails closed.
 

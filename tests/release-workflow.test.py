@@ -23,7 +23,7 @@ script = subprocess.check_output(
     [
         "node",
         "-e",
-        "const y=require('yaml'),f=require('fs');process.stdout.write(y.parse(f.readFileSync('.github/workflows/npm-release.yml','utf8')).jobs.publish.steps[1].run)",
+        "const y=require('yaml'),f=require('fs');process.stdout.write(y.parse(f.readFileSync('.github/workflows/powersync-qualification.yml','utf8')).jobs.publish.steps[2].run)",
     ],
     cwd=repo,
     text=True,
@@ -108,6 +108,7 @@ def test(name, expected):
     with tempfile.TemporaryDirectory(dir=root / "output") as d:
         env["RUNNER_TEMP"] = d
         env["GITHUB_ENV"] = d + "/env"
+        shutil.copytree(fixtures, pathlib.Path(d) / "qualified")
         r = subprocess.run(
             ["bash", str(root / "verify.sh")],
             env=env,
@@ -142,7 +143,7 @@ script2 = subprocess.check_output(
     [
         "node",
         "-e",
-        "const y=require('yaml'),f=require('fs');process.stdout.write(y.parse(f.readFileSync('.github/workflows/npm-release.yml','utf8')).jobs.publish.steps[2].run)",
+        "const y=require('yaml'),f=require('fs');process.stdout.write(y.parse(f.readFileSync('.github/workflows/powersync-qualification.yml','utf8')).jobs.publish.steps[3].run)",
     ],
     cwd=repo,
     text=True,
@@ -220,7 +221,7 @@ script3 = subprocess.check_output(
     [
         "node",
         "-e",
-        "const y=require('yaml'),f=require('fs');process.stdout.write(y.parse(f.readFileSync('.github/workflows/npm-release.yml','utf8')).jobs.publish.steps[3].run)",
+        "const y=require('yaml'),f=require('fs');process.stdout.write(y.parse(f.readFileSync('.github/workflows/powersync-qualification.yml','utf8')).jobs.publish.steps[4].run)",
     ],
     cwd=repo,
     text=True,
@@ -241,7 +242,7 @@ statement = {
             "externalParameters": {
                 "workflow": {
                     "repository": "https://github.com/agent-teams-ai/sync-foundation",
-                    "path": ".github/workflows/npm-release.yml",
+                    "path": ".github/workflows/powersync-qualification.yml",
                 }
             },
             "resolvedDependencies": [
