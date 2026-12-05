@@ -263,3 +263,44 @@ Record the first public npm release in [#2](https://github.com/agent-teams-ai/sy
 Foundation #491 is the separate authorized common-tool proposal. Any
 Sync-specific native/service SDK still requires owner qualification; do not
 block first embedded delivery on it.
+
+## 8. Universal SDK embedded profile adoption
+
+Sync Foundation adopts the **E — embedded library** profile from the
+[organization Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md).
+This section is the local owner adoption record; the standard does not turn
+Engineering Foundation into a production dependency or make Sync a service SDK.
+
+- **Public owner:** Sync Foundation owns its portable command-settlement API,
+  typed local/remote outcomes, command identity, durable admission semantics,
+  resource ownership and optional PowerSync/Get Modular adapters.
+- **Applicable shared mechanisms:** the existing exact development graph
+  remains Foundation `4.0.3`, FMS `0.4.4`, Stack `0.4.0`. Foundation is
+  development-only and supplies the existing package/scaffolding, source,
+  quality and release mechanisms. This tuple is already recognized by central
+  repository admission.
+- **Generation decision:** no Buf/Protobuf or generated language SDK is needed
+  for this embedded TypeScript library. There is no independent network service
+  contract and no portable native core to bind through UniFFI. The native
+  PowerSync engine and its official platform SDK remain adapter dependencies.
+  Adding a generated-output comparator or a new generator here would be
+  unnecessary.
+- **Developer journey:** `pnpm build` and `pnpm check:static` qualify the
+  source/tooling boundary; `pnpm test:packed` installs the actual packed
+  archive into independent Hosts; `pnpm test:packed:services` adds real
+  PostgreSQL/PowerSync and Chromium. The full `pnpm check` route includes the
+  native offline, crash/reopen, authorization, conflict and bounded LMU
+  journeys described in the [qualification guide](qualification.md).
+- **Public package boundary:** the archive exposes only the selected
+  `@agent-teams/sync-foundation` root, `./powersync` and `./get-modular`
+  entries. Development tools, tests, Foundation, Stack and organization policy
+  do not enter its runtime dependency closure.
+- **No false claims:** the package remains a private TEST candidate. Public npm
+  publication, external community adoption, and additional native languages
+  are not claimed by this profile record.
+
+Existing commands are the explicit profile map: `test:packed` is the
+installed-artifact check, `test:packed:services` is the real-service packed
+qualification, and `check` is the full selected SDK check. No redundant
+`sdk:generate` or wrapper command is added. A future service or native profile
+requires a real owner contract/core and separate target-specific evidence.
