@@ -3,7 +3,12 @@
 Start with [initial implementation plan](docs/plans/initial-implementation-plan.md)
 and [BOOTSTRAP](BOOTSTRAP.md). Follow the owner-assigned scope.
 Before planning, implementing or reviewing read the organization
+For SDK work, follow the E — embedded profile and the local adoption record in
+[SDK design](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption).
+Do not add generators or Foundation runtime imports when the embedded profile
+does not need them.
 [Engineering Quality Standard](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md),
+[Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md),
 [repository admission](https://github.com/agent-teams-ai/.github/blob/main/docs/repository-admission.md#new-repository-bootstrap),
 [ecosystem vision](https://github.com/agent-teams-ai/.github/blob/main/docs/architecture/ecosystem-vision.md),
 [backend reference](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md)
