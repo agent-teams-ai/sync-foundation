@@ -42,12 +42,8 @@ async function lockAt(directory: string) {
 }
 
 function preserveRegistryGraph(original: Record<string, unknown>, installed: Record<string, unknown>, archives: readonly Archive[]) {
-  const contract = archives.find((archive) => archive.name === contracts);
-  assert.ok(contract !== undefined);
-  const sections = ["importers", "packages", "snapshots", "overrides"];
+  const sections = ["importers", "packages", "snapshots"];
   assert.deepEqual(without(installed, sections), without(original, sections));
-  assert.deepEqual(installed.overrides, { ...record(original.overrides), [contracts]: "file:" + contract.path },
-    "the unpublished contract archive is the only additional dependency substitution");
   for (const section of ["packages", "snapshots"]) {
     const before = record(original[section]);
     const after = record(installed[section]);
@@ -141,9 +137,6 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
   const original = await lockAt(workspace);
   const configuration: unknown = parse(await readFile(join(workspace, "pnpm-workspace.yaml"), "utf8"));
   const nativeConfiguration = record(configuration);
-  await writeFile(join(host, "pnpm-workspace.yaml"), stringify({ ...nativeConfiguration,
-    overrides: { ...record(nativeConfiguration.overrides), [contracts]: "file:" + contract.path },
-  }));
   const patches = record(nativeConfiguration.patchedDependencies ?? {});
   assert.deepEqual(Object.keys(patches).toSorted(), Object.keys(record(original.patchedDependencies ?? {})).toSorted(),
     "declared patch paths and native locked patch identities must agree");
@@ -256,6 +249,40 @@ async function contractConsumer(root: string, archive: Archive) {
   execFileSync(process.execPath, ["contracts-consumer.assertions.ts"], { cwd: directory, stdio: "inherit" });
 }
 
+async function sdkContractsConsumer(root: string, archive: Archive) {
+  const directory = join(root, "sdk-contracts-consumer");
+  await mkdir(directory);
+  await writeFile(join(directory, "package.json"), JSON.stringify({
+    name: "public-sdk-contract-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
+    dependencies: { [sdk]: "file:" + archive.path },
+  }));
+  run(directory, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
+  await writeFile(join(directory, "consumer.ts"), [
+    'import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation/contracts";',
+    'type Owner = CommandUpload<string, { readonly id: string }>;',
+    'type Pending = PendingUpload<string>;',
+    'declare const owner: Owner;',
+    'declare const pending: Pending;',
+    'void owner;',
+    'void pending;',
+    '',
+  ].join("\n"));
+  await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
+    compilerOptions: { target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", strict: true,
+      noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, verbatimModuleSyntax: true,
+      skipLibCheck: false, noEmit: true, types: [], lib: ["ES2024"] },
+    files: ["consumer.ts"],
+  }));
+  run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
+  const installed = await realpath(join(directory, "node_modules", sdk));
+  const manifest = record(JSON.parse(await readFile(join(installed, "package.json"), "utf8")));
+  assert.equal(record(manifest.dependencies ?? {})[contracts], undefined,
+    "the public SDK must not require the private workspace contracts package");
+  assert.equal(record(manifest.optionalDependencies ?? {})[contracts], undefined);
+  assert.ok(!(await readdir(join(directory, "node_modules", "@agent-teams"))).includes("sync-contracts"),
+    "the installed public consumer must not have the private package");
+}
+
 const root = await mkdtemp(join(tmpdir(), "sync-packed-"));
 try {
   const output = join(root, "archives");
@@ -263,10 +290,12 @@ try {
   await mkdir(output);
   await mkdir(consumer);
   const archives: Archive[] = [];
-  for (const [name, packageRoot, filename] of [
-    [contracts, "packages/sync-contracts", "agent-teams-sync-contracts-0.0.0.tgz"],
-    [sdk, "packages/sync-foundation", "agent-teams-sync-foundation-0.0.0.tgz"],
+  for (const [name, packageRoot] of [
+    [contracts, "packages/sync-contracts"],
+    [sdk, "packages/sync-foundation"],
   ] as const) {
+    const packageManifest = record(JSON.parse(await readFile(join(workspace, packageRoot, "package.json"), "utf8")));
+    const filename = name.slice(1).replace("/", "-") + "-" + String(packageManifest.version) + ".tgz";
     run(workspace, ["--dir", packageRoot, "pack", "--pack-destination", output]);
     const path = join(output, filename);
     archives.push({ name, root: packageRoot, path, bytes: await readFile(path) });
@@ -275,12 +304,14 @@ try {
   const contract = archives[0];
   assert.ok(contract !== undefined);
   await contractConsumer(root, contract);
+  const implementation = archives.find((archive) => archive.name === sdk);
+  assert.ok(implementation !== undefined);
+  await sdkContractsConsumer(root, implementation);
   await mkdir(join(consumer, "artifacts"));
   for (const archive of archives) {
     await cp(archive.path, join(consumer, "artifacts", archive.name === contracts ? "sync-contracts.tgz" : "sync-foundation.tgz"));
   }
   await writeFile(join(consumer, "package.json"), await guideExample("implementation-manifest", "json"));
-  await writeFile(join(consumer, "pnpm-workspace.yaml"), await guideExample("implementation-workspace", "yaml"));
   run(consumer, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
   const portableLock = await readFile(join(consumer, "pnpm-lock.yaml"));
   run(consumer, ["install", "--store-dir", storePath, "--offline", "--frozen-lockfile"]);

@@ -1,6 +1,6 @@
 # Universal SDK adoption: Sync Foundation
 
-Sync uses the **Library** profile of the organization
+Sync uses the **E — embedded library** profile of the organization
 [Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/02f7c7d8b32dd0b1c6d816cc207a2f791bb270f2/docs/universal-sdk-standard.md).
 Start with Foundation's
 [authoring guide](https://github.com/agent-teams-ai/engineering-foundation/blob/main/docs/reference/universal-sdk.md)
@@ -10,7 +10,7 @@ an assertion that every SDK in the organization has already migrated.
 
 ## Accepted toolchain and standard status
 
-The authored Library profile uses the existing admitted Foundation **4.0.3**,
+The authored embedded profile uses the existing admitted Foundation **4.0.3**,
 Feature Module Standard **0.4.4**, Stack **0.4.0**, Node **26.11.1** and pnpm
 **11.20.0**. All package pins remain exact and registry-resolved. The generation
 observer added in Foundation 4.2.1 is unnecessary for this authored library.
@@ -32,13 +32,12 @@ pnpm sdk:pack
 
 `sdk:check` delegates to the existing complete `check` gate: strict compilation,
 source/FMS/CMS/dependency/quality checks, source semantics, packed external Hosts,
-actual PostgreSQL/PowerSync and Chromium behavior, and private Changesets release
-qualification. Follow [qualification](qualification.md) to start those services
+actual PostgreSQL/PowerSync and Chromium behavior, and Changesets release qualification. Follow [qualification](qualification.md) to start those services
 and browsers. A machine without them cannot claim the complete gate passed.
 For a focused edit, `pnpm check:static` and `pnpm test` remain useful. They do not
 replace the complete gate. CI calls the same repository entry.
 
-`sdk:pack` builds and packs both private archives into `.qualification/packages`.
+`sdk:pack` builds the public SDK archive and the separate private contract qualification archive into `.qualification/packages`.
 There is no generation command: these are authored TypeScript APIs, compiled with
 the admitted Stack compiler. There is no new SDK framework, custom task runner or
 runtime dependency on Engineering Foundation.
@@ -47,28 +46,31 @@ runtime dependency on Engineering Foundation.
 
 | Need | Public package / entry | Ownership |
 | --- | --- | --- |
-| Implement an owner or Host against neutral ports | `@agent-teams/sync-contracts` | Types only; no implementation or optional peers |
+| Use neutral command-upload types | `@agent-teams/sync-foundation/contracts` | Public type-only entry; no runtime implementation or optional peers |
 | Settle an owner-defined command and durable receipt | `@agent-teams/sync-foundation` | Submit, persist receipt, then acknowledge |
 | Adapt an actual PowerSync CRUD transaction | `@agent-teams/sync-foundation/powersync` | Optional upstream engine adapter |
 | Compose that adapter with Get Modular | `@agent-teams/sync-foundation/get-modular` | Optional composition only |
 
-The implementation imports its contracts through the public contract package.
-Existing type imports from the implementation root continue to work as re-exports;
-new contract-only consumers should import the independent package. No command,
-receipt, retry or storage semantics changed through this extraction.
-The candidates remain private `0.0.0`; use the two exact built archives until the
-separate [public release milestone](https://github.com/agent-teams-ai/sync-foundation/issues/2).
-The packed test uses an explicit local archive substitution for the unpublished
-contract dependency and verifies that every unrelated registry edge stays frozen.
-It does not claim an npm registry release has occurred.
+The qualified source successor embeds the neutral contract declarations in its
+SDK archive. The published runtime dependency closure does not include the
+private workspace package. The source workspace separately keeps
+`@agent-teams/sync-contracts` as an independently packable artifact for
+contract-only qualification. That artifact remains private and is not a public
+npm coordinate.
 
-## Install the private implementation in a fresh project
+The existing public npm release `@agent-teams/sync-foundation@0.1.0` predates
+the new `./contracts` subpath and direct-reader changes in this source successor.
+The successor archive is qualification evidence, not a replacement for the
+published registry version. Subsequent publication is a separate release action
+with its own version and explicit approval gate.
 
-Place the two archives from a successful qualification artifact at
-`artifacts/sync-contracts.tgz` and `artifacts/sync-foundation.tgz`. For a local
-build, copy the corresponding `agent-teams-sync-*-0.0.0.tgz` files produced by
-`pnpm sdk:pack` to those paths. Verify the qualification's archive hashes before
-using it. Keep both archives from the same qualified source revision.
+## Install the qualified SDK archive in a fresh project
+
+A successful qualification artifact contains `sync-foundation.tgz` and the
+separate internal `sync-contracts.tgz`. The implementation archive is
+self-contained for consumers: install only the SDK archive. Its type-only
+`./contracts` entry is embedded in the SDK declarations; no private package
+override or second runtime dependency is required.
 
 Save this `package.json`:
 
@@ -76,12 +78,11 @@ Save this `package.json`:
 
 ```json
 {
-  "name": "sync-private-consumer",
+  "name": "sync-sdk-consumer",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "dependencies": {
-    "@agent-teams/sync-contracts": "file:./artifacts/sync-contracts.tgz",
     "@agent-teams/sync-foundation": "file:./artifacts/sync-foundation.tgz"
   }
 }
@@ -89,32 +90,20 @@ Save this `package.json`:
 
 <!-- /sdk-example:implementation-manifest -->
 
-Save this `pnpm-workspace.yaml` beside it. The exact local override resolves the
-implementation's unpublished contract dependency; it is required even when the
-contract archive is also a direct dependency.
-
-<!-- sdk-example:implementation-workspace -->
-
-```yaml
-overrides:
-  "@agent-teams/sync-contracts": file:./artifacts/sync-contracts.tgz
-```
-
-<!-- /sdk-example:implementation-workspace -->
-
-Run `pnpm install --offline --ignore-scripts --no-frozen-lockfile` once to create
-the native lock, then use `pnpm install --offline --frozen-lockfile` for repeats.
-This portable profile requires no optional adapters. Select and pin the actual
-upstream PowerSync/Get Modular packages only when using those public entries.
-The packed qualification extracts both files above verbatim, installs the two
-archives and runs the file-backed portable consumer in that project.
+Run `pnpm install --offline --ignore-scripts --no-frozen-lockfile` once to
+create the native lock, then use `pnpm install --offline --frozen-lockfile`
+for repeats. This portable profile requires no optional adapters. Select and
+pin the actual upstream PowerSync/Get Modular packages only when using those
+public entries. The packed qualification extracts this literal manifest,
+installs only the SDK archive, and strictly compiles the portable consumer plus
+a type-only consumer of `./contracts`.
 
 ## An independently installed contract consumer
 
 This complete example is extracted from this document, strictly compiled and run
-in a fresh installation containing only the contract archive. It demonstrates
+in a fresh installation containing only the private contract qualification archive. It demonstrates
 that an owner and pending work can be defined without the implementation, a
-service, an engine or Foundation. It is a contract example, not durable storage.
+service, an engine or Foundation. It is a contract example, not durable storage or a public npm installation path.
 
 <!-- sdk-example:contracts-consumer -->
 

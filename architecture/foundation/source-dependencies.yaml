@@ -103,24 +103,29 @@
       "roots": [
         "packages/sync-foundation/src/index.ts",
         "packages/sync-foundation/src/powersync.ts",
-        "packages/sync-foundation/src/get-modular.ts"
+        "packages/sync-foundation/src/get-modular.ts",
+        "packages/sync-foundation/src/contracts.ts"
       ],
       "entrypoints": [
         "packages/sync-foundation/src/index.ts",
         "packages/sync-foundation/src/powersync.ts",
-        "packages/sync-foundation/src/get-modular.ts"
+        "packages/sync-foundation/src/get-modular.ts",
+        "packages/sync-foundation/src/contracts.ts"
       ],
       "dependencyMode": "runtime",
       "packageExports": [
         ".",
         "./powersync",
-        "./get-modular"
+        "./get-modular",
+        "./contracts"
       ],
       "allow": {
         "boundaries": [
           "sync.composition"
         ],
-        "packages": [],
+        "packages": [
+          "@agent-teams/sync-contracts"
+        ],
         "builtins": [],
         "runtimeReferences": []
       }

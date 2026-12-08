@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish only after the next SDK version and release approval are prepared
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
@@ -90,6 +96,7 @@ jobs:
           PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up -d
           for i in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
+            echo "Waiting for PowerSync ($i/60)"
             sleep 2
           done
           exit 1
@@ -98,19 +105,17 @@ jobs:
           SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: pnpm sdk:check
-      - name: Stage both exact qualified SDK archives for their SBOM
+      - name: Stage the exact qualified SDK archive for its SBOM
         run: |
           set -euo pipefail
           jq -er '.archiveSha256 + "  .qualification/sync-foundation.tgz"' .qualification/installed-hosts.json | sha256sum --check
-          jq -er '.contractsArchiveSha256 + "  .qualification/sync-contracts.tgz"' .qualification/installed-hosts.json | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/sync-release-inventory/implementation" "$RUNNER_TEMP/sync-release-inventory/contracts"
-          tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory/implementation" --no-same-owner --no-same-permissions
-          tar -xzf .qualification/sync-contracts.tgz --directory "$RUNNER_TEMP/sync-release-inventory/contracts" --no-same-owner --no-same-permissions
+          mkdir -p "$RUNNER_TEMP/sync-release-inventory"
+          tar -xzf .qualification/sync-foundation.tgz --directory "$RUNNER_TEMP/sync-release-inventory" --no-same-owner --no-same-permissions
           printf '%s\n' 'select-catalogers:' '  - +javascript-package-cataloger' > "$RUNNER_TEMP/sync-sdk-syft.yaml"
-      - name: Inventory the exact private SDK artifacts
+      - name: Inventory the exact qualified SDK archive
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          path: ${{ runner.temp }}/sync-release-inventory
+          path: ${{ runner.temp }}/sync-release-inventory/package
           config: ${{ runner.temp }}/sync-sdk-syft.yaml
           output-file: ${{ runner.temp }}/sync-sdk.spdx.json
           format: spdx-json
@@ -118,16 +123,15 @@ jobs:
           artifact-name: sync-sdk-${{ github.event.pull_request.head.sha || github.sha }}.spdx.json
           dependency-snapshot: false
           upload-release-assets: false
-      - name: Verify the SDK SPDX contains both actual npm components
+      - name: Verify the SDK SPDX contains its actual npm component
         run: |
-          jq -e --slurpfile implementation "$RUNNER_TEMP/sync-release-inventory/implementation/package/package.json" \
-            --slurpfile contracts "$RUNNER_TEMP/sync-release-inventory/contracts/package/package.json" '
-            [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl"))] as $components
-            | ($components | length) == 2
-              and all(($implementation + $contracts)[]; . as $manifest
-                | ($manifest | "pkg:npm/" + (.name | split("/") | map(@uri) | join("/")) + "@" + (.version | @uri)) as $purl
-                | any($components[]; .name == $manifest.name and .versionInfo == $manifest.version
-                    and any(.externalRefs[]?; .referenceType == "purl" and .referenceLocator == $purl)))
+          jq -e --slurpfile manifest "$RUNNER_TEMP/sync-release-inventory/package/package.json" '
+            ($manifest[0] | "pkg:npm/" + (.name | split("/") | map(@uri) | join("/")) + "@" + (.version | @uri)) as $purl
+            | [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl"))] as $components
+            | ($components | length) == 1
+              and $components[0].name == $manifest[0].name
+              and $components[0].versionInfo == $manifest[0].version
+              and any($components[0].externalRefs[]?; .referenceType == "purl" and .referenceLocator == $purl)
           ' "$RUNNER_TEMP/sync-sdk.spdx.json"
           jq -c '{spdxVersion, creationInfo, packages: [.packages[] | select(any(.externalRefs[]?; .referenceType == "purl")) | {name, versionInfo, externalRefs}]}' "$RUNNER_TEMP/sync-sdk.spdx.json"
       - name: Inventory source and qualification build inputs separately
@@ -154,3 +158,128 @@ jobs:
             docker compose logs --tail=150
             docker compose down -v
           fi
+  publish:
+    if: vars.SYNC_NPM_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: npm
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 26.11.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sync-foundation-${{ github.sha }}
+          path: ${{ runner.temp }}/qualified
+      - name: Verify source, qualification, checks and exact archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="$GITHUB_SHA"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          [[ "$sha" == "$main" ]] || exit 1
+          ready=false
+          for attempt in $(seq 1 60); do
+            echo "Observing required checks (attempt $attempt of 60)"
+            checks="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100")"
+            if jq -e '[.[].check_runs[]] as $checks |
+              ["admission / repository-admission", "Analyze (actions)", "Analyze (javascript-typescript)"] |
+              all(.[]; . as $name | [$checks[] | select(.name == $name and .app.slug == "github-actions")] | max_by(.id) | .status == "completed" and .conclusion == "success")
+            ' <<<"$checks" >/dev/null; then ready=true; break; fi
+            sleep 10
+          done
+          [[ "$ready" == true ]] || { echo "Required checks did not all succeed" >&2; exit 1; }
+          for entry in 'admission / repository-admission|.github/workflows/repository-admission.yml|push' 'Analyze (actions)|dynamic/github-code-scanning/codeql|dynamic' 'Analyze (javascript-typescript)|dynamic/github-code-scanning/codeql|dynamic'; do
+            IFS='|' read -r name path event <<<"$entry"
+            details="$(jq -er --arg name "$name" '[.[].check_runs[] | select(.name == $name and .app.slug == "github-actions")] | max_by(.id) | .details_url' <<<"$checks")"
+            prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
+            [[ "$details" == "$prefix"* ]] || exit 1
+            check_run_id="${details#"$prefix"}"
+            check_run_id="${check_run_id%%/*}"
+            [[ "$check_run_id" =~ ^[1-9][0-9]*$ ]] || exit 1
+            check_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$check_run_id")"
+            jq -e --arg sha "$sha" --arg path "$path" --arg event "$event" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and
+              .path == $path and .event == $event and .status == "completed" and .conclusion == "success"
+            ' <<<"$check_run" >/dev/null
+          done
+          cd "$RUNNER_TEMP/qualified"
+          jq -e --arg sha "$sha" '.sourceRevision == $sha and .serviceAndChromium == true and (.archiveSha256 | test("^[0-9a-f]{64}$"))' installed-hosts.json >/dev/null
+          jq -e --arg sha "$sha" '.source.revision == $sha and .source.declaredRevision == $sha and .source.state == "clean" and .sourceUnchanged == true and .positive.outcome == "passed" and .negative.report.outcome == "rejected"' release-qualification.json >/dev/null
+          jq -er '.archiveSha256 + "  sync-foundation.tgz"' installed-hosts.json | sha256sum --check
+          tar -xOzf sync-foundation.tgz package/package.json > manifest.json
+          jq -e '.name == "@agent-teams/sync-foundation" and .private == false and .license == "Apache-2.0" and (.version | test("^0\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' manifest.json >/dev/null
+          tar -tzf sync-foundation.tgz > archive-files.txt
+          grep -qx 'package/LICENSE' archive-files.txt
+          grep -qx 'package/NOTICE' archive-files.txt
+          printf 'RELEASE_SHA=%s\n' "$sha" >> "$GITHUB_ENV"
+          printf 'RELEASE_VERSION=%s\n' "$(jq -r .version manifest.json)" >> "$GITHUB_ENV"
+      - name: Publish or verify existing exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/qualified"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$RELEASE_SHA" ]] || exit 1
+          integrity="sha512-$(openssl dgst -sha512 -binary sync-foundation.tgz | openssl base64 -A)"
+          status="$(curl --silent --show-error --output registry.json --write-out '%{http_code}' "https://registry.npmjs.org/%40agent-teams%2Fsync-foundation/$RELEASE_VERSION")"
+          case "$status" in
+            200) [[ "$(jq -er .dist.integrity registry.json)" == "$integrity" ]] || exit 1; echo 'RELEASE_NEW_PUBLISH=false' >> "$GITHUB_ENV" ;;
+            404)
+              [[ "${GITHUB_RUN_ATTEMPT:-1}" == 1 ]] || { echo 'Version absent on rerun; reconcile previous attempt before starting a new run' >&2; exit 1; }
+              npm publish ./sync-foundation.tgz --access public --provenance --ignore-scripts
+              echo 'RELEASE_NEW_PUBLISH=true' >> "$GITHUB_ENV" ;;
+            *) echo "Registry read failed: HTTP $status" >&2; exit 1 ;;
+          esac
+          ready=false
+          for attempt in $(seq 1 36); do
+            echo "Observing npm publication ($attempt/36)"
+            if observed="$(npm view "@agent-teams/sync-foundation@$RELEASE_VERSION" dist.integrity --json 2>/dev/null | jq -er .)"; then
+              [[ "$observed" == "$integrity" ]] || exit 1
+              if predicate="$(npm view "@agent-teams/sync-foundation@$RELEASE_VERSION" dist.attestations.provenance.predicateType --json 2>/dev/null | jq -er .)" && [[ "$predicate" == 'https://slsa.dev/provenance/v1' ]]; then
+                ready=true
+                break
+              fi
+            fi
+            sleep 5
+          done
+          [[ "$ready" == true ]] || { echo 'npm version or provenance did not become visible; reconcile this version before retrying' >&2; exit 1; }
+      - name: Verify installed package and signed provenance
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/registry-consumer"
+          cd "$RUNNER_TEMP/registry-consumer"
+          printf '%s\n' '{"name":"sync-release-verification","version":"1.0.0","private":true,"type":"module"}' > package.json
+          npm install --ignore-scripts --omit=peer --no-audit --save-exact "@agent-teams/sync-foundation@$RELEASE_VERSION"
+          node --input-type=module -e 'const m = await import("@agent-teams/sync-foundation"); if (typeof m.settleUpload !== "function") process.exit(1)'
+          npm audit signatures --json --include-attestations > audit.json
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const report = JSON.parse(readFileSync('audit.json', 'utf8'));
+          const pkg = report.verified.find((entry) => entry.name === '@agent-teams/sync-foundation' && entry.version === process.env.RELEASE_VERSION);
+          assert.ok(pkg, 'package signature was not verified');
+          const bundle = pkg.attestationBundles.find((entry) => entry.predicateType === 'https://slsa.dev/provenance/v1');
+          assert.ok(bundle, 'verified provenance is missing');
+          const statement = JSON.parse(Buffer.from(bundle.bundle.dsseEnvelope.payload, 'base64').toString('utf8'));
+          const sha512 = createHash('sha512').update(readFileSync(process.env.RUNNER_TEMP + '/qualified/sync-foundation.tgz')).digest('hex');
+          assert.ok(statement.subject.some((subject) => subject.digest.sha512 === sha512), 'provenance subject differs from qualified archive');
+          const build = statement.predicate.buildDefinition;
+          assert.equal(build.externalParameters.workflow.repository, 'https://github.com/' + process.env.GITHUB_REPOSITORY);
+          assert.equal(build.externalParameters.workflow.path, '.github/workflows/powersync-qualification.yml');
+          const source = build.resolvedDependencies.find((dependency) => dependency.uri?.startsWith('git+https://github.com/' + process.env.GITHUB_REPOSITORY + '@'));
+          assert.match(source?.digest?.gitCommit ?? '', /^[0-9a-f]{40}$/, 'source commit is missing');
+          if (process.env.RELEASE_NEW_PUBLISH === 'true') assert.equal(source.digest.gitCommit, process.env.RELEASE_SHA);
+          NODE
+    needs: native-sync
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      id-token: write
+    concurrency:
+      group: npm-release
+      cancel-in-progress: false

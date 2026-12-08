@@ -1,7 +1,7 @@
 # D8: Universal SDK adoption and local reference
 
 Owner-authorized continuation of [issue #8](https://github.com/agent-teams-ai/sync-foundation/issues/8),
-2026-12-01. Architecture and reasoning are in
+2026-12-01; updated 2026-12-09 for the published baseline and source successor. Architecture and reasoning are in
 [ADR-0003](../decisions/0003-local-authority-and-sdk-engineering.md).
 The D6/D7 predecessor is verified main
 `c4c7b4aab8ca3f0b0171dd4a66e33f2d48cd2eac`, qualification
@@ -9,12 +9,11 @@ The D6/D7 predecessor is verified main
 
 ## Delivery order
 
-1. Finish the maintained Universal SDK authoring path in
-   [Foundation #511](https://github.com/agent-teams-ai/engineering-foundation/pull/511):
-   ordinary library, actual TypeScript/Go service calls, real Rust/Python binding,
-   literal documentation examples, independent installed artifacts and refusal controls.
-   The public development API is already in Foundation 4.2.1; these fixes do not
-   create another runtime package or require a speculative new release.
+1. The maintained Universal SDK authoring path in
+   [Foundation #511](https://github.com/agent-teams-ai/engineering-foundation/pull/511)
+   is merged. Its ordinary library, TypeScript/Go service calls, Rust/Python
+   binding, literal documentation examples, independent installed artifacts and
+   refusal controls are available through the existing Foundation development API.
 2. Prepare the required [organization standard](https://github.com/agent-teams-ai/.github/pull/503)
    and [exact graph adapter](https://github.com/agent-teams-ai/.github/pull/507).
    The initial exact trees were independently reviewed and passed normal CI. Their ordinary
@@ -24,8 +23,9 @@ The D6/D7 predecessor is verified main
    Keep Sync on its already admitted Foundation 4.0.3 / FMS 0.4.4 / Stack 0.4.0
    tuple and immutable caller. These provide the authored Library mechanisms.
    The optional 4.2.1 / 0.4.7 upgrade waits for actual central admission.
-3. Migrate this authored TypeScript SDK to the Library profile. Preserve its
-   existing behavior, native gates, source governance and private release controls.
+3. Sync main records the E — embedded library profile through #16. This successor
+   preserves that profile, adds the documented `sdk:check`/`sdk:pack` route, and
+   retains the public 0.1.0 package baseline and existing source governance.
 4. Qualify the narrow direct owner reference and review all changes independently.
    Bind completion to exact source, installed archives and resulting-main execution.
 
@@ -33,7 +33,7 @@ The D6/D7 predecessor is verified main
 
 | Gap | Change | Meaningful verification |
 | --- | --- | --- |
-| Contracts require installing implementation | Separate `@agent-teams/sync-contracts`; implementation uses its public export | Literal documentation consumer installs only contract archive, strict compile/run; implementation/engine imports refuse |
+| Contracts require installing implementation | Keep a private, engine-neutral contract source package; embed its declarations in the public SDK archive and expose type-only `./contracts` | Literal private contract consumer installs only the contract archive; a second clean consumer installs only the SDK archive and strictly compiles the public type-only subpath |
 | SDK authoring route is scattered | `sdk:check`, `sdk:pack`, agent instructions and one adoption guide | Same native CI entry; both exact packed archives; no source aliases |
 | Failed cleanup cannot be retried | Keep failed observation disposers owned and retry remaining debt | Fail once, concurrent close, explicit retry, no late publication, borrowed SQLite still usable |
 | Close documentation overpromises local-only waiting | Describe tracked owner requests truthfully | Existing local writes and recovery cases retained; no bounded-cancel claim |
@@ -53,16 +53,22 @@ retention, incarnation binding, access checks and conflict behavior with their
 existing owner. Existing source, installed native, real service, Chromium OPFS,
 multi-replica, restore and private Changesets release cases remain required.
 
-Extending to two packages must preserve the whole unrelated registry graph and
-record both archive hashes. Separate source SBOM from actual package SBOMs.
-Released API baseline adoption remains the existing owner capability; this
-private `0.0.0` candidate has no fabricated released baseline.
+Qualifying the two source archives must preserve the whole unrelated registry
+graph and record both archive hashes. The public SDK archive embeds declarations
+and has no runtime dependency on the private contracts workspace. Separate source
+SBOM from the actual published SDK package SBOM.
+Released API baseline adoption remains the existing owner capability. The SDK's
+published 0.1.0 baseline is retained; the separate contracts source package and
+test fixture remain private 0.0.0 packages and are not represented as npm releases.
 
 ## Honest completion boundaries
 
-The current task delivers private SDK engineering, maintainable examples and
-qualified reference behavior. Public npm publication remains
-[#2](https://github.com/agent-teams-ai/sync-foundation/issues/2). Native desktop
+The current source successor delivers maintainable SDK engineering, installed
+archive qualification and reference behavior; it does not replace the already
+published 0.1.0 registry artifact. A later versioned successor release remains
+tracked by [#2](https://github.com/agent-teams-ai/sync-foundation/issues/2) and
+requires its own exact version, archive and explicit manual publish dispatch.
+Native desktop
 installation/upgrade/rollback, production IAM and product rollout require their
 own owner qualification. A Linux network-isolation test is not a Windows/macOS
 installer test. Go/Python tooling references in Foundation do not make this

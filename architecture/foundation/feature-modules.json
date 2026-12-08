@@ -99,7 +99,8 @@
       "moduleAssembly": [
         "packages/sync-foundation/src/index.ts",
         "packages/sync-foundation/src/powersync.ts",
-        "packages/sync-foundation/src/get-modular.ts"
+        "packages/sync-foundation/src/get-modular.ts",
+        "packages/sync-foundation/src/contracts.ts"
       ],
       "generatedRoots": []
     }

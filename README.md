@@ -7,9 +7,10 @@ explicit product ownership.
 
 ## Current status
 
-Private TEST candidates with an independent contract package and an implementation
-with portable, PowerSync and optional Get Modular exports. The qualification route
-builds both archives and installs them
+The published `@agent-teams/sync-foundation@0.1.0` package provides portable,
+PowerSync and optional Get Modular exports. The current source adds an internal,
+independently packable contract package and a qualified direct PostgreSQL reader.
+The qualification route builds both archives and installs them
 into independent note and template Hosts, then exercises native SQLite,
 PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
 replacement. See the [qualification guide](docs/integration/qualification.md)
@@ -19,9 +20,9 @@ The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
 by the native gates. The central bootstrap caller is pinned to an accepted
 immutable checker revision; the [qualification guide](docs/integration/qualification.md)
 and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/10/checks)
-distinguish configuration recognition from actual execution. No npm release or
-product adoption is claimed. Fully Local products retain their independent
-authority.
+distinguish configuration recognition from actual execution. The 0.1.0 npm
+release is recorded separately; product adoption and subsequent releases retain
+their own gates. Fully Local products retain their independent authority.
 
 ## Start here
 
@@ -34,6 +35,7 @@ authority.
 | Design and implementation order | [Initial implementation plan](docs/plans/initial-implementation-plan.md) |
 | First component and PowerSync implementation sequence | [First relational profile](docs/architecture/first-relational-profile.md) |
 | SDK, public exports, developer experience and multi-language tooling | [SDK design](docs/integration/sdk-design.md) |
+| Common SDK engineering profile and actual adoption evidence | [Universal SDK embedded profile adoption](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption) |
 | Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
 | Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
 | Runnable SDK qualification, exact private artifacts and supported scope | [Qualification guide](docs/integration/qualification.md) |
@@ -46,3 +48,9 @@ organization standards and upstream library owners retain authority.
 
 The first library artifact can be consumed privately after exact packed
 qualification. Public npm publication is a separate tracked release milestone.
+
+## Paradev implementation reference (2026-12-02; advisory)
+
+[Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-02, PD-10, PD-11). Journal epochs and cursors, explicit replay/reset, local-to-remote chat sync, reconnect and cross-device continuation are reference patterns. Preserve product-owned authority and qualify offline launch, conflicts, deletion, queue recovery and isolation separately; a chat transport is not a full offline-first proof.
+
+Reference only: inspected source and documented claims, no executed competitor benchmark or adoption. Reconcile current owner evidence, existing contracts and counterexamples before considering a change; no new implementation is authorized by this link.

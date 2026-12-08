@@ -1,9 +1,16 @@
 # Repository instructions
 
+**Live-update-first:** before applicable module design, implementation or review, read the [organization rule and maintained executable examples](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#live-update-first-start-here). Check the current example sources and qualification status before copying them; use LMU only for qualified target profiles and keep any temporary fallback explicit in the owning plan/ADR.
+
 Start with [initial implementation plan](docs/plans/initial-implementation-plan.md)
 and [BOOTSTRAP](BOOTSTRAP.md). Follow the owner-assigned scope.
 Before planning, implementing or reviewing read the organization
+For SDK work, follow the E — embedded profile and the local adoption record in
+[SDK design](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption).
+Do not add generators or Foundation runtime imports when the embedded profile
+does not need them.
 [Engineering Quality Standard](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md),
+[Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md),
 [repository admission](https://github.com/agent-teams-ai/.github/blob/main/docs/repository-admission.md#new-repository-bootstrap),
 [ecosystem vision](https://github.com/agent-teams-ai/.github/blob/main/docs/architecture/ecosystem-vision.md),
 [backend reference](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md)
@@ -34,10 +41,13 @@ For all SDK work, follow the required organization
 [Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/02f7c7d8b32dd0b1c6d816cc207a2f791bb270f2/docs/universal-sdk-standard.md),
 Foundation's [authoring guide](https://github.com/agent-teams-ai/engineering-foundation/blob/main/docs/reference/universal-sdk.md),
 and this repository's [Library adoption record](docs/integration/universal-sdk.md).
-Use `pnpm sdk:check` for the complete native gate and `pnpm sdk:pack` for the two
-private artifacts. Keep Foundation development-only. Contracts are independently
-installable in `@agent-teams/sync-contracts`; implementation and optional adapter
-entries keep their own runtime dependencies. New languages require actual installed
+Use `pnpm sdk:check` for the complete native gate and `pnpm sdk:pack` for the
+qualified implementation and internal contract artifacts. Keep Foundation
+development-only. The internal `@agent-teams/sync-contracts` package is separately
+packable for contract-only qualification. The qualified source successor exposes
+its declarations from `@agent-teams/sync-foundation/contracts`; the already
+published 0.1.0 archive predates that subpath. The SDK archive must not depend on
+the private workspace package at runtime. New languages require actual installed
 implementation calls, not compilation alone. No generation command for authored APIs.
 
 Read [ADR-0003](docs/decisions/0003-local-authority-and-sdk-engineering.md) before

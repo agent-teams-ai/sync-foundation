@@ -6,6 +6,7 @@ settings:
 
 overrides:
   eslint@10.3.0>minimatch: 11.0.9
+  eslint@10.3.0>cross-spawn: 7.1.2
   workbox-build@7.4.1>glob: 14.0.6
 
 packageExtensionsChecksum: sha256-/9QNCY1MKvHUuCqla3ozgs4jRda3guoqC24kY/0XymM=
@@ -118,11 +119,10 @@ importers:
   packages/sync-contracts: {}
 
   packages/sync-foundation:
-    dependencies:
-      '@agent-teams/sync-contracts':
-        specifier: workspace:*
-        version: link:../sync-contracts
     devDependencies:
+      '@agent-teams/sync-contracts':
+        specifier: workspace:0.0.0
+        version: link:../sync-contracts
       '@get-modular/assembly':
         specifier: 0.8.0
         version: 0.8.0
@@ -2333,8 +2333,8 @@ packages:
   cross-fetch@4.1.0:
     resolution: {integrity: sha512-uKm5PU+MHTootlWEY+mZ4vvXoCn4fLQxT9dSc1sXVMSFkINTJVN8cAQROpwcKm8bJ/c7rgZVIBWzH5T78sNZZw==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crypto-random-string@2.0.0:
@@ -5571,7 +5571,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -5767,7 +5767,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.11
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2

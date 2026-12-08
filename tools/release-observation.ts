@@ -22,13 +22,13 @@ export interface SourceObservation {
 export const sdkName = "@agent-teams/sync-foundation";
 export const fixtureName = "@agent-teams/sync-powersync-qualification";
 export const sdkRoot = "packages/sync-foundation";
-export const fixtureRoot = "fixtures/powersync-node";
 export const contractsRoot = "packages/sync-contracts";
 export const contractsName = "@agent-teams/sync-contracts";
+export const fixtureRoot = "fixtures/powersync-node";
 export const manifestPaths = ["package.json", sdkRoot + "/package.json", contractsRoot + "/package.json", fixtureRoot + "/package.json"] as const;
-export const intentId = "private-sync-qualification";
+export const intentId = "sync-sdk-release-qualification";
 export const intentPath = ".changeset/" + intentId + ".md";
-export const intentSummary = "Qualify the private Sync Foundation version operation.";
+export const intentSummary = "Qualify the Sync Foundation SDK release and portable contract boundary.";
 export const configPath = ".changeset/config.json";
 
 export function digest(bytes: string | Uint8Array): string {
@@ -160,7 +160,8 @@ export function requiredFile(tree: CapturedTree, path: string): CapturedFile {
 }
 
 export async function copyInputs(source: CapturedTree, candidate: string): Promise<void> {
-  for (const path of [...manifestPaths, "pnpm-workspace.yaml", "pnpm-lock.yaml"]) {
+  const changelogs = [sdkRoot, fixtureRoot].map((root) => root + "/CHANGELOG.md").filter((path) => source.has(path));
+  for (const path of [...manifestPaths, "pnpm-workspace.yaml", "pnpm-lock.yaml", ...changelogs]) {
     const file = requiredFile(source, path);
     assert.equal(file.leaf.type, "file");
     await mkdir(dirname(join(candidate, path)), { recursive: true });
@@ -181,13 +182,18 @@ export function inventory(tree: CapturedTree): readonly WorkspacePackage[] {
   assert.deepEqual(paths, [...manifestPaths].toSorted(), "all actual source package manifests must be classified");
   return paths.map((path): WorkspacePackage => {
     const before = manifest(tree, path);
-    assert.equal(before.semantic.private, true);
     const name = string(before.semantic.name);
     const root = dirname(path);
     const expected = root === "." ? "@agent-teams/sync-foundation-workspace" : root === sdkRoot ? sdkName : root === contractsRoot ? contractsName : fixtureName;
     assert.equal(name, expected);
-    assert.equal(before.semantic.version, "0.0.0");
-    return { name, root, manifestPath: path, classification: "private", versioning: root === "." ? "unversioned" : "versioned", before };
+    const publicSdk = root === sdkRoot;
+    assert.equal(before.semantic.private, !publicSdk);
+    if (publicSdk) {
+      assert.match(string(before.semantic.version), /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u, "SDK qualification expects a stable 0.x release");
+    } else {
+      assert.equal(before.semantic.version, "0.0.0");
+    }
+    return { name, root, manifestPath: path, classification: publicSdk ? "public" : "private", versioning: root === "." ? "unversioned" : "versioned", before };
   });
 }
 

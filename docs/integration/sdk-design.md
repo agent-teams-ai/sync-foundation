@@ -1,10 +1,6 @@
 # SDK design — easy consumption and cross-language readiness
 
-Status: historical research and design, 2026-11-27. The maintained authoring route
-is now [Universal SDK adoption](universal-sdk.md), under the required organization
-standard. [ADR-0003](../decisions/0003-local-authority-and-sdk-engineering.md) records
-the accepted 2026-12-01 local topology and migration decision. The illustrative
-APIs and estimates below remain design history unless the adoption record says otherwise.
+Status: proposed, owner-requested research and design, 2026-11-27.
 This is a companion to the [initial plan](../plans/initial-implementation-plan.md)
 and [first relational profile](../architecture/first-relational-profile.md).
 No new SDK generator, wire contract, package name, language runtime or
@@ -267,3 +263,46 @@ Record the first public npm release in [#2](https://github.com/agent-teams-ai/sy
 Foundation #491 is the separate authorized common-tool proposal. Any
 Sync-specific native/service SDK still requires owner qualification; do not
 block first embedded delivery on it.
+
+## 8. Universal SDK embedded profile adoption
+
+Sync Foundation adopts the **E — embedded library** profile from the
+[organization Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md).
+This section is the local owner adoption record; the standard does not turn
+Engineering Foundation into a production dependency or make Sync a service SDK.
+
+- **Public owner:** Sync Foundation owns its portable command-settlement API,
+  typed local/remote outcomes, command identity, durable admission semantics,
+  resource ownership and optional PowerSync/Get Modular adapters.
+- **Applicable shared mechanisms:** the existing exact development graph
+  remains Foundation `4.0.3`, FMS `0.4.4`, Stack `0.4.0`. Foundation is
+  development-only and supplies the existing package/scaffolding, source,
+  quality and release mechanisms. This tuple is already recognized by central
+  repository admission.
+- **Generation decision:** no Buf/Protobuf or generated language SDK is needed
+  for this embedded TypeScript library. There is no independent network service
+  contract and no portable native core to bind through UniFFI. The native
+  PowerSync engine and its official platform SDK remain adapter dependencies.
+  Adding a generated-output comparator or a new generator here would be
+  unnecessary.
+- **Developer journey:** `pnpm build` and `pnpm check:static` qualify the
+  source/tooling boundary; `pnpm test:packed` installs the actual packed
+  archive into independent Hosts; `pnpm test:packed:services` adds real
+  PostgreSQL/PowerSync and Chromium. The full `pnpm check` route includes the
+  native offline, crash/reopen, authorization, conflict and bounded LMU
+  journeys described in the [qualification guide](qualification.md).
+- **Public package boundary:** the qualified source successor exposes the
+  `@agent-teams/sync-foundation` root, type-only `./contracts`, `./powersync` and
+  `./get-modular` entries. Its archive embeds contract declarations and has no
+  runtime dependency on the private workspace package. Development tools,
+  tests, Foundation, Stack and organization policy stay outside runtime closure.
+- **Release boundary:** `@agent-teams/sync-foundation@0.1.0` was published on
+  2026-12-02 with verified provenance. That registry version predates the
+  `./contracts` subpath and direct-reader changes qualified by this source
+  successor. This task does not publish a new version or claim product adoption.
+
+Existing commands are the explicit profile map: `test:packed` is the
+installed-artifact check, `test:packed:services` is the real-service packed
+qualification, and `check` is the full selected SDK check. No redundant
+`sdk:generate` or wrapper command is added. A future service or native profile
+requires a real owner contract/core and separate target-specific evidence.

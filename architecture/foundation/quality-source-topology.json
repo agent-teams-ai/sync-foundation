@@ -26,6 +26,7 @@
     "tools/check-packed.ts",
     "tools/check-release.ts",
     "tools/release-observation.ts",
+    "tools/embed-contract-types.ts",
     "tools/module-profile.ts"
   ],
   "derivedFrom": [
