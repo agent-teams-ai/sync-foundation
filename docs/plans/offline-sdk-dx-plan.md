@@ -51,7 +51,7 @@ Preserve `submit -> persistReceipt -> complete`. A rejection or lost response
 must not acknowledge the transaction. Keep original request identity, receipt
 retention, incarnation binding, access checks and conflict behavior with their
 existing owner. Existing source, installed native, real service, Chromium OPFS,
-multi-replica, restore and private Changesets release cases remain required.
+multi-replica, restore and Changesets release-qualification cases remain required.
 
 Qualifying the two source archives must preserve the whole unrelated registry
 graph and record both archive hashes. The public SDK archive embeds declarations

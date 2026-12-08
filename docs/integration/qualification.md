@@ -265,8 +265,9 @@ results. It also rejects PowerSync and Get Modular runtime imports when those
 optional adapters were not selected. This is service-independent local behavior,
 not a claim that the operating system denied every possible network operation.
 
-Successful hosted qualification retains both private archives and their SHA-256,
-installed-file hashes and requested-profile receipt as an Actions artifact.
+Successful hosted qualification retains the public SDK archive and the private
+contract-only qualification archive with their SHA-256, installed-file hashes
+and requested-profile receipt as an Actions artifact.
 The artifact is not an npm publication. Consumers must select its exact digest
 and remain within the reviewed profile; a moving branch is not an artifact pin.
 
