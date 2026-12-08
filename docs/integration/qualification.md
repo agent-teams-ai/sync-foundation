@@ -31,11 +31,12 @@ Foundation dependency enters the portable package.
 | --- | --- |
 | `pnpm check:static` | Tool metadata, dev-only/registry checks, FMS/CMS, source coverage, strict TypeScript, typed lint and full Foundation checks |
 | `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, Notes durable draft/admission/access journeys, independent SQLite Template authoring and finite LMU join |
-| `pnpm test:packed` | One SDK archive, isolated installation, unchanged registry graph, strict installed fixture compilation and the same native journeys |
+| `pnpm test:packed` | Private contract-only archive and public SDK archive; contract-only and SDK-only consumers, unchanged registry graph, strict installed fixture compilation and the native journeys |
 | `pnpm test:packed:services` | The same installed SDK with actual PostgreSQL/PowerSync and Chromium |
-| `pnpm test:release` | Official Changesets status/version on actual private package inputs, independent full candidate readback and an unplanned-export rejection; no publication |
-| `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then private release qualification |
+| `pnpm test:release` | Official Changesets status/version on the actual four workspace manifests, independent full candidate readback and an unplanned-export rejection; no publication |
+| `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then isolated release-candidate qualification |
 | `pnpm test:replication` / `pnpm test:browser` | Direct fixture diagnostic routes; the full gate runs these against the installed archive |
+| `node tools/check-packed.ts --direct-no-wan` | Installed direct owner journey inside Linux network isolation; requires the exact Unix-socket PostgreSQL and environment prepared by the workflow |
 
 The full gate requires the disposable services in `fixtures/powersync-node/compose.yaml`,
 the exact service image and test JWT key configured by
@@ -160,20 +161,59 @@ release is represented by the fixtures. The controlled origin quota and clear
 route is not a claim of device-disk exhaustion or recovery of erased data
 without an export.
 
+## D8 direct owner and cached reader reference
+
+The private `NotesReader` contract is shared by the existing cached feature and
+the direct PostgreSQL adapter. It covers reads and current-state observation;
+drafting, durable client queues and conflict UI remain with the owning feature.
+An owner result is `snapshot-at-read`, a cached result is
+`replication-unconfirmed`, and denied or failed access is explicitly unavailable.
+The direct watcher establishes LISTEN before its first authorized snapshot,
+treats NOTIFY as an invalidation hint and rechecks access after every database
+await. A lost listener requires explicit close/reopen; no reconnect scheduler or
+durable notification log is implied.
+
+Four additional real service journeys exercise owner reads and notifications,
+the public `settleUpload` path after a lost acknowledgement, shared cached/direct
+observation during disconnection and catch-up, access revocation while a SELECT
+is blocked by an actual PostgreSQL table lock, and cleanup retry/reentrancy using
+two acquired PostgreSQL connections. The original request is replayed unchanged
+and its existing transactional owner receipt is confirmed before completion.
+This is owner receipt custody, not an independently durable direct client.
+
+The workflow's separate `direct-local-no-wan` job starts the pinned PostgreSQL
+image with Docker networking disabled and only a mounted Unix socket. The packed
+runner installs the exact two archives into an independent Host before starting
+a fresh Node worker in a network namespace containing only loopback and no
+default route. The worker rejects PowerSync, SQLite and Foundation imports and
+runs the actual owner command/read/watch journey. Runtime WAN independence is
+tested after installation; downloading dependencies and native installation are
+separate. This Linux case does not qualify desktop installers or all operating
+systems.
+
+The separate artifact retains `linux-direct-no-wan.json`,
+`linux-network-isolation.json`, both archives and `installed-hosts.json` with
+`directNoWan: true`. The ordinary native artifact records
+`serviceAndChromium: true` and the four added service journeys. Each binds the
+exact tested source revision. Inspect both jobs and artifacts before claiming
+this source passed; merely adding the cases is not qualification.
+
 ## Private release preparation gate
 
 The [release qualification Host](../../tools/check-release.ts) uses the official
-Changesets CLI and public Release Checks package. It copies the actual three
-private manifests and native workspace inputs into isolated disposable Git,
+Changesets CLI and public Release Checks package. It copies the actual four
+workspace manifests (public SDK, private contracts package, private fixture and
+private root workspace) and native workspace inputs into isolated disposable Git,
 captures the plan before versioning, then independently observes candidate paths,
 manifests and modes. A deliberately added SDK export must be rejected against the
 unchanged expectation. Changelog content has a separate owner check.
 
 `release-qualification.json` binds source bytes, engine files, plan and positive
 and negative results. CI requires a clean checkout at the declared source SHA;
-local dirty evidence says so. Separate SPDX subjects cover the exact qualified
-SDK archive and source/build inputs. Inspect actual artifacts and workflow
-duration before claiming success. This gate does not select a public name,
+local dirty evidence says so. The SDK SPDX inventories the public implementation
+archive and verifies its npm component; the private contract qualification archive
+is separately hashed in the installed-host receipt. The source/build SPDX remains
+a separate subject. Inspect actual artifacts and workflow duration before claiming success. This gate does not select a public name,
 license, source exposure or publication.
 
 ## Executed D6 source record
@@ -205,21 +245,29 @@ for the corrected exact-head artifacts, normal merge and resulting-main result.
 
 ## Installed artifact evidence
 
-`tools/check-packed.ts` creates one SDK archive, checks its installed `dist`
-bytes, rejects checkout symlinks/source leakage, and compares every unchanged
-registry lock record and non-SDK importer edge. Only the SDK workspace edge
-becomes the exact file artifact. Native pnpm may fetch missing registry metadata
-while deriving that edge; the complete unchanged graph must still compare equal.
-The resulting lock is frozen and its actual isolated installation is offline.
-The strictly checked `portable-consumer.ts` is copied alone into the minimal
+`tools/check-packed.ts` creates the private contract qualification archive and the
+public SDK archive. It checks their installed `dist` bytes, rejects checkout
+symlinks/source leakage, and compares every unchanged registry lock record and
+non-SDK importer edge. The fixture's two workspace edges become exact file
+artifacts; the public SDK archive embeds contract declarations and has no private
+workspace runtime dependency or consumer override. Native pnpm may fetch missing
+registry metadata while deriving those edges; the complete unchanged graph must
+still compare equal. The resulting lock is frozen and its actual isolated
+installation is offline. The guide's literal contract-only consumer is strictly
+compiled and run in a separate installation without the implementation, engines
+or tooling. A second consumer installs only the SDK archive and compiles the
+public `./contracts` type entry. The guide's SDK manifest and both consumer
+examples are extracted verbatim.
+The strictly checked `portable-consumer.ts` is copied into that minimal
 portable installation. It performs a real file-backed local SQLite command
 and atomic receipt transaction, closes and reopens its store, and verifies both
 results. It also rejects PowerSync and Get Modular runtime imports when those
 optional adapters were not selected. This is service-independent local behavior,
 not a claim that the operating system denied every possible network operation.
 
-Successful hosted qualification retains the private archive and its SHA-256,
-installed-file hashes and requested-profile receipt as an Actions artifact.
+Successful hosted qualification retains the public SDK archive and the private
+contract-only qualification archive with their SHA-256, installed-file hashes
+and requested-profile receipt as an Actions artifact.
 The artifact is not an npm publication. Consumers must select its exact digest
 and remain within the reviewed profile; a moving branch is not an artifact pin.
 

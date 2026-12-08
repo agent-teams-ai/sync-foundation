@@ -291,13 +291,15 @@ Engineering Foundation into a production dependency or make Sync a service SDK.
   PostgreSQL/PowerSync and Chromium. The full `pnpm check` route includes the
   native offline, crash/reopen, authorization, conflict and bounded LMU
   journeys described in the [qualification guide](qualification.md).
-- **Public package boundary:** the archive exposes only the selected
-  `@agent-teams/sync-foundation` root, `./powersync` and `./get-modular`
-  entries. Development tools, tests, Foundation, Stack and organization policy
-  do not enter its runtime dependency closure.
-- **No false claims:** the package remains a private TEST candidate. Public npm
-  publication, external community adoption, and additional native languages
-  are not claimed by this profile record.
+- **Public package boundary:** the qualified source successor exposes the
+  `@agent-teams/sync-foundation` root, type-only `./contracts`, `./powersync` and
+  `./get-modular` entries. Its archive embeds contract declarations and has no
+  runtime dependency on the private workspace package. Development tools,
+  tests, Foundation, Stack and organization policy stay outside runtime closure.
+- **Release boundary:** `@agent-teams/sync-foundation@0.1.0` was published on
+  2026-12-02 with verified provenance. That registry version predates the
+  `./contracts` subpath and direct-reader changes qualified by this source
+  successor. This task does not publish a new version or claim product adoption.
 
 Existing commands are the explicit profile map: `test:packed` is the
 installed-artifact check, `test:packed:services` is the real-service packed

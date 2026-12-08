@@ -22,11 +22,13 @@ export interface SourceObservation {
 export const sdkName = "@agent-teams/sync-foundation";
 export const fixtureName = "@agent-teams/sync-powersync-qualification";
 export const sdkRoot = "packages/sync-foundation";
+export const contractsRoot = "packages/sync-contracts";
+export const contractsName = "@agent-teams/sync-contracts";
 export const fixtureRoot = "fixtures/powersync-node";
-export const manifestPaths = ["package.json", sdkRoot + "/package.json", fixtureRoot + "/package.json"] as const;
-export const intentId = "private-sync-qualification";
+export const manifestPaths = ["package.json", sdkRoot + "/package.json", contractsRoot + "/package.json", fixtureRoot + "/package.json"] as const;
+export const intentId = "sync-sdk-release-qualification";
 export const intentPath = ".changeset/" + intentId + ".md";
-export const intentSummary = "Qualify the private Sync Foundation version operation.";
+export const intentSummary = "Qualify the Sync Foundation SDK release and portable contract boundary.";
 export const configPath = ".changeset/config.json";
 
 export function digest(bytes: string | Uint8Array): string {
@@ -182,7 +184,7 @@ export function inventory(tree: CapturedTree): readonly WorkspacePackage[] {
     const before = manifest(tree, path);
     const name = string(before.semantic.name);
     const root = dirname(path);
-    const expected = root === "." ? "@agent-teams/sync-foundation-workspace" : root === sdkRoot ? sdkName : fixtureName;
+    const expected = root === "." ? "@agent-teams/sync-foundation-workspace" : root === sdkRoot ? sdkName : root === contractsRoot ? contractsName : fixtureName;
     assert.equal(name, expected);
     const publicSdk = root === sdkRoot;
     assert.equal(before.semantic.private, !publicSdk);

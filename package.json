@@ -9,7 +9,7 @@
     "pnpm": "11.20.0"
   },
   "scripts": {
-    "build": "stack-toolchain compile --project packages/sync-foundation/tsconfig.build.json",
+    "build": "stack-toolchain compile --project packages/sync-contracts/tsconfig.build.json && stack-toolchain compile --project packages/sync-foundation/tsconfig.build.json && node tools/embed-contract-types.ts",
     "typecheck": "stack-toolchain compile --project tsconfig.quality.json",
     "test": "node --test packages/sync-foundation/tests/features/command-upload/settlement.test.ts && pnpm --filter @agent-teams/sync-powersync-qualification test",
     "test:replication": "pnpm --filter @agent-teams/sync-powersync-qualification test:replication",
@@ -28,6 +28,8 @@
     "test:browser": "pnpm --filter @agent-teams/sync-powersync-qualification test:browser",
     "test:packed:services": "node tools/check-packed.ts --services",
     "test:release": "node tools/check-release.ts",
+    "sdk:check": "pnpm check",
+    "sdk:pack": "pnpm build && pnpm --dir packages/sync-contracts pack --pack-destination ../../.qualification/packages && pnpm --dir packages/sync-foundation pack --pack-destination ../../.qualification/packages",
     "test:release-workflow": "python3 tests/release-workflow.test.py"
   },
   "devDependencies": {

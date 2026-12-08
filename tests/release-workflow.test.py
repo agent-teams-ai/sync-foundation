@@ -5,6 +5,21 @@ root = pathlib.Path(temporary.name)
 repo = pathlib.Path(__file__).resolve().parent.parent
 (root / "input").mkdir()
 (root / "output").mkdir()
+gate = json.loads(
+    subprocess.check_output(
+        [
+            "node",
+            "-e",
+            "const y=require('yaml'),f=require('fs');const w=y.parse(f.readFileSync('.github/workflows/powersync-qualification.yml','utf8'));process.stdout.write(JSON.stringify({condition:w.jobs.publish.if,input:w.on.workflow_dispatch.inputs.publish}))",
+        ],
+        cwd=repo,
+        text=True,
+    )
+)
+assert "github.event_name == 'workflow_dispatch'" in gate["condition"]
+assert "inputs.publish == true" in gate["condition"]
+assert gate["input"]["type"] == "boolean" and gate["input"]["default"] is False
+
 subprocess.run(
     [
         "pnpm",

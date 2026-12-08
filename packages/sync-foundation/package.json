@@ -7,12 +7,17 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
+    "LICENSE",
     "NOTICE"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts.d.ts",
+      "import": "./dist/contracts.js"
     },
     "./powersync": {
       "types": "./dist/powersync.d.ts",
@@ -37,7 +42,8 @@
   },
   "devDependencies": {
     "@powersync/common": "2.5.0",
-    "@get-modular/assembly": "0.8.0"
+    "@get-modular/assembly": "0.8.0",
+    "@agent-teams/sync-contracts": "workspace:0.0.0"
   },
   "agentTeamsArchitecture": {
     "role": "platform",
@@ -58,5 +64,6 @@
     "access": "public",
     "provenance": true,
     "registry": "https://registry.npmjs.org/"
-  }
+  },
+  "sideEffects": false
 }

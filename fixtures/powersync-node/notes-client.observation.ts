@@ -50,19 +50,33 @@ export function observeNote(
   // public APIs. Observe native batches without depending on private table
   // names. A receipt notification alone can precede transaction.complete().
   const unwatchDatabase = database.database.registerListener({ tablesUpdated: () => { void publish(); } });
+  const remainingStops = new Set([
+    () => { unwatchAccess(); },
+    () => { unwatchRecovery?.(); },
+    () => { unwatchDatabase(); },
+  ]);
   void publish();
   const subscription: NoteSubscription = {
     close() {
       if (stopping !== null) { return stopping; }
       stopped = true;
-      const failures: unknown[] = [];
-      try { unwatchAccess(); } catch (error) { failures.push(error); }
-      try { unwatchRecovery?.(); } catch (error) { failures.push(error); }
-      try { unwatchDatabase(); } catch (error) { failures.push(error); }
-      scope.remove(subscription);
-      stopping = failures.length === 0 ? Promise.resolve()
-        : Promise.reject(new AggregateError(failures, "Notes observation cleanup failed"));
-      return stopping;
+      // Reserve the flight before a disposer can reenter close. Retain failed
+      // disposers and the parent's ownership until an explicit retry succeeds.
+      const attempt: Promise<void> = Promise.resolve().then(() => {
+        const failures: unknown[] = [];
+        for (const stop of remainingStops) {
+          try { stop(); remainingStops.delete(stop); }
+          catch (error) { failures.push(error); }
+        }
+        if (failures.length > 0) { throw new AggregateError(failures, "Notes observation cleanup failed"); }
+        scope.remove(subscription);
+        return;
+      }).catch((error: unknown) => {
+        if (stopping === attempt) { stopping = null; }
+        throw error;
+      });
+      stopping = attempt;
+      return attempt;
     },
   };
   return subscription;

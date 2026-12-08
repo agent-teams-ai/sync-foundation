@@ -7,10 +7,12 @@
   "packageRoots": [
     ".",
     "fixtures/powersync-node",
-    "packages/sync-foundation"
+    "packages/sync-foundation",
+    "packages/sync-contracts"
   ],
   "sourceRoots": [
-    "packages/sync-foundation/src"
+    "packages/sync-foundation/src",
+    "packages/sync-contracts/src"
   ],
   "testRoots": [
     "fixtures/powersync-node",
@@ -24,12 +26,13 @@
     "tools/check-packed.ts",
     "tools/check-release.ts",
     "tools/release-observation.ts",
+    "tools/embed-contract-types.ts",
     "tools/module-profile.ts"
   ],
   "derivedFrom": [
     {
       "path": "architecture/foundation/feature-modules.json",
-      "sha256": "5bdccf13fc4d385eafb9c83c6f5198e480c50d09991680f11ccb0f5e0a79e3ab"
+      "sha256": "dee8fe8d49d5e3a8fd144779fe07af6ea75ce12e256a5b91a405e3967dca0bd3"
     },
     {
       "path": "architecture/foundation/quality-source-coverage.yaml",

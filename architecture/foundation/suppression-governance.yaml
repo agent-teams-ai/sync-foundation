@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "governedRoots": [
+    "packages/sync-contracts/src",
     "packages/sync-foundation/src",
     "packages/sync-foundation/tests",
     "fixtures/powersync-node",

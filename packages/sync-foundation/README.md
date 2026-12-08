@@ -19,6 +19,22 @@ The root entry requires neither PowerSync nor Get Modular.
 npm install --save-exact @agent-teams/sync-foundation@0.1.0
 ```
 
+## Portable contracts
+
+The qualified source successor adds the type-only entry
+`@agent-teams/sync-foundation/contracts`, which exports `CommandUpload` and
+`PendingUpload` without loading an implementation or an optional engine. This
+subpath is not present in the already published 0.1.0 registry artifact; use it
+after installing the corresponding versioned successor:
+
+```ts
+import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation/contracts";
+```
+
+The source workspace also keeps `@agent-teams/sync-contracts` as a private,
+independently packable contract artifact for its contract-only qualification.
+It is not a runtime dependency and is not required when installing the public SDK.
+
 Install the optional `@powersync/common` peer when using the PowerSync entry;
 the Get Modular entry also requires `@get-modular/assembly`. Use versions
 compatible with the peer ranges in the package manifest.
@@ -42,8 +58,8 @@ request identity. Feature validation and business outcomes remain owner-defined.
 ## Qualification quickstart
 
 From the repository, use its exact Node/pnpm pins, run `pnpm install
---frozen-lockfile`, `pnpm build`, then `pnpm test:packed`. This builds one archive
-and installs it into isolated consumers. The direct local example uses a
+--frozen-lockfile`, `pnpm build`, then `pnpm test:packed`. This builds the public SDK archive and the private contracts qualification archive,
+then installs each into isolated consumers. The direct local example uses a
 file-backed SQLite command/receipt transaction without PowerSync or Get Modular;
 the note and independent template Hosts use the actual adapter exports.
 `pnpm test:packed:services` adds the PostgreSQL/PowerSync and Chromium journeys

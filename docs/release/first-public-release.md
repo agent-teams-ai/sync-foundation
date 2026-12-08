@@ -21,11 +21,12 @@ peer versions and qualified platforms are described in the package README.
 The qualification workflow packs the actual candidate, installs that archive
 in isolated Hosts, runs the native, PostgreSQL/PowerSync and Chromium journeys,
 and retains the archive, source binding, SHA-256 and separate SDK/source SPDX
-inventories. A separate publishing job in the same qualification workflow
-requires its successful qualification job for the current `main`, the
-corresponding admission and CodeQL checks, and the exact archive digest. It
-publishes through npm trusted publishing only when repository
-variable `SYNC_NPM_RELEASE_ENABLED` is `true`. A previously published version
+inventories. The publishing job is deliberately manual: it requires a
+`workflow_dispatch` on `main` with boolean input `publish: true`, repository
+variable `SYNC_NPM_RELEASE_ENABLED=true`, successful qualification for the exact
+main commit, the corresponding admission and CodeQL checks, and the exact
+archive digest. It publishes through npm trusted publishing only after that
+explicit dispatch. A previously published version
 must have matching integrity; a mismatch or a registry error fails closed.
 
 The first package was bootstrapped with a temporary staged prerelease because
@@ -33,6 +34,13 @@ npm requires a package to exist before configuring a trusted publisher. Its
 staging record was rejected after `0.1.0` became public, and the temporary
 `0.0.0-stage` placeholder was removed. `latest` points to `0.1.0`. Do not treat a
 staged or failed attempt as a release or blindly retry an uncertain publish.
+
+The 2026-12-09 source successor adds internal portable contracts and direct
+PostgreSQL read/watch qualification, but is not included in the already
+published 0.1.0 archive. Its package manifest remains at the existing version
+until a separate versioned release change is prepared; the manual publisher
+fails closed if an altered archive is presented for an already-published
+version. Do not dispatch publication for this source successor at 0.1.0.
 
 For each subsequent release, verify registry version, archive integrity, signed
 provenance and source/workflow binding, then install the exact registry version

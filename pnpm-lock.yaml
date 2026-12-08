@@ -51,6 +51,9 @@ importers:
 
   fixtures/powersync-node:
     dependencies:
+      '@agent-teams/sync-contracts':
+        specifier: workspace:*
+        version: link:../../packages/sync-contracts
       '@agent-teams/sync-foundation':
         specifier: workspace:*
         version: link:../../packages/sync-foundation
@@ -113,8 +116,13 @@ importers:
         specifier: 7.4.1
         version: 7.4.1
 
+  packages/sync-contracts: {}
+
   packages/sync-foundation:
     devDependencies:
+      '@agent-teams/sync-contracts':
+        specifier: workspace:0.0.0
+        version: link:../sync-contracts
       '@get-modular/assembly':
         specifier: 0.8.0
         version: 0.8.0

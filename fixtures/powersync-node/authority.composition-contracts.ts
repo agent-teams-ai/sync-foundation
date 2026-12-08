@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import type { NoteRecoveryInstant, NotesRecoveryTestPolicy } from "./notes-recovery.contracts.ts";
+import type { NotesDirectReadAccess } from "./notes-direct-read.contracts.ts";
 
 /** TEST owner profile only; application command/retention time is explicitly supplied. */
 export interface NotesAuthorityRecoveryProfile {
@@ -23,6 +24,7 @@ export interface NotesAuthorityTestHandle {
   readonly api: string;
   readonly session: string;
   readonly otherSession: string;
+  readonly readAccess: (identity: string) => NotesDirectReadAccess;
   readonly attempts: ReadonlyMap<string, number>;
   readonly incarnation: string | null;
   readonly setSessionAccess: (
