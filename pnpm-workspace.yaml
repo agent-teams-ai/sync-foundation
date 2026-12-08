@@ -4,9 +4,10 @@ packages:
 allowBuilds:
   better-sqlite3: true
   bun: false
-# GHSA-g3hv-75wg-m249: preserve Stack's ESLint pin and replace only its vulnerable edge.
+# GHSA-3924-r96c-gp9w and related advisories: pin the ESLint and filelist edges to patched minimatch 11.0.11.
 overrides:
-  "eslint@10.3.0>minimatch": 11.0.9
+  "eslint@10.3.0>minimatch": 11.0.11
+  "filelist@1.0.6>minimatch": 11.0.11
   # GHSA-ghv9-86vm-4v8m: fix the development-only Windows command boundary.
   "eslint@10.3.0>cross-spawn": 7.1.2
   # GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c; see decision 0002.
