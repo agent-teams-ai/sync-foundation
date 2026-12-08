@@ -31,10 +31,10 @@ Foundation dependency enters the portable package.
 | --- | --- |
 | `pnpm check:static` | Tool metadata, dev-only/registry checks, FMS/CMS, source coverage, strict TypeScript, typed lint and full Foundation checks |
 | `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, Notes durable draft/admission/access journeys, independent SQLite Template authoring and finite LMU join |
-| `pnpm test:packed` | Independent contract and implementation archives, isolated installation, unchanged registry graph, strict installed fixture compilation and the same native journeys |
+| `pnpm test:packed` | Private contract-only archive and public SDK archive; contract-only and SDK-only consumers, unchanged registry graph, strict installed fixture compilation and the native journeys |
 | `pnpm test:packed:services` | The same installed SDK with actual PostgreSQL/PowerSync and Chromium |
-| `pnpm test:release` | Official Changesets status/version on actual private package inputs, independent full candidate readback and an unplanned-export rejection; no publication |
-| `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then private release qualification |
+| `pnpm test:release` | Official Changesets status/version on the actual four workspace manifests, independent full candidate readback and an unplanned-export rejection; no publication |
+| `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then isolated release-candidate qualification |
 | `pnpm test:replication` / `pnpm test:browser` | Direct fixture diagnostic routes; the full gate runs these against the installed archive |
 | `node tools/check-packed.ts --direct-no-wan` | Installed direct owner journey inside Linux network isolation; requires the exact Unix-socket PostgreSQL and environment prepared by the workflow |
 
@@ -202,16 +202,18 @@ this source passed; merely adding the cases is not qualification.
 
 The [release qualification Host](../../tools/check-release.ts) uses the official
 Changesets CLI and public Release Checks package. It copies the actual four
-private manifests and native workspace inputs into isolated disposable Git,
+workspace manifests (public SDK, private contracts package, private fixture and
+private root workspace) and native workspace inputs into isolated disposable Git,
 captures the plan before versioning, then independently observes candidate paths,
 manifests and modes. A deliberately added SDK export must be rejected against the
 unchanged expectation. Changelog content has a separate owner check.
 
 `release-qualification.json` binds source bytes, engine files, plan and positive
 and negative results. CI requires a clean checkout at the declared source SHA;
-local dirty evidence says so. Separate SPDX subjects cover the exact qualified
-SDK artifacts (contract and implementation) and source/build inputs. Inspect actual artifacts and workflow
-duration before claiming success. This gate does not select a public name,
+local dirty evidence says so. The SDK SPDX inventories the public implementation
+archive and verifies its npm component; the private contract qualification archive
+is separately hashed in the installed-host receipt. The source/build SPDX remains
+a separate subject. Inspect actual artifacts and workflow duration before claiming success. This gate does not select a public name,
 license, source exposure or publication.
 
 ## Executed D6 source record
@@ -243,17 +245,19 @@ for the corrected exact-head artifacts, normal merge and resulting-main result.
 
 ## Installed artifact evidence
 
-`tools/check-packed.ts` creates contract and implementation archives, checks their installed `dist`
-bytes, rejects checkout symlinks/source leakage, and compares every unchanged
-registry lock record and non-SDK importer edge. The two SDK workspace edges
-become the exact file artifacts; one explicit contract override resolves the
-unpublished dependency between them. Native pnpm may fetch missing registry metadata
-while deriving those edges; the complete unchanged graph must still compare equal.
-The resulting lock is frozen and its actual isolated installation is offline.
-The guide's literal contract-only consumer is strictly compiled and run in a
-separate installation without the implementation, engines or tooling. Its actual
-package resolution rejects absent dependencies and private exports. The guide's
-implementation manifest and workspace override are also extracted verbatim.
+`tools/check-packed.ts` creates the private contract qualification archive and the
+public SDK archive. It checks their installed `dist` bytes, rejects checkout
+symlinks/source leakage, and compares every unchanged registry lock record and
+non-SDK importer edge. The fixture's two workspace edges become exact file
+artifacts; the public SDK archive embeds contract declarations and has no private
+workspace runtime dependency or consumer override. Native pnpm may fetch missing
+registry metadata while deriving those edges; the complete unchanged graph must
+still compare equal. The resulting lock is frozen and its actual isolated
+installation is offline. The guide's literal contract-only consumer is strictly
+compiled and run in a separate installation without the implementation, engines
+or tooling. A second consumer installs only the SDK archive and compiles the
+public `./contracts` type entry. The guide's SDK manifest and both consumer
+examples are extracted verbatim.
 The strictly checked `portable-consumer.ts` is copied into that minimal
 portable installation. It performs a real file-backed local SQLite command
 and atomic receipt transaction, closes and reopens its store, and verifies both
