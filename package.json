@@ -41,6 +41,7 @@
     "@types/node": "26.6.11",
     "eslint": "10.3.0",
     "stack-toolchain": "0.4.0",
-    "yaml": "2.9.0"
+    "yaml": "2.9.0",
+    "@agent-teams/sync-contracts": "workspace:*"
   }
 }

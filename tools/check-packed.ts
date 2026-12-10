@@ -63,7 +63,12 @@ function preserveRegistryGraph(original: Record<string, unknown>, installed: Rec
   const before = record(original.importers);
   const after = record(installed.importers);
   assert.deepEqual(Object.keys(after).toSorted(), [".", fixturePath]);
-  assert.deepEqual(after["."], before["."]);
+  const beforeRoot = record(before["."]);
+  const afterRoot = record(after["."]);
+  assert.deepEqual(without(afterRoot, ["devDependencies"]), without(beforeRoot, ["devDependencies"]));
+  assert.deepEqual(without(record(afterRoot.devDependencies), [contracts]),
+    without(record(beforeRoot.devDependencies), [contracts]),
+    "the private contracts package is a workspace build dependency only, not a public SDK dependency");
   const oldFixture = record(before[fixturePath]);
   const newFixture = record(after[fixturePath]);
   assert.deepEqual(without(newFixture, ["dependencies"]), without(oldFixture, ["dependencies"]));
@@ -119,6 +124,10 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
   for (const file of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json"]) {
     await cp(join(workspace, file), join(host, file));
   }
+  const rootManifestPath = join(host, "package.json");
+  const rootManifest = record(JSON.parse(await readFile(rootManifestPath, "utf8")));
+  rootManifest.devDependencies = without(record(rootManifest.devDependencies), [contracts]);
+  await writeFile(rootManifestPath, JSON.stringify(rootManifest, null, 2) + "\n");
   for (const entry of await readdir(join(workspace, fixturePath), { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".cache") { continue; }
     assert.ok(entry.isFile(), "the qualification Host inventory contains only ordinary source/config files");
@@ -154,6 +163,10 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
   // pnpm can retain a stale link: resolution when only its specifier changes.
   // Invalidate just that replaced workspace edge before deriving the file edge.
   const importers = without(record(original.importers), archives.map((archive) => archive.root));
+  const rootImporter = record(importers["."]);
+  importers["."] = { ...rootImporter,
+    devDependencies: without(record(rootImporter.devDependencies), [contracts]),
+  };
   const importer = record(importers[fixturePath]);
   importers[fixturePath] = { ...importer, dependencies: without(record(importer.dependencies), [sdk, contracts]) };
   await writeFile(join(host, "pnpm-lock.yaml"), stringify({ ...original, importers }));
@@ -282,9 +295,10 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
   run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
   const installed = await realpath(join(directory, "node_modules", sdk));
   const manifest = record(JSON.parse(await readFile(join(installed, "package.json"), "utf8")));
-  assert.equal(record(manifest.dependencies ?? {})[contracts], undefined,
-    "the public SDK must not require the private workspace contracts package");
-  assert.equal(record(manifest.optionalDependencies ?? {})[contracts], undefined);
+  for (const section of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    assert.equal(record(manifest[section] ?? {})[contracts], undefined,
+      "the public SDK manifest must not reference the private workspace contracts package: " + section);
+  }
   assert.ok(!(await readdir(join(directory, "node_modules", "@agent-teams"))).includes("sync-contracts"),
     "the installed public consumer must not have the private package");
   assert.deepEqual(await fileDigests(join(installed, "dist")), await fileDigests(join(workspace, archive.root, "dist")));

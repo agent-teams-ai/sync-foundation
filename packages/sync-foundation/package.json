@@ -42,8 +42,7 @@
   },
   "devDependencies": {
     "@powersync/common": "2.5.0",
-    "@get-modular/assembly": "0.8.0",
-    "@agent-teams/sync-contracts": "workspace:0.0.0"
+    "@get-modular/assembly": "0.8.0"
   },
   "agentTeamsArchitecture": {
     "role": "platform",

@@ -1,4 +1,4 @@
-import os, json, hashlib, subprocess, pathlib, shutil, tempfile
+import os, json, hashlib, subprocess, pathlib, shutil, tempfile, tarfile
 
 temporary = tempfile.TemporaryDirectory(prefix="sync-release-workflow-test-")
 root = pathlib.Path(temporary.name)
@@ -57,6 +57,10 @@ gsha = shutil.which("gsha256sum")
 (root / "bin" / "sleep").write_text("#!/bin/sh\nexit 0\n")
 (root / "bin" / "sleep").chmod(0o755)
 arc = next((root / "input").glob("*.tgz"))
+with tarfile.open(arc, "r:gz") as archive:
+    packed_manifest = json.load(archive.extractfile("package/package.json"))
+for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+    assert "@agent-teams/sync-contracts" not in packed_manifest.get(section, {})
 fixtures = root / "fixtures"
 fixtures.mkdir(exist_ok=True)
 shutil.copy(arc, fixtures / "sync-foundation.tgz")

@@ -216,7 +216,7 @@ jobs:
           jq -e --arg sha "$sha" '.source.revision == $sha and .source.declaredRevision == $sha and .source.state == "clean" and .sourceUnchanged == true and .positive.outcome == "passed" and .negative.report.outcome == "rejected"' release-qualification.json >/dev/null
           jq -er '.archiveSha256 + "  sync-foundation.tgz"' installed-hosts.json | sha256sum --check
           tar -xOzf sync-foundation.tgz package/package.json > manifest.json
-          jq -e '.name == "@agent-teams/sync-foundation" and .private == false and .license == "Apache-2.0" and (.version | test("^0\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' manifest.json >/dev/null
+          jq -e '.name == "@agent-teams/sync-foundation" and .private == false and .license == "Apache-2.0" and (.version | test("^0\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) and ([.dependencies // {}, .devDependencies // {}, .optionalDependencies // {}, .peerDependencies // {}] | all(has("@agent-teams/sync-contracts") | not))' manifest.json >/dev/null
           [[ -n "$REQUESTED_RELEASE_VERSION" && "$(jq -er .version manifest.json)" == "$REQUESTED_RELEASE_VERSION" ]] || { echo "Requested version differs from qualified archive" >&2; exit 1; }
           tar -tzf sync-foundation.tgz > archive-files.txt
           grep -qx 'package/LICENSE' archive-files.txt
