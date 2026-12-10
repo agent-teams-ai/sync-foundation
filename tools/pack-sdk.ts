@@ -37,7 +37,11 @@ export async function packSdkArchive(destination: string): Promise<string> {
       await cp(join(sdkRoot, name), join(stage, name), { recursive: true });
     }
     execFileSync("pnpm", ["pack", "--pack-destination", output], { cwd: stage, stdio: "inherit" });
-    const filename = manifest.name.replace(/^@/, "").replace("/", "-") + "-" + String(manifest.version) + ".tgz";
+    const packageName = String(manifest.name);
+    const packageVersion = String(manifest.version);
+    assert.equal(packageName, "@agent-teams/sync-foundation");
+    assert.match(packageVersion, /^0\\.\\d+\\.\\d+$/u);
+    const filename = packageName.slice(1).replace("/", "-") + "-" + packageVersion + ".tgz";
     const archive = join(output, filename);
     await readFile(archive);
     return archive;
