@@ -209,10 +209,12 @@ loss, explicit listener reopen at the latest revision, natural lease expiry
 and callback fencing. This does not represent a database-server restart,
 independent durable direct-client storage or an automatic reconnect scheduler.
 
-The public SDK-only consumer uses actual npm install from the exact tarball,
-then offline npm ci and strict compilation of the portable root and contracts.
-It executes the portable owner/receipt fixture, compares dist bytes, and refuses
-an installed private contract package. The separate pnpm installs and service
+The public SDK-only consumer uses the staged packer to remove the source-only
+private contracts workspace edge from every dependency field in the published
+manifest. It then performs actual npm install from the exact tarball, offline
+npm ci and strict compilation of the portable root and contracts. It executes
+the portable owner/receipt fixture, compares dist bytes, and refuses an
+installed private contract package. The separate pnpm installs and service
 Hosts are retained. The public 0.2.0 source candidate is not an npm publication.
 The publication workflow requires both full native and isolated direct jobs,
 all applicable exact-SHA CodeQL analyses and explicit matching version approval.

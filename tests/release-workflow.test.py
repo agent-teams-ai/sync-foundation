@@ -24,14 +24,7 @@ assert set(gate["needs"]) == {"native-sync", "direct-local-no-wan"}
 version = json.loads((repo / "packages/sync-foundation/package.json").read_text())["version"]
 
 subprocess.run(
-    [
-        "pnpm",
-        "--dir",
-        "packages/sync-foundation",
-        "pack",
-        "--pack-destination",
-        str(root / "input"),
-    ],
+    ["node", "tools/pack-sdk.ts", str(root / "input")],
     cwd=repo,
     check=True,
     stdout=subprocess.DEVNULL,

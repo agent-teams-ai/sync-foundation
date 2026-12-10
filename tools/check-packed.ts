@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
+import { packSdkArchive } from "./pack-sdk.ts";
 
 const sdk = "@agent-teams/sync-foundation";
 const contracts = "@agent-teams/sync-contracts";
@@ -63,12 +64,7 @@ function preserveRegistryGraph(original: Record<string, unknown>, installed: Rec
   const before = record(original.importers);
   const after = record(installed.importers);
   assert.deepEqual(Object.keys(after).toSorted(), [".", fixturePath]);
-  const beforeRoot = record(before["."]);
-  const afterRoot = record(after["."]);
-  assert.deepEqual(without(afterRoot, ["devDependencies"]), without(beforeRoot, ["devDependencies"]));
-  assert.deepEqual(without(record(afterRoot.devDependencies), [contracts]),
-    without(record(beforeRoot.devDependencies), [contracts]),
-    "the private contracts package is a workspace build dependency only, not a public SDK dependency");
+  assert.deepEqual(after["."], before["."]);
   const oldFixture = record(before[fixturePath]);
   const newFixture = record(after[fixturePath]);
   assert.deepEqual(without(newFixture, ["dependencies"]), without(oldFixture, ["dependencies"]));
@@ -124,10 +120,6 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
   for (const file of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json"]) {
     await cp(join(workspace, file), join(host, file));
   }
-  const rootManifestPath = join(host, "package.json");
-  const rootManifest = record(JSON.parse(await readFile(rootManifestPath, "utf8")));
-  rootManifest.devDependencies = without(record(rootManifest.devDependencies), [contracts]);
-  await writeFile(rootManifestPath, JSON.stringify(rootManifest, null, 2) + "\n");
   for (const entry of await readdir(join(workspace, fixturePath), { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".cache") { continue; }
     assert.ok(entry.isFile(), "the qualification Host inventory contains only ordinary source/config files");
@@ -163,10 +155,6 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
   // pnpm can retain a stale link: resolution when only its specifier changes.
   // Invalidate just that replaced workspace edge before deriving the file edge.
   const importers = without(record(original.importers), archives.map((archive) => archive.root));
-  const rootImporter = record(importers["."]);
-  importers["."] = { ...rootImporter,
-    devDependencies: without(record(rootImporter.devDependencies), [contracts]),
-  };
   const importer = record(importers[fixturePath]);
   importers[fixturePath] = { ...importer, dependencies: without(record(importer.dependencies), [sdk, contracts]) };
   await writeFile(join(host, "pnpm-lock.yaml"), stringify({ ...original, importers }));
@@ -319,7 +307,11 @@ try {
   ] as const) {
     const packageManifest = record(JSON.parse(await readFile(join(workspace, packageRoot, "package.json"), "utf8")));
     const filename = name.slice(1).replace("/", "-") + "-" + String(packageManifest.version) + ".tgz";
-    run(workspace, ["--dir", packageRoot, "pack", "--pack-destination", output]);
+    if (name === sdk) {
+      await packSdkArchive(output);
+    } else {
+      run(workspace, ["--dir", packageRoot, "pack", "--pack-destination", output]);
+    }
     const path = join(output, filename);
     archives.push({ name, root: packageRoot, path, bytes: await readFile(path) });
   }
