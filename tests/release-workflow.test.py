@@ -10,7 +10,7 @@ gate = json.loads(
         [
             "node",
             "-e",
-            "const y=require('yaml'),f=require('fs');const w=y.parse(f.readFileSync('.github/workflows/powersync-qualification.yml','utf8'));process.stdout.write(JSON.stringify({condition:w.jobs.publish.if,input:w.on.workflow_dispatch.inputs.publish}))",
+            "const y=require('yaml'),f=require('fs');const w=y.parse(f.readFileSync('.github/workflows/powersync-qualification.yml','utf8'));process.stdout.write(JSON.stringify({condition:w.jobs.publish.if,input:w.on.workflow_dispatch.inputs.publish,version:w.on.workflow_dispatch.inputs.version,needs:w.jobs.publish.needs}))",
         ],
         cwd=repo,
         text=True,
@@ -19,6 +19,9 @@ gate = json.loads(
 assert "github.event_name == 'workflow_dispatch'" in gate["condition"]
 assert "inputs.publish == true" in gate["condition"]
 assert gate["input"]["type"] == "boolean" and gate["input"]["default"] is False
+assert gate["version"]["type"] == "string" and gate["version"]["default"] == ""
+assert set(gate["needs"]) == {"native-sync", "direct-local-no-wan"}
+version = json.loads((repo / "packages/sync-foundation/package.json").read_text())["version"]
 
 subprocess.run(
     [
@@ -74,7 +77,7 @@ checks = [
         "conclusion": "success",
         "id": i,
         "details_url": "https://github.com/agent-teams-ai/sync-foundation/actions/runs/"
-        + str([124, 123, 125, 125][i - 1])
+        + str([124, 123, 125, 125, 125][i - 1])
         + "/job/"
         + str(i),
     }
@@ -84,6 +87,7 @@ checks = [
             "native-sync",
             "Analyze (actions)",
             "Analyze (javascript-typescript)",
+            "Analyze (python)",
         ],
         1,
     )
@@ -111,6 +115,7 @@ release = {
 env = os.environ | {
     "PATH": str(root / "bin") + ":" + os.environ["PATH"],
     "EVENT_NAME": "workflow_dispatch",
+    "REQUESTED_RELEASE_VERSION": version,
     "REQUESTED_RUN_ID": "123",
     "GITHUB_REPOSITORY": "agent-teams-ai/sync-foundation",
     "GITHUB_SHA": sha,
@@ -141,6 +146,16 @@ def test(name, expected):
 
 
 test("valid", True)
+env["REQUESTED_RELEASE_VERSION"] = ""
+test("missing explicit version", False)
+env["REQUESTED_RELEASE_VERSION"] = "0.0.0"
+test("wrong explicit version", False)
+env["REQUESTED_RELEASE_VERSION"] = version
+checks[-1]["conclusion"] = "failure"
+(fixtures / "checks.json").write_text(json.dumps([{"check_runs": checks}]))
+test("failed Python CodeQL", False)
+checks[-1]["conclusion"] = "success"
+(fixtures / "checks.json").write_text(json.dumps([{"check_runs": checks}]))
 (fixtures / "main").write_text("0" * 40 + "\n")
 test("wrong main", False)
 (fixtures / "main").write_text(sha + "\n")
@@ -208,7 +223,7 @@ def publish_test(
             "RUNNER_TEMP": d,
             "GITHUB_ENV": str(pathlib.Path(d) / "env"),
             "RELEASE_SHA": sha,
-            "RELEASE_VERSION": "0.1.0",
+            "RELEASE_VERSION": version,
             "MOCK_HTTP_STATUS": status,
             "MOCK_REMOTE_INTEGRITY": remote,
             "MOCK_INTEGRITY": integrity,
@@ -297,7 +312,7 @@ def attestation_test(name, expected):
         "verified": [
             {
                 "name": "@agent-teams/sync-foundation",
-                "version": "0.1.0",
+                "version": version,
                 "attestationBundles": [
                     {
                         "predicateType": "https://slsa.dev/provenance/v1",
@@ -315,7 +330,7 @@ def attestation_test(name, expected):
         e = env | {
             "RUNNER_TEMP": d,
             "RELEASE_SHA": sha,
-            "RELEASE_VERSION": "0.1.0",
+            "RELEASE_VERSION": version,
             "RELEASE_NEW_PUBLISH": "true",
             "MOCK_AUDIT": str(fixtures / "audit.json"),
         }

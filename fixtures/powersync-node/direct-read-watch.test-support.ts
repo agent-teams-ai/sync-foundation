@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { TestContext } from "node:test";
-import type { Pool } from "pg";
+import { Pool } from "pg";
+import type { PoolConfig } from "pg";
 import { settleUpload } from "@agent-teams/sync-foundation";
 import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation";
 import type { NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
+import { startAuthority } from "./authority.ts";
 import type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
 import { directNotesReader } from "./notes-direct-read.ts";
 import { parseNoteOutcomeLookup } from "./notes-recovery.validation.ts";
@@ -183,5 +185,112 @@ export async function directOwnerJourney(
     });
   } finally {
     await direct.close();
+  }
+}
+
+/** Disposable owner Host restart, listener loss and natural access expiry. */
+export async function directOwnerRecoveryJourney(config: PoolConfig, t: TestContext) {
+  const pool = new Pool(config);
+  const applicationName = "sync-direct-watch-" + randomUUID();
+  const listenerPool = new Pool({ ...config, application_name: applicationName, max: 1 });
+  const noteId = randomUUID();
+  const command = { requestId: randomUUID(), noteId, expectedRevision: 1, title: "retained after restart" };
+  const unavailable = (value: NotesProjectionRead | undefined, code: string) =>
+    value?.kind === "unavailable" && value.reason.code === code;
+  try {
+    await pool.query(
+      "INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'before restart', 1)",
+      [noteId],
+    );
+    const first = await startAuthority(pool, "http://unused-direct-reference", randomBytes(32));
+    const old = directNotesReader(listenerPool, first.readAccess(first.session));
+    const oldEvents: NotesProjectionRead[] = [];
+    try {
+      old.reader.watch(noteId, (value) => { oldEvents.push(value); });
+      await eventually(async () => oldEvents.at(-1)?.kind === "available", "first direct snapshot");
+      await assert.rejects(() => ownerPost(first, "/rename", command), TypeError);
+      await eventually(async () => oldEvents.some((value) =>
+        value.kind === "available" && value.projection?.revision === 2), "lost ACK owner commit");
+      await first.close();
+      await eventually(async () => unavailable(oldEvents.at(-1), "notes.access-expired"), "old owner session sealed");
+      assert.ok(unavailable(await old.reader.read(noteId), "notes.access-expired"));
+    } finally {
+      await old.close();
+      await first.close();
+    }
+    const sealedCount = oldEvents.length;
+    const current = await startAuthority(pool, "http://unused-direct-reference", randomBytes(32));
+    try {
+      assert.notEqual(current.session, first.session);
+      const obsolete = await fetch(current.api + "/credentials", {
+        headers: { Authorization: "Bearer " + first.session }, signal: AbortSignal.timeout(5_000),
+      });
+      assert.equal(obsolete.status, 401);
+      const outcome = parseNoteOutcomeLookup(await ownerPost(current, "/notes/recovery/outcome", {
+        format: "legacy", command,
+      }));
+      assert.equal(outcome.kind, "settled");
+      assert.deepEqual(outcome.receipt.original, { format: "legacy", command });
+      assert.deepEqual(outcome.receipt.result, { status: "committed", acceptedRevision: 2 });
+      // The fresh fixture deliberately loses its first committed response too.
+      await assert.rejects(() => ownerPost(current, "/rename", command), TypeError);
+      assert.equal(await ownerPost(current, "/rename", command), "committed");
+      assert.deepEqual((await pool.query(
+        "SELECT status FROM command_receipts WHERE actor = 'fixture-owner' AND request_id = $1",
+        [command.requestId],
+      )).rows, [{ status: "committed" }]);
+      assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
+        [{ title: command.title, revision: 2 }]);
+
+      const disconnected = directNotesReader(listenerPool, current.readAccess(current.session));
+      const events: NotesProjectionRead[] = [];
+      try {
+        disconnected.reader.watch(noteId, (value) => { events.push(value); });
+        await eventually(async () => events.some((value) =>
+          value.kind === "available" && value.projection?.revision === 2), "fresh owner snapshot");
+        // The connection is uniquely named and belongs only to this disposable
+        // test reader; the command owner uses a different pool.
+        const stopped = await pool.query(
+          "SELECT pg_terminate_backend(pid) AS stopped FROM pg_stat_activity WHERE application_name = $1 AND datname = current_database()",
+          [applicationName],
+        );
+        assert.deepEqual(stopped.rows, [{ stopped: true }]);
+        await eventually(async () => unavailable(events.at(-1), "notes.storage-unavailable"), "lost LISTEN reported");
+      } finally {
+        await disconnected.close();
+      }
+      const disconnectedCount = events.length;
+      assert.equal(await ownerPost(current, "/rename", {
+        requestId: randomUUID(), noteId, expectedRevision: 2, title: "after reconnect",
+      }), "committed");
+      const reopened = directNotesReader(listenerPool, current.readAccess(current.session));
+      const fresh: NotesProjectionRead[] = [];
+      try {
+        reopened.reader.watch(noteId, (value) => { fresh.push(value); });
+        await eventually(async () => fresh.some((value) =>
+          value.kind === "available" && value.projection?.revision === 3), "explicit reopen catches up");
+        assert.equal(oldEvents.length, sealedCount);
+        assert.equal(events.length, disconnectedCount);
+        const expiresAt = Date.now() + 1_000;
+        current.setSessionAccess(current.session, { allowed: true, expiresAt });
+        // No mutation or explicit revocation after scheduling the lease expiry.
+        await eventually(async () => unavailable(fresh.at(-1), "notes.access-expired"), "natural lease expiry");
+        assert.ok(Date.now() >= expiresAt);
+        assert.ok(unavailable(await reopened.reader.read(noteId), "notes.access-expired"));
+      } finally {
+        await reopened.close();
+      }
+      await flowEvidence(t, "direct-owner-restart-reopen", {
+        noteId, requestId: command.requestId, sameOwnerReceipt: true,
+        revisionAfterReplay: 2, revisionAfterReopen: 3, priorSessionRefused: true,
+        actualListenerDisconnect: true, naturalExpiry: true, closedObserversFenced: true,
+        restart: "owner-http-host-close-reopen", databaseProcessRestart: false,
+      });
+    } finally {
+      await current.close();
+    }
+  } finally {
+    await listenerPool.end();
+    await pool.end();
   }
 }

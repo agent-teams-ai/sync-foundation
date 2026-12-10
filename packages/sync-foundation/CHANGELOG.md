@@ -1,5 +1,12 @@
 # @agent-teams/sync-foundation
 
+## 0.2.0
+
+### Minor Changes
+
+- Add the engine-neutral `./contracts` type entry and retain the existing root, PowerSync and Get Modular entries. Embed the portable declaration closure in the SDK; no private package is needed at runtime.
+- Qualify independent npm and pnpm installs and the direct PostgreSQL reference, including explicit owner Host reopen, listener loss and lease expiry. Reference adapters are not new public SDK runtime exports.
+
 ## 0.1.0
 
 ### Minor Changes

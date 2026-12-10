@@ -9,6 +9,7 @@ import type { NotesProjectionRead } from "./notes-reader.contracts.ts";
 import {
   assertProjection,
   directOwnerJourney,
+  directOwnerRecoveryJourney,
   ownerPost,
 } from "./direct-read-watch.test-support.ts";
 import { eventually, flowEvidence } from "./replication.test-support.ts";
@@ -283,5 +284,17 @@ await test(
       await authority.close();
       await pool.end();
     }
+  },
+);
+
+await test(
+  "direct owner Host restart, actual listener disconnect and natural expiry",
+  { timeout: 120_000 },
+  async (t) => {
+    await directOwnerRecoveryJourney({
+      connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture",
+      connectionTimeoutMillis: 2_000,
+      query_timeout: 2_000,
+    }, t);
   },
 );

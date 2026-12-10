@@ -253,17 +253,23 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
   const directory = join(root, "sdk-contracts-consumer");
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
-    name: "public-sdk-contract-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
+    name: "public-sdk-contract-consumer", version: "1.0.0", private: true, type: "module",
     dependencies: { [sdk]: "file:" + archive.path },
   }));
-  run(directory, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
+  const npmFlags = ["--ignore-scripts", "--omit=peer", "--no-audit", "--no-fund"];
+  execFileSync("npm", ["install", ...npmFlags, "--save-exact"], { cwd: directory, stdio: "inherit" });
+  const npmLock = await readFile(join(directory, "package-lock.json"));
+  execFileSync("npm", ["ci", ...npmFlags, "--offline"], { cwd: directory, stdio: "inherit" });
+  assert.deepEqual(await readFile(join(directory, "package-lock.json")), npmLock);
   await writeFile(join(directory, "consumer.ts"), [
     'import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation/contracts";',
+    'import type { CommandUpload as RootUpload } from "@agent-teams/sync-foundation";',
     'type Owner = CommandUpload<string, { readonly id: string }>;',
     'type Pending = PendingUpload<string>;',
     'declare const owner: Owner;',
     'declare const pending: Pending;',
-    'void owner;',
+    'const compatible: RootUpload<string, { readonly id: string }> = owner;',
+    'void compatible;',
     'void pending;',
     '',
   ].join("\n"));
@@ -281,6 +287,9 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
   assert.equal(record(manifest.optionalDependencies ?? {})[contracts], undefined);
   assert.ok(!(await readdir(join(directory, "node_modules", "@agent-teams"))).includes("sync-contracts"),
     "the installed public consumer must not have the private package");
+  assert.deepEqual(await fileDigests(join(installed, "dist")), await fileDigests(join(workspace, archive.root, "dist")));
+  await cp(join(workspace, fixturePath, "portable-consumer.ts"), join(directory, "portable-consumer.ts"));
+  execFileSync(process.execPath, ["portable-consumer.ts"], { cwd: directory, stdio: "inherit" });
 }
 
 const root = await mkdtemp(join(tmpdir(), "sync-packed-"));
