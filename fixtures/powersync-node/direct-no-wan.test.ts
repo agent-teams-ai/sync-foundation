@@ -54,15 +54,16 @@ await test(
     try {
       const { Pool } = await import("pg");
       const { startAuthority } = await import("./authority.ts");
-      const { directOwnerJourney } = await import("./direct-read-watch.test-support.ts");
+      const { directOwnerJourney, directOwnerRecoveryJourney } = await import("./direct-read-watch.test-support.ts");
       const { flowEvidence } = await import("./replication.test-support.ts");
-      const pool = new Pool({
+      const config = {
         host: socket,
         database: "fixture",
         user: "fixture",
         connectionTimeoutMillis: 2_000,
         query_timeout: 2_000,
-      });
+      };
+      const pool = new Pool(config);
       const authority = await startAuthority(
         pool,
         "http://unused-direct-reference",
@@ -70,6 +71,7 @@ await test(
       );
       try {
         await directOwnerJourney(pool, authority, t, "linux-direct-no-wan");
+        await directOwnerRecoveryJourney(config, t);
         await flowEvidence(t, "linux-network-isolation", {
           interfaces: Object.keys(networkInterfaces()),
           defaultRoute: false,

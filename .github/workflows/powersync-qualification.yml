@@ -10,6 +10,11 @@ on:
         type: boolean
         required: true
         default: false
+      version:
+        description: Exact qualified SDK version to publish
+        type: string
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -174,6 +179,7 @@ jobs:
       - name: Verify source, qualification, checks and exact archive
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUESTED_RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           sha="$GITHUB_SHA"
@@ -185,13 +191,13 @@ jobs:
             echo "Observing required checks (attempt $attempt of 60)"
             checks="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100")"
             if jq -e '[.[].check_runs[]] as $checks |
-              ["admission / repository-admission", "Analyze (actions)", "Analyze (javascript-typescript)"] |
+              ["admission / repository-admission", "Analyze (actions)", "Analyze (javascript-typescript)", "Analyze (python)"] |
               all(.[]; . as $name | [$checks[] | select(.name == $name and .app.slug == "github-actions")] | max_by(.id) | .status == "completed" and .conclusion == "success")
             ' <<<"$checks" >/dev/null; then ready=true; break; fi
             sleep 10
           done
           [[ "$ready" == true ]] || { echo "Required checks did not all succeed" >&2; exit 1; }
-          for entry in 'admission / repository-admission|.github/workflows/repository-admission.yml|push' 'Analyze (actions)|dynamic/github-code-scanning/codeql|dynamic' 'Analyze (javascript-typescript)|dynamic/github-code-scanning/codeql|dynamic'; do
+          for entry in 'admission / repository-admission|.github/workflows/repository-admission.yml|push' 'Analyze (actions)|dynamic/github-code-scanning/codeql|dynamic' 'Analyze (javascript-typescript)|dynamic/github-code-scanning/codeql|dynamic' 'Analyze (python)|dynamic/github-code-scanning/codeql|dynamic'; do
             IFS='|' read -r name path event <<<"$entry"
             details="$(jq -er --arg name "$name" '[.[].check_runs[] | select(.name == $name and .app.slug == "github-actions")] | max_by(.id) | .details_url' <<<"$checks")"
             prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
@@ -210,7 +216,8 @@ jobs:
           jq -e --arg sha "$sha" '.source.revision == $sha and .source.declaredRevision == $sha and .source.state == "clean" and .sourceUnchanged == true and .positive.outcome == "passed" and .negative.report.outcome == "rejected"' release-qualification.json >/dev/null
           jq -er '.archiveSha256 + "  sync-foundation.tgz"' installed-hosts.json | sha256sum --check
           tar -xOzf sync-foundation.tgz package/package.json > manifest.json
-          jq -e '.name == "@agent-teams/sync-foundation" and .private == false and .license == "Apache-2.0" and (.version | test("^0\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' manifest.json >/dev/null
+          jq -e '.name == "@agent-teams/sync-foundation" and .private == false and .license == "Apache-2.0" and (.version | test("^0\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) and ([.dependencies // {}, .devDependencies // {}, .optionalDependencies // {}, .peerDependencies // {}] | all(has("@agent-teams/sync-contracts") | not))' manifest.json >/dev/null
+          [[ -n "$REQUESTED_RELEASE_VERSION" && "$(jq -er .version manifest.json)" == "$REQUESTED_RELEASE_VERSION" ]] || { echo "Requested version differs from qualified archive" >&2; exit 1; }
           tar -tzf sync-foundation.tgz > archive-files.txt
           grep -qx 'package/LICENSE' archive-files.txt
           grep -qx 'package/NOTICE' archive-files.txt
@@ -274,7 +281,7 @@ jobs:
           assert.match(source?.digest?.gitCommit ?? '', /^[0-9a-f]{40}$/, 'source commit is missing');
           if (process.env.RELEASE_NEW_PUBLISH === 'true') assert.equal(source.digest.gitCommit, process.env.RELEASE_SHA);
           NODE
-    needs: native-sync
+    needs: [native-sync, direct-local-no-wan]
     permissions:
       actions: read
       checks: read

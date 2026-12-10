@@ -37,10 +37,13 @@ staged or failed attempt as a release or blindly retry an uncertain publish.
 
 The 2026-12-09 source successor adds internal portable contracts and direct
 PostgreSQL read/watch qualification, but is not included in the already
-published 0.1.0 archive. Its package manifest remains at the existing version
-until a separate versioned release change is prepared; the manual publisher
-fails closed if an altered archive is presented for an already-published
-version. Do not dispatch publication for this source successor at 0.1.0.
+published 0.1.0 archive. D9 prepares a separate 0.2.0 source candidate. The manual publisher fails
+closed if an altered archive is presented for an already-published version.
+Do not dispatch publication for this source successor at 0.1.0. To publish 0.2.0,
+use the existing workflow on qualified main with `publish: true` and
+`version: 0.2.0` after release approval; the version must match the packed
+manifest. Both native and direct no-WAN jobs must pass before publication.
+The candidate does not establish a registry write or signed provenance.
 
 For each subsequent release, verify registry version, archive integrity, signed
 provenance and source/workflow binding, then install the exact registry version

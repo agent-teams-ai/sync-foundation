@@ -8,8 +8,9 @@ explicit product ownership.
 ## Current status
 
 The published `@agent-teams/sync-foundation@0.1.0` package provides portable,
-PowerSync and optional Get Modular exports. The current source adds an internal,
-independently packable contract package and a qualified direct PostgreSQL reader.
+PowerSync and optional Get Modular exports. The 0.2.0 source candidate adds an internal, independently packable contract
+package, a public type-only contracts entry and direct PostgreSQL reader qualification.
+The candidate is not a new registry publication.
 The qualification route builds both archives and installs them
 into independent note and template Hosts, then exercises native SQLite,
 PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
@@ -38,7 +39,8 @@ their own gates. Fully Local products retain their independent authority.
 | Common SDK engineering profile and actual adoption evidence | [Universal SDK embedded profile adoption](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption) |
 | Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
 | Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
-| Runnable SDK qualification, exact private artifacts and supported scope | [Qualification guide](docs/integration/qualification.md) |
+| Runnable SDK qualification, exact packed artifacts and supported scope | [Qualification guide](docs/integration/qualification.md) |
+| Standalone SDK completion, no product adoption | [D9 plan](docs/plans/standalone-sdk-completion-plan.md) |
 | Agent instructions | [AGENTS](AGENTS.md) |
 
 The broader ecosystem design and engine comparison are in
@@ -46,8 +48,8 @@ The broader ecosystem design and engine comparison are in
 This repository owns its implementation plan; existing product contracts,
 organization standards and upstream library owners retain authority.
 
-The first library artifact can be consumed privately after exact packed
-qualification. Public npm publication is a separate tracked release milestone.
+Use the exact qualified 0.2.0 candidate archive until its separate npm
+publication is verified. The published 0.1.0 artifact remains immutable.
 
 ## Paradev implementation reference (2026-12-02; advisory)
 

@@ -198,6 +198,27 @@ The separate artifact retains `linux-direct-no-wan.json`,
 exact tested source revision. Inspect both jobs and artifacts before claiming
 this source passed; merely adding the cases is not qualification.
 
+## D9 standalone completion
+
+The [standalone plan](../plans/standalone-sdk-completion-plan.md) extends the
+existing installed direct journey, both in the service route and Linux no-WAN
+worker. The new `direct-owner-restart-reopen.json` receipt records same-owner
+HTTP Host close/reopen over the retained PostgreSQL database, durable original
+receipt after two lost responses, invalid previous session, actual connection
+loss, explicit listener reopen at the latest revision, natural lease expiry
+and callback fencing. This does not represent a database-server restart,
+independent durable direct-client storage or an automatic reconnect scheduler.
+
+The public SDK-only consumer uses the staged packer to remove the source-only
+private contracts workspace edge from every dependency field in the published
+manifest. It then performs actual npm install from the exact tarball, offline
+npm ci and strict compilation of the portable root and contracts. It executes
+the portable owner/receipt fixture, compares dist bytes, and refuses an
+installed private contract package. The separate pnpm installs and service
+Hosts are retained. The public 0.2.0 source candidate is not an npm publication.
+The publication workflow requires both full native and isolated direct jobs,
+all applicable exact-SHA CodeQL analyses and explicit matching version approval.
+
 ## Private release preparation gate
 
 The [release qualification Host](../../tools/check-release.ts) uses the official
@@ -255,8 +276,9 @@ registry metadata while deriving those edges; the complete unchanged graph must
 still compare equal. The resulting lock is frozen and its actual isolated
 installation is offline. The guide's literal contract-only consumer is strictly
 compiled and run in a separate installation without the implementation, engines
-or tooling. A second consumer installs only the SDK archive and compiles the
-public `./contracts` type entry. The guide's SDK manifest and both consumer
+or tooling. A second consumer installs only the SDK archive using npm, verifies an offline
+locked reinstall, compiles the public root and `./contracts` type entry and
+executes the portable example. The guide's SDK manifest and both consumer
 examples are extracted verbatim.
 The strictly checked `portable-consumer.ts` is copied into that minimal
 portable installation. It performs a real file-backed local SQLite command
