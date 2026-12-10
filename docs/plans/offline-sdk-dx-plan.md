@@ -19,18 +19,17 @@ current E-profile adoption uses the already admitted graph, not those proposals.
    is merged. Its ordinary library, TypeScript/Go service calls, Rust/Python
    binding, literal documentation examples, independent installed artifacts and
    refusal controls are available through the existing Foundation development API.
-2. Prepare the required [organization standard](https://github.com/agent-teams-ai/.github/pull/503)
-   and [exact graph adapter](https://github.com/agent-teams-ai/.github/pull/507).
-   The initial exact trees were independently reviewed and passed normal CI. Their ordinary
-   central merge is blocked by the existing required admission source's mismatch
-   with the current protection profile; the SDK task does not alter that protection.
-   Current source revisions, checks and live delivery readbacks are retained in issue #8.
-   Keep Sync on its already admitted Foundation 4.0.3 / FMS 0.4.4 / Stack 0.4.0
-   tuple and immutable caller. These provide the authored Library mechanisms.
-   The optional 4.2.1 / 0.4.7 upgrade waits for actual central admission.
-3. Sync main records the E — embedded library profile through #16. This successor
-   preserves that profile, adds the documented `sdk:check`/`sdk:pack` route, and
-   retains the public 0.1.0 package baseline and existing source governance.
+2. The historical central [standard proposal #503](https://github.com/agent-teams-ai/.github/pull/503)
+   and [graph proposal #507](https://github.com/agent-teams-ai/.github/pull/507) are
+   closed without merge; they are not prerequisites for this standalone SDK. The
+   maintained organization standard now documents the E — embedded profile, and
+   [Foundation #511](https://github.com/agent-teams-ai/engineering-foundation/pull/511)
+   is merged. Keep Sync on its admitted Foundation 4.0.3 / FMS 0.4.4 / Stack 0.4.0
+   tuple. The optional 4.2.1 / 0.4.7 graph upgrade is not required for D9 and is
+   deliberately not adopted.
+3. Sync main records the E — embedded library profile through #16. D8 preserved
+   the published 0.1.0 registry artifact; D9 prepares an independently qualified
+   0.2.0 candidate while keeping 0.1.0 immutable and retaining existing governance.
 4. Qualify the narrow direct owner reference and review all changes independently.
    Bind completion to exact source, installed archives and resulting-main execution.
 
@@ -90,21 +89,24 @@ report a percentage of universal readiness without an explicit capability
 denominator. The artifact/run evidence, supported-target matrix and remaining
 boundaries are the completion record.
 
-## External central admission blocker
+## Historical external central admission investigation (not a current blocker)
 
-Read-only investigation of central PR #507 run
+The dated read-only investigation of central PR #507 run
 [46731617174](https://github.com/agent-teams-ai/.github/actions/runs/46731617174/job/142944242488)
-found that immutable v4 passed source preflight, frozen installation, strict
-compile, focused checks and full native central checks, then refused the live
-protection profile at final binding (`Required main scope drift`). That dated readback
-contained an additional explicit main selector, an update restriction and an
-owner actor in always mode; the immutable source admits the predecessor profile.
-Later live settings can change independently of this historical failure. Issue #8
-records the current readback, required GitHub approvals and exact delivery state;
-do not infer current settings from this archived run.
-Changing only the first comparison or rerunning it cannot qualify the current
-profile. The existing V14 transition is finite authority for its own PR/canaries,
-not permission to admit these SDK PRs. No protection, bypass, frozen source or
-other owner's work was changed. The governance owner must qualify an ordinary
-admission source for the intended current profile before #503/#507 can merge.
-This is separately recorded from successful SDK code and behavioral qualification.
+found a `Required main scope drift` refusal against the protection profile at
+that time. This records why the proposed central graph upgrade was not merged;
+it does not describe the current Sync repository state or block the E-profile
+SDK.
+
+The current maintained organization standard recognizes the E — embedded
+profile; Foundation #511 is merged; central #503/#507 are closed without merge.
+Sync continues to use its already admitted development graph. No branch
+protection, bypass, frozen source or other owner's work was changed to obtain
+the local qualification. Reopen central governance only if the organization
+standard owner explicitly requires a new shared capability; it is not a D9
+acceptance item.
+
+This historical governance investigation is separate from successful SDK
+source, packed-consumer and behavioral qualification. The current standalone
+work and exact release boundary are tracked in the
+[D9 plan](standalone-sdk-completion-plan.md).
