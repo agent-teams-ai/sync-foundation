@@ -9,6 +9,11 @@ The D6/D7 predecessor is verified main
 
 ## Delivery order
 
+Historical D8 delivery is merged in #10; #19 followed with dependency fixes.
+The [D9 plan](standalone-sdk-completion-plan.md) owns the standalone successor.
+The central #503/#507 proposals described below are historical closed PRs;
+current E-profile adoption uses the already admitted graph, not those proposals.
+
 1. The maintained Universal SDK authoring path in
    [Foundation #511](https://github.com/agent-teams-ai/engineering-foundation/pull/511)
    is merged. Its ordinary library, TypeScript/Go service calls, Rust/Python
@@ -65,7 +70,7 @@ test fixture remain private 0.0.0 packages and are not represented as npm releas
 
 The current source successor delivers maintainable SDK engineering, installed
 archive qualification and reference behavior; it does not replace the already
-published 0.1.0 registry artifact. A later versioned successor release remains
+published 0.1.0 registry artifact. The D9 0.2.0 candidate and its separate registry publication remain
 tracked by [#2](https://github.com/agent-teams-ai/sync-foundation/issues/2) and
 requires its own exact version, archive and explicit manual publish dispatch.
 Native desktop

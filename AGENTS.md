@@ -5,10 +5,6 @@
 Start with [initial implementation plan](docs/plans/initial-implementation-plan.md)
 and [BOOTSTRAP](BOOTSTRAP.md). Follow the owner-assigned scope.
 Before planning, implementing or reviewing read the organization
-For SDK work, follow the E — embedded profile and the local adoption record in
-[SDK design](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption).
-Do not add generators or Foundation runtime imports when the embedded profile
-does not need them.
 [Engineering Quality Standard](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md),
 [Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md),
 [repository admission](https://github.com/agent-teams-ai/.github/blob/main/docs/repository-admission.md#new-repository-bootstrap),
@@ -36,6 +32,13 @@ for this related delivery; no merge, publication or production deployment
 without its own authorization and gates.
 
 ## SDK authoring and local authority
+
+Follow the E — embedded profile and the local adoption record in
+[SDK design](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption).
+Do not add generators or Foundation runtime imports when the embedded profile
+does not need them. For standalone completion read the
+[D9 plan](docs/plans/standalone-sdk-completion-plan.md). Do not infer product
+adoption or add unsupported profiles from a release candidate.
 
 For all SDK work, follow the required organization
 [Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/02f7c7d8b32dd0b1c6d816cc207a2f791bb270f2/docs/universal-sdk-standard.md),

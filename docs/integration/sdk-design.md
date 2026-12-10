@@ -299,7 +299,9 @@ Engineering Foundation into a production dependency or make Sync a service SDK.
 - **Release boundary:** `@agent-teams/sync-foundation@0.1.0` was published on
   2026-12-02 with verified provenance. That registry version predates the
   `./contracts` subpath and direct-reader changes qualified by this source
-  successor. This task does not publish a new version or claim product adoption.
+  successor. D9 prepares the 0.2.0 candidate with independent npm qualification;
+  registry publication remains an explicit version-matched release action.
+  No product adoption is claimed.
 
 Existing commands are the explicit profile map: `test:packed` is the
 installed-artifact check, `test:packed:services` is the real-service packed

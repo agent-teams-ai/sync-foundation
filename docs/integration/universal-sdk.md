@@ -14,13 +14,12 @@ The authored embedded profile uses the existing admitted Foundation **4.0.3**,
 Feature Module Standard **0.4.4**, Stack **0.4.0**, Node **26.11.1** and pnpm
 **11.20.0**. All package pins remain exact and registry-resolved. The generation
 observer added in Foundation 4.2.1 is unnecessary for this authored library.
-Its optional graph upgrade is prepared in central PR #507, not silently adopted.
-
-The owner has required this SDK workflow. The linked exact organization-standard
-source is independently reviewed in central PR #503; its main-branch merge is
-blocked by the pre-existing admission/protection-profile mismatch. This local
-adoption and its checks are concrete; organization-wide deployment is not claimed.
-See the [D8 plan](../plans/offline-sdk-dx-plan.md) for the exact external boundary.
+The optional graph upgrade in central PR #507 is closed without merge and is
+not needed here. Foundation #511 is merged; the maintained [organization
+standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md)
+recognizes this E profile. Central #503 is historical and closed without merge.
+This local adoption does not claim organization-wide deployment. See the
+[D9 plan](../plans/standalone-sdk-completion-plan.md) for the current boundary.
 
 ## One authoring route
 
@@ -60,8 +59,8 @@ npm coordinate.
 
 The existing public npm release `@agent-teams/sync-foundation@0.1.0` predates
 the new `./contracts` subpath and direct-reader changes in this source successor.
-The successor archive is qualification evidence, not a replacement for the
-published registry version. Subsequent publication is a separate release action
+The 0.2.0 source candidate archive is qualification evidence, not a replacement
+for the published registry version. Subsequent publication is a separate release action
 with its own version and explicit approval gate.
 
 ## Install the qualified SDK archive in a fresh project
@@ -95,8 +94,9 @@ create the native lock, then use `pnpm install --offline --frozen-lockfile`
 for repeats. This portable profile requires no optional adapters. Select and
 pin the actual upstream PowerSync/Get Modular packages only when using those
 public entries. The packed qualification extracts this literal manifest,
-installs only the SDK archive, and strictly compiles the portable consumer plus
-a type-only consumer of `./contracts`.
+installs only the SDK archive. Independent npm and pnpm consumers qualify
+portable execution, strict root/contracts compilation and the SDK-only
+runtime dependency closure.
 
 ## An independently installed contract consumer
 

@@ -15,8 +15,10 @@ The root entry requires neither PowerSync nor Get Modular.
 
 ## Installation
 
+For the 0.2.0 candidate use its exact source-bound qualified SDK archive:
+
 ```sh
-npm install --save-exact @agent-teams/sync-foundation@0.1.0
+npm install --save-exact ./sync-foundation.tgz
 ```
 
 ## Portable contracts
@@ -24,8 +26,9 @@ npm install --save-exact @agent-teams/sync-foundation@0.1.0
 The qualified source successor adds the type-only entry
 `@agent-teams/sync-foundation/contracts`, which exports `CommandUpload` and
 `PendingUpload` without loading an implementation or an optional engine. This
-subpath is not present in the already published 0.1.0 registry artifact; use it
-after installing the corresponding versioned successor:
+subpath is not present in the already published 0.1.0 registry artifact. Once
+0.2.0 publication is verified, use the exact registry version instead of the
+candidate tarball. The type-only entry is:
 
 ```ts
 import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation/contracts";
@@ -44,6 +47,7 @@ compatible with the peer ranges in the package manifest.
 | Entry | Capability |
 | --- | --- |
 | `@agent-teams/sync-foundation` | `settleUpload` and its portable owner ports |
+| `@agent-teams/sync-foundation/contracts` | Type-only neutral ports; no engine or private package required |
 | `@agent-teams/sync-foundation/powersync` | `createPowerSyncUploader`, `createPowerSyncConnector` and the typed unsupported-transaction refusal |
 | `@agent-teams/sync-foundation/get-modular` | `createPowerSyncGroup`, typed connector contract/capabilities and the same refusal identity for Host assembly |
 
