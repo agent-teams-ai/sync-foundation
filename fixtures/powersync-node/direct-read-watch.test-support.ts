@@ -13,6 +13,10 @@ import { parseNoteOutcomeLookup } from "./notes-recovery.validation.ts";
 import type { NotesProjectionRead, NotesReader } from "./notes-reader.contracts.ts";
 import { eventually, flowEvidence } from "./replication.test-support.ts";
 
+function isUnavailable(value: NotesProjectionRead | undefined, code: string): boolean {
+  return value?.kind === "unavailable" && value.reason.code === code;
+}
+
 export async function ownerPost(authority: NotesAuthorityTestHandle, path: string, value: unknown) {
   const response = await fetch(authority.api + path, {
     method: "POST",
@@ -195,8 +199,6 @@ export async function directOwnerRecoveryJourney(config: PoolConfig, t: TestCont
   const listenerPool = new Pool({ ...config, application_name: applicationName, max: 1 });
   const noteId = randomUUID();
   const command = { requestId: randomUUID(), noteId, expectedRevision: 1, title: "retained after restart" };
-  const unavailable = (value: NotesProjectionRead | undefined, code: string) =>
-    value?.kind === "unavailable" && value.reason.code === code;
   try {
     await pool.query(
       "INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'before restart', 1)",
@@ -212,8 +214,8 @@ export async function directOwnerRecoveryJourney(config: PoolConfig, t: TestCont
       await eventually(async () => oldEvents.some((value) =>
         value.kind === "available" && value.projection?.revision === 2), "lost ACK owner commit");
       await first.close();
-      await eventually(async () => unavailable(oldEvents.at(-1), "notes.access-expired"), "old owner session sealed");
-      assert.ok(unavailable(await old.reader.read(noteId), "notes.access-expired"));
+      await eventually(async () => isUnavailable(oldEvents.at(-1), "notes.access-expired"), "old owner session sealed");
+      assert.ok(isUnavailable(await old.reader.read(noteId), "notes.access-expired"));
     } finally {
       await old.close();
       await first.close();
@@ -255,7 +257,7 @@ export async function directOwnerRecoveryJourney(config: PoolConfig, t: TestCont
           [applicationName],
         );
         assert.deepEqual(stopped.rows, [{ stopped: true }]);
-        await eventually(async () => unavailable(events.at(-1), "notes.storage-unavailable"), "lost LISTEN reported");
+        await eventually(async () => isUnavailable(events.at(-1), "notes.storage-unavailable"), "lost LISTEN reported");
       } finally {
         await disconnected.close();
       }
@@ -274,9 +276,9 @@ export async function directOwnerRecoveryJourney(config: PoolConfig, t: TestCont
         const expiresAt = Date.now() + 1_000;
         current.setSessionAccess(current.session, { allowed: true, expiresAt });
         // No mutation or explicit revocation after scheduling the lease expiry.
-        await eventually(async () => unavailable(fresh.at(-1), "notes.access-expired"), "natural lease expiry");
+        await eventually(async () => isUnavailable(fresh.at(-1), "notes.access-expired"), "natural lease expiry");
         assert.ok(Date.now() >= expiresAt);
-        assert.ok(unavailable(await reopened.reader.read(noteId), "notes.access-expired"));
+        assert.ok(isUnavailable(await reopened.reader.read(noteId), "notes.access-expired"));
       } finally {
         await reopened.close();
       }
