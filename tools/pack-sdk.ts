@@ -40,7 +40,7 @@ export async function packSdkArchive(destination: string): Promise<string> {
     const packageName = String(manifest.name);
     const packageVersion = String(manifest.version);
     assert.equal(packageName, "@agent-teams/sync-foundation");
-    assert.match(packageVersion, /^0\\.\\d+\\.\\d+$/u);
+    assert.match(packageVersion, /^0\.\d+\.\d+$/u);
     const filename = packageName.slice(1).replace("/", "-") + "-" + packageVersion + ".tgz";
     const archive = join(output, filename);
     await readFile(archive);
