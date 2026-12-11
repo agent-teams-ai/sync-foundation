@@ -119,7 +119,7 @@ export async function startReferenceApp(options: ReferenceAppOptions): Promise<R
     await prepareReferenceDatabase(pool, options.targetId, recoveryOnly);
     // A restored authority starts closed and is never activated by ordinary
     // startup. Matching retained receipts may resolve; absence is not proof.
-    const authority = await startAuthority(pool, options.powersyncEndpoint, options.signingKey, {
+    const authority = await startAuthority(pool, recoveryOnly ? "http://127.0.0.1:9" : options.powersyncEndpoint, options.signingKey, {
       targetId: options.targetId,
       ...(recoveryOnly ? { recovery: { targetId: options.targetId, clock: { now: Date.now }, policy: {
         maximumCommandValidityMs: 300_000, fullResultGraceMs: 60_000, maximumClockSkewMs: 1_000, recoveryGraceMs: 60_000,
