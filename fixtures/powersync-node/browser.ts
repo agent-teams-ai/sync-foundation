@@ -42,7 +42,15 @@ interface OpenScope extends BrowserUploadScope {
   remainingCleanup: Set<() => Promise<void> | void> | undefined;
 }
 
-let scope: OpenScope | undefined;
+/** Failed preparation can own a database before any feature client exists. */
+interface FailedOpeningScope {
+  readonly database: PowerSyncDatabase;
+  closing: true;
+  closePromise: Promise<void> | undefined;
+  readonly remainingCleanup: Set<() => Promise<void> | void>;
+}
+
+let scope: OpenScope | FailedOpeningScope | undefined;
 let opening = false;
 let openingGeneration = 0;
 let assetsReady = false;
@@ -118,6 +126,17 @@ function recoveryChanged(owned: OpenScope) {
   }
 }
 
+function failedOpeningScope(database: PowerSyncDatabase, access: ReturnType<typeof createBrowserAccess>,
+  notes: NotesClient | undefined, recovery: PreparedNotesRecovery | undefined,
+  subscriptions: readonly ((() => void) | undefined)[]): FailedOpeningScope {
+  const cleanup = new Set<() => Promise<void> | void>();
+  if (notes !== undefined) { cleanup.add(() => notes.close()); }
+  for (const stop of subscriptions) { if (stop !== undefined) { cleanup.add(stop); } }
+  if (recovery !== undefined) { cleanup.add(() => recovery.close()); }
+  cleanup.add(() => { access.close(); });
+  return { database, closing: true, closePromise: undefined, remainingCleanup: cleanup };
+}
+
 async function openScope(account: BrowserAccount, lease: CachedLease, session: string | undefined,
   generation: number, createdStore?: BrowserCreatedStore) {
   const database = new PowerSyncDatabase({
@@ -133,6 +152,8 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
   let opened: OpenScope | undefined;
   let recovery: PreparedNotesRecovery | undefined;
   let notes: NotesClient | undefined;
+  let stopStatus: (() => void) | undefined;
+  let stopAccess: (() => void) | undefined;
   let stopRecovery: (() => void) | undefined;
   const openingFence = () => {
     if (!ownsOpening(generation)) { throw new NotesRecoveryFailure({ kind: "unavailable", reason: { code: "notes.scope-closed" } }); }
@@ -168,8 +189,8 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
     notes = createNotesClient(database, access.access, { version, ...(recovery === undefined ? {} : { recovery }) });
     const noteId = localStorage.getItem(noteKey(account));
     rememberLease(account, lease);
-    const stopStatus = database.registerListener({ statusChanged: notify });
-    const stopAccess = access.access.subscribe(notify);
+    stopStatus = database.registerListener({ statusChanged: notify });
+    stopAccess = access.access.subscribe(notify);
     const owned: OpenScope = { account, database, notes, access, recovery, stopStatus, stopAccess, stopRecovery: () => { stopRecovery?.(); }, session,
       noteId: noteId !== null && uuid.test(noteId) ? noteId : null,
       credentialGeneration: 0, closing: false, closePromise: undefined, remainingCleanup: undefined,
@@ -180,18 +201,17 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
     error = null;
     notify();
   } catch (failure) {
-    if (scope?.database === database) {
-      scope.closing = true;
-      scope.stopStatus();
-      scope.stopAccess();
-      scope.stopRecovery();
-      scope = undefined;
+    const reportFailure = opening && openingGeneration === generation;
+    if (scope?.database !== database) {
+      scope = failedOpeningScope(database, access, notes, recovery, [stopStatus, stopAccess, stopRecovery]);
     }
-    await notes?.close();
-    await recovery?.close();
-    access.close();
-    await database.close();
-    if (ownsOpening(generation)) { return fail(failure instanceof BrowserFailure ? failure.code : "browser.storage-unavailable"); }
+    // The same close owner retains every failed disposer and the native handle.
+    // A new opening must not replace this sealed scope while cleanup is owed.
+    try { await close(); }
+    catch (cleanupFailure) {
+      throw new AggregateError([failure, cleanupFailure], "Reference opening and cleanup failed", { cause: cleanupFailure });
+    }
+    if (reportFailure) { return fail(failure instanceof BrowserFailure ? failure.code : "browser.storage-unavailable"); }
     throw failure;
   }
 }
@@ -271,9 +291,9 @@ async function refreshCredentials(session: string) {
   notify();
 }
 
-async function closeScope(owned: OpenScope) {
+async function closeScope(owned: OpenScope | FailedOpeningScope) {
   const failures: unknown[] = [];
-  const cleanup = owned.remainingCleanup ??= new Set([
+  const cleanup = "notes" in owned ? owned.remainingCleanup ??= new Set([
     () => owned.notes.close(),
     () => pauseBrowserUploads(owned),
     owned.stopStatus,
@@ -281,7 +301,7 @@ async function closeScope(owned: OpenScope) {
     owned.stopRecovery,
     () => owned.recovery?.close(),
     () => { owned.access.close(); },
-  ]);
+  ]) : owned.remainingCleanup;
   // Try every owned cleanup step; an explicit retry must not call a successful
   // disposer again. A failed native close never releases this scope's ownership.
   for (const dispose of cleanup) {
@@ -304,7 +324,7 @@ function close(): Promise<void> {
   if (owned === undefined) { return Promise.resolve(); }
   if (owned.closePromise !== undefined) { return owned.closePromise; }
   owned.closing = true;
-  owned.credentialGeneration++;
+  if ("credentialGeneration" in owned) { owned.credentialGeneration++; }
   if (error === "browser.close-failed") { error = null; }
   // Notes close seals and fences feature writes even when cleanup reports an
   // error. Remote queue drain is never a prerequisite for releasing this Host.

@@ -62,3 +62,25 @@ owner decisions from D8/D9.
   with its new native failed-opening regression. Its Chromium result must
   demonstrate the ownership failure before the lifecycle correction is
   qualified. This checkpoint is not a passing complete delivery.
+- That counterexample is now executed: revision
+  `e5a3515b7820d49aa1cf2b74bcc47f10a1476035`, [run 48815806467](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48815806467),
+  native job `150091056603`, fails the installed Chromium assertion with actual
+  `idle` versus required `retryable`. The portable 2, source-native 33,
+  installed-native 33 and service 9 cases passed before that failure; the
+  other Chromium journey and isolated no-WAN job passed as well. This is the
+  expected RED regression, not a full passing result.
+- The correction retains a small sealed failed-opening scope with only its
+  acquired native database and remaining disposers. It reuses the existing
+  close retry loop, preserves both initiating and cleanup errors, and keeps
+  ordinary OpenScope disposal order and credential fencing unchanged. The
+  regression is unchanged between RED and correction. Strict browser types
+  and full typed lint passed; independent source review checks the same
+  acquired-resource, cancellation and retry boundaries.
+
+## Delivery record
+
+[PR #23](https://github.com/agent-teams-ai/sync-foundation/pull/23) owns the final
+review, corrected-head qualification, source/archive-bound setup observations,
+merge and resulting-main verification. Read its final delivery comment and
+completed checks for the actual result; the RED run above remains historical
+counterexample evidence and cannot qualify the corrected revision.
