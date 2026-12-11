@@ -83,7 +83,13 @@ export async function startIdentityRuntime(t: TestContext) {
   const provider = launch(keycloak, join(keycloak, "bin/kc.sh"), ["start", "--optimized", "--import-realm"], "Keycloak");
   let service: ReturnType<typeof launch> | undefined;
   t.after(async () => {
-    try { await service?.close(); } finally { await provider.close(); }
+    try {
+      await service?.close();
+      await assert.rejects(fetch(url + "/health/live", { signal: AbortSignal.timeout(1_000) }));
+    } finally {
+      await provider.close();
+      await assert.rejects(fetch(issuer + "/.well-known/openid-configuration", { signal: AbortSignal.timeout(1_000) }));
+    }
   });
   await ready(issuer + "/.well-known/openid-configuration", () => { provider.assertRunning(); }, (value) => value.issuer === issuer);
   const running = launch(directory, process.execPath, ["apps/server/dist/main.js"], "Identity");

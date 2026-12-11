@@ -10,6 +10,7 @@ import { createConnectTransport } from "@connectrpc/connect-node";
 import { IdentityService } from "@agent-teams/identity-contracts";
 import type { ConsumerEvidencePolicy } from "@agent-teams/identity-contracts";
 import { Pool } from "pg";
+import { decodeJwt } from "jose";
 import { startIdentityRuntime } from "./identity-native.test-support.ts";
 import { createIdentityNotesAccess } from "./identity-notes-access.ts";
 import type { IdentityNotesAccess } from "./identity-notes-access.ts";
@@ -85,6 +86,13 @@ await test("actual Identity lease gates installed SDK custody and server admissi
   let owner: Awaited<ReturnType<typeof bindOwner>> | undefined;
   try {
     assert.equal(initial.access.current().kind, "allowed");
+    const credentials = await connector(firstOwner.api, firstOwner.session).fetchCredentials();
+    assert.ok(credentials !== null);
+    const expiration = decodeJwt(credentials.token).exp;
+    const allowed = firstOwner.readAccess(firstOwner.session).access.current();
+    assert.equal(allowed.kind, "allowed");
+    assert.ok(expiration !== undefined && expiration * 1_000 <= allowed.expiresAt,
+      "actual signed replication token must not outlive the admitted Identity lease");
     assert.equal((await fetch(firstOwner.api + "/credentials", { headers: { authorization: "Bearer " + firstOwner.otherSession } })).status, 403);
     await database.connect(connector(firstOwner.api, firstOwner.session));
     await observeNote(database, noteId, 1);
@@ -153,6 +161,7 @@ await test("actual Identity lease gates installed SDK custody and server admissi
     await runtime.suspend({ accountId: pin.accountId, authorityIncarnation: pin.authorityIncarnation }, pin.lastRevision);
     assert.equal(await fresh.refresh(), false);
     assert.equal(fresh.access.current().kind, "denied");
+    await assert.rejects(connector(owner.api, owner.session).fetchCredentials());
     assert.deepEqual(await notes.read(noteId), { kind: "unavailable", reason: { code: "notes.access-expired" } });
     await assert.rejects(createNoteAuthoritySubmission(owner.api, owner.session)({
       requestId: revoked.requestId, noteId, expectedRevision, title: "revoked original",
@@ -167,7 +176,7 @@ await test("actual Identity lease gates installed SDK custody and server admissi
       workloadDidNotExtendProof: true, naturalLeaseExpiry: true, explicitFreshLogin: true,
       sameOriginalAfterReopen: true, ownerEffects: 1, ownerReceipts: 1,
       revokedActorRefusedBeforeEffect: true, revokedOriginalRetained: true,
-      otherActorRefused: true, productionConsumer: false,
+      otherActorRefused: true, replicationTokenBoundToLease: true, revokedCredentialsRefused: true, productionConsumer: false,
     });
   } finally {
     await notes.close();

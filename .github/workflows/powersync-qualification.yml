@@ -41,7 +41,8 @@ jobs:
           mkdir -p "$socket"
           chmod 777 "$socket"
           printf 'SYNC_PG_SOCKET_DIR=%s\n' "$socket" >> "$GITHUB_ENV"
-          docker run --name sync-direct-pg --detach --network none \
+          bash tools/pull-qualified-images.sh "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"
+          docker run --pull never --name sync-direct-pg --detach --network none \
             -e POSTGRES_DB=fixture -e POSTGRES_USER=fixture -e POSTGRES_PASSWORD=fixture \
             -v "$socket:/var/run/postgresql" \
             -v "$PWD/fixtures/powersync-node/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" \
@@ -93,12 +94,12 @@ jobs:
         working-directory: fixtures/powersync-node
         run: |
           image="$(node -p 'JSON.parse(require("node:fs").readFileSync("service-pin.json", "utf8")).powersync')"
-          docker pull "$image"
+          bash ../../tools/pull-qualified-images.sh "$image" "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"
           printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
           key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
           echo "::add-mask::$key"
           printf 'PS_CLIENT_AUTH_KEY=%s\n' "$key" >> "$GITHUB_ENV"
-          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up -d
+          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up --pull never -d
           for i in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
             echo "Waiting for PowerSync ($i/60)"
@@ -266,12 +267,12 @@ jobs:
         working-directory: fixtures/powersync-node
         run: |
           image="$(node -p 'JSON.parse(require("node:fs").readFileSync("service-pin.json", "utf8")).powersync')"
-          docker pull "$image"
+          bash ../../tools/pull-qualified-images.sh "$image" "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"
           printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
           key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
           echo "::add-mask::$key"
           printf 'PS_CLIENT_AUTH_KEY=%s\n' "$key" >> "$GITHUB_ENV"
-          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up -d
+          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up --pull never -d
           for i in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
             echo "Waiting for PowerSync ($i/60)"

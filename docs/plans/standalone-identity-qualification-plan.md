@@ -35,3 +35,14 @@ Estimated ~350 implementation/test LOC plus workflow/pins; complexity 8/10,
 target reliability 9/10, pre-CI confidence 6/10. Review typed and lock checks,
 real provider startup, positive/negative scenario, exact artifact and cleanup.
 Do not call implementation complete before the real independent job passes.
+
+## Qualification hardening
+
+The same fixed PostgreSQL and PowerSync image digests are pulled with a bounded
+three-attempt retry on registry errors; no fallback image, mirror, test skip or
+privilege change. The no-WAN lane still starts its actual PG container with
+network none, after the pinned image is verified locally. This addresses the
+observed Docker Hub authentication endpoint timeouts/500s without changing the
+E2E assertion or release predicate. The Identity lane also proves actual
+replication token expiry is bounded by its admitted lease, denial refuses new
+credentials, and both disposable HTTP services stop after owned cancellation.
