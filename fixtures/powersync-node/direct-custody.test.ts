@@ -18,12 +18,16 @@ import { flowEvidence } from "./replication.test-support.ts";
 
 const policy = { maximumCommandValidityMs: 300_000, fullResultGraceMs: 60_000, maximumClockSkewMs: 0, recoveryGraceMs: 60_000 };
 
-async function crashAfterAdmission(context: TestContext, filename: string, noteId: string, requestId: string,
-  owner: Extract<NoteAuthorityRead, { readonly kind: "available" }>, expiry: number) {
+async function crashAfterAdmission(context: TestContext, filename: string, original: {
+  readonly noteId: string;
+  readonly requestId: string;
+  readonly owner: Extract<NoteAuthorityRead, { readonly kind: "available" }>;
+  readonly expiry: number;
+}) {
   // Same specialized IPC/SIGKILL boundary as offline.test.ts; finite process
   // execution alone cannot establish the actual child durability handshake.
   const child = fork(fileURLToPath(new URL("./direct-custody-crash-writer.ts", import.meta.url)),
-    [filename, noteId, requestId, JSON.stringify(owner), String(expiry)], {
+    [filename, original.noteId, original.requestId, JSON.stringify(original.owner), String(original.expiry)], {
       signal: context.signal, killSignal: "SIGKILL", stdio: ["ignore", "ignore", "inherit", "ipc"],
     });
   const exited = new Promise<string | null>((resolve) => { child.once("exit", (_code, signal) => { resolve(signal); }); });
@@ -60,7 +64,7 @@ await test("independent direct SQLite custody survives process loss and reconcil
   const options = { recovery: { targetId: binding.targetId, clock: { now: Date.now }, policy } };
   const authority = await startAuthority(pool, "http://unused-direct-reference", randomBytes(32), options);
   const expiry = Date.now() + 300_000;
-  const scope = { binding, now: Date.now, assertCurrent() { assert.ok(Date.now() < expiry); } };
+  const scope = { binding, now: Date.now, assertCurrent: () => { assert.ok(Date.now() < expiry); } };
   let custody: DirectNotesCustody | undefined;
   let restarted: NotesAuthorityTestHandle | undefined;
   try {
@@ -69,7 +73,7 @@ await test("independent direct SQLite custody survives process loss and reconcil
     const online = connection(authority, binding, scope.assertCurrent);
     const owner = await online.reader.inspectAuthority();
     assert.equal(owner.kind, "available");
-    await crashAfterAdmission(t, filename, binding.noteId, requestId, owner, expiry);
+    await crashAfterAdmission(t, filename, { noteId: binding.noteId, requestId, owner, expiry });
     assert.equal(authority.attempts.size, 0);
     assert.throws(() => new DirectNotesCustody(filename, { ...scope, binding: { ...binding, actorId: "fixture-other" } }, { kind: "existing" }));
     assert.throws(() => new DirectNotesCustody(filename, scope, { kind: "fresh", owner }));
