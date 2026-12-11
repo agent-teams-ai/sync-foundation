@@ -10,10 +10,11 @@ import type { AccountReference } from "@agent-teams/identity-contracts";
 
 const processes = createProcessExecutor(createNodeProcessAdapter());
 
-// The pinned Keycloak shell forwards TERM to its actual JVM and waits for it.
-// Its native launcher needs the producer's longer grace period, not the
-// default finite-command one-second escalation. Use the published adapter
-// hook, retaining the child before returning; no replacement process runner.
+// Both owned native services have actual asynchronous shutdown work. The
+// Keycloak launcher forwards TERM and awaits its JVM; the Identity Host drains
+// its service scope and database pool. Use the published adapter hook with the
+// producer's bounded grace, not a second process runner or finite-command
+// one-second escalation.
 function terminal(child: ChildProcess): boolean {
   return child.exitCode !== null || child.signalCode !== null;
 }
@@ -34,7 +35,7 @@ async function waitForTerminal(child: ChildProcess, milliseconds: number): Promi
   }
 }
 
-const providerProcesses = createProcessExecutor(createNodeProcessAdapter({
+const serviceProcesses = createProcessExecutor(createNodeProcessAdapter({
   acquire(request, retain) {
     // Dedicated Linux test-service process group. The ordinary shared
     // adapter still owns capture, terminal observation and classification.
@@ -46,20 +47,20 @@ const providerProcesses = createProcessExecutor(createNodeProcessAdapter({
   },
   async cleanup(child, cause) {
     if (terminal(child)) {
-      if (cause !== "exited") { throw new Error("Keycloak exited before the requested native shutdown"); }
+      if (cause !== "exited") { throw new Error("Native Identity fixture service exited before requested shutdown"); }
       return;
     }
     const pid = child.pid;
-    if (pid === undefined) { throw new Error("Keycloak native process did not spawn"); }
-    // kc.sh 26.8.2 handles SIGTERM and waits for Java. Only its owned
-    // group is eligible for emergency reclamation, never a PASS.
+    if (pid === undefined) { throw new Error("Native Identity fixture service did not spawn"); }
+    // Signal the owned service leader; kc.sh forwards TERM to Java.
+    // Emergency reclamation of its dedicated group is never a PASS.
     const requested = child.kill("SIGTERM");
     if (requested && await waitForTerminal(child, 15_000)) { return; }
     if (!terminal(child)) {
       process.kill(-pid, "SIGKILL");
       await waitForTerminal(child, 5_000);
     }
-    throw new Error("Keycloak did not complete graceful shutdown");
+    throw new Error("Native Identity fixture service did not complete graceful shutdown");
   },
 }));
 
@@ -90,8 +91,7 @@ async function producerOutput(directory: string, entry: string, args: readonly s
 function launch(directory: string, command: string, args: readonly string[], name: string) {
   const cancellation = new AbortController();
   let ended = false;
-  const executor = name === "Keycloak" ? providerProcesses : processes;
-  const completed = executor.run({ command, args, cwd: directory, signal: cancellation.signal,
+  const completed = serviceProcesses.run({ command, args, cwd: directory, signal: cancellation.signal,
     timeoutMs: 360_000, strictUtf8: true }).then(
       (result) => { ended = true; return { kind: "exit" as const, result }; },
       (error: unknown) => { ended = true; return { kind: "error" as const, error }; },
@@ -106,8 +106,10 @@ function launch(directory: string, command: string, args: readonly string[], nam
         throw new Error(name + " did not finish its owned cancellation");
       }
       const exit = result.error.facts.observedExit;
-      assert.ok(exit !== null && (exit.exitCode === 0 || exit.exitCode === 143 || exit.signal === "SIGTERM"),
-        name + " did not complete expected native shutdown: " + JSON.stringify(exit));
+      const graceful = exit !== null && (name === "Identity"
+        ? exit.exitCode === 0 && exit.signal === null
+        : exit.exitCode === 0 || exit.exitCode === 143 || exit.signal === "SIGTERM");
+      assert.ok(graceful, name + " did not complete expected native shutdown: " + JSON.stringify(exit));
     },
   };
 }

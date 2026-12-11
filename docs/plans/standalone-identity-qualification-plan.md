@@ -62,3 +62,13 @@ reclamation of the dedicated process group was necessary. The ordinary
 Identity Node service and finite producer commands still use the standard
 adapter. This is a provider-specific fixture hook, not a general process
 supervisor or new Sync SDK runtime dependency.
+
+At `e7d7aac`, the functional journey again completed, but Identity's own
+asynchronous service cleanup exceeded the standard executor escalation and
+reported SIGKILL ([run 48870633873](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48870633873)).
+The existing specialized bounded service adapter now owns both of the native
+TEST services. Identity must report a natural numeric exit of zero; only
+Keycloak retains the producer's documented 143/SIGTERM convention. Both
+endpoints must be closed. Finite credential/lifecycle commands continue to
+use the standard executor. No forced termination or incomplete custody is
+accepted as a test PASS.
