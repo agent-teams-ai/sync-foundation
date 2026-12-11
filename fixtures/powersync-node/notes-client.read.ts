@@ -77,7 +77,9 @@ export async function readNote(
     const queue = await inspectNoteQueue(database, noteId, recovery !== undefined, otherCommandTables);
     const scopeRecovery = recovery?.current() ?? null;
     const commandRecovery = scopeRecovery !== null && value.submission !== null
-      ? await noteCommandRecovery(database, noteId, value.submission, scopeRecovery, queue.pending) : null;
+      ? await noteCommandRecovery(database, noteId, value.submission, {
+        scope: scopeRecovery, recoveryOnlyBinding: recovery?.recoveryOnlyBinding,
+      }, queue.pending) : null;
     const afterRead = guard();
     return afterRead === null
       ? fenceNoteRecovery({ kind: "available", value: noteView(noteId, { ...value, scopeRecovery, commandRecovery }, queue, version) }, recovery?.current())

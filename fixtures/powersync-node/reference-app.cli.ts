@@ -66,7 +66,7 @@ async function services(config: ReferenceAppConfig, up: boolean) {
   }
 }
 
-async function start(config: ReferenceAppConfig, profile: ReferenceAppProfile) {
+async function start(config: ReferenceAppConfig, profile: ReferenceAppProfile, database: string) {
   const path = join(directory, ".local", "run.json");
   const runId = randomUUID();
   const stopped = Promise.withResolvers<void>();
@@ -89,7 +89,7 @@ async function start(config: ReferenceAppConfig, profile: ReferenceAppProfile) {
     acquired = true;
     app = await startReferenceApp({
       assetsDirectory: join(directory, "dist"), targetId: config.targetId, profile,
-      databaseUrl: "postgresql://fixture:fixture@127.0.0.1:" + String(config.postgresPort) + "/fixture",
+      databaseUrl: "postgresql://fixture:fixture@127.0.0.1:" + String(config.postgresPort) + "/" + database,
       powersyncEndpoint: "http://127.0.0.1:" + String(config.powersyncPort),
       signingKey: Buffer.from(config.signingKey, "base64url"), port: config.port,
     });
@@ -118,6 +118,22 @@ async function start(config: ReferenceAppConfig, profile: ReferenceAppProfile) {
   process.stdout.write(closedMarker + "\n");
 }
 
+function launchProfile(action: string, args: readonly string[]): { profile: ReferenceAppProfile; database: string } {
+  if (args.length === 0) { return { profile: "legacy", database: "fixture" }; }
+  if ((action === "build" || action === "start") && args.length === 1 && args[0] === "--multi-tab") {
+    return { profile: "multi-tab", database: "fixture" };
+  }
+  if (action === "build" && args.length === 1 && args[0] === "--recovery-only") {
+    return { profile: "recovery-only", database: "fixture" };
+  }
+  const database = args[2];
+  if (action === "start" && args.length === 3 && args[0] === "--recovery-only" && args[1] === "--restored-database" &&
+      database !== undefined && /^reference_restore_[0-9a-f]{32}$/u.test(database)) {
+    return { profile: "recovery-only", database };
+  }
+  throw new Error("Use init configuration flags, build/start --multi-tab, or build --recovery-only and start --recovery-only --restored-database reference_restore_<32 hex>");
+}
+
 async function main() {
   const [action, ...args] = process.argv.slice(2);
   if (action === undefined) { throw new Error("Use init, build, services:up, start or services:down"); }
@@ -126,9 +142,7 @@ async function main() {
     process.stdout.write("Prepared " + config.projectName + "; app port " + String(config.port) + ". Target and keys are retained locally.\n");
     return;
   }
-  const shared = (action === "build" || action === "start") && args.length === 1 && args[0] === "--multi-tab";
-  if (args.length !== 0 && !shared) { throw new Error("Only init accepts configuration flags; build/start accept --multi-tab"); }
-  const profile: ReferenceAppProfile = shared ? "multi-tab" : "legacy";
+  const { profile, database } = launchProfile(action, args);
   const config = await readReferenceAppConfig(directory);
   switch (action) {
     case "build":
@@ -137,7 +151,7 @@ async function main() {
       return;
     case "services:up": await services(config, true); return;
     case "services:down": await services(config, false); return;
-    case "start": await start(config, profile); return;
+    case "start": await start(config, profile, database); return;
     default: throw new Error("Use init, build, services:up, start or services:down");
   }
 }

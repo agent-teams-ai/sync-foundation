@@ -1,18 +1,17 @@
 import type { PowerSyncDatabase } from "@powersync/web";
-import { createBrowserStore, createBrowserFeatureClient, sharedAdmission } from "./browser-store.ts";
+import { createBrowserStore, createBrowserFeatureClient, sharedAdmission, prepareBrowserRecovery } from "./browser-store.ts";
 import { createBrowserShell } from "./browser-shell.ts";
 import { createBrowserAccess } from "./browser-access.ts";
 import { actorOf, BrowserFailure, cachedLease, fetchCredentials, invalidateLease, noteKey, rememberedAccount, rememberLease, sharedLeaseAllowed, watchLeaseInvalidation, leaseSnapshot } from "./browser-credentials.ts";
 import type { CachedLease } from "./browser-credentials.ts";
 import { mountBrowserUi } from "./browser-ui.ts";
 import { connector, enqueue } from "./notes.ts";
-import { prepareNotesRecovery } from "./notes-recovery.ts";
 import { createNotesAuthorityRecovery } from "./notes-recovery.transport.ts";
 import { NotesRecoveryFailure } from "./notes-recovery.failure.ts";
 import { pauseBrowserUploads, requestBrowserDisconnect, resumeBrowserSubmission, trackBrowserUpload } from "./browser-upload.ts";
 import type { BrowserUploadScope } from "./browser-upload.ts";
-import type { NotesRecoveryBinding, PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
-import type { NotesAuthorityRecovery, NoteRecoveryConnect, NoteRecoverySelection } from "./notes-recovery.contracts.ts";
+import type { PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
+import type { NoteRecoveryConnect, NoteRecoverySelection } from "./notes-recovery.contracts.ts";
 import type { PowerSyncBackendConnector } from "@powersync/common";
 import type { BrowserAccount, BrowserCreatedStore, BrowserFixture, BrowserIssue, BrowserState } from "./browser-contracts.ts";
 import type { NotesClient } from "./notes-client.contracts.ts";
@@ -22,6 +21,7 @@ export type { BrowserFixture } from "./browser-contracts.ts";
 declare const syncReferenceBuildVersion: 1 | 2;
 declare const syncReferenceTargetId: string;
 declare const syncReferenceRetentionEnabled: boolean;
+declare const syncReferenceRecoveryOnly: boolean;
 declare const syncReferenceDiagnosticsEnabled: boolean;
 declare const syncReferenceMultiTabEnabled: boolean;
 const multiTab = syncReferenceMultiTabEnabled;
@@ -135,25 +135,6 @@ function failedOpeningScope(database: PowerSyncDatabase, access: ReturnType<type
   return { database, closing: true, closePromise: undefined, remainingCleanup: cleanup };
 }
 
-interface RecoveryOpening {
-  readonly database: PowerSyncDatabase;
-  readonly binding: NotesRecoveryBinding;
-  readonly access: ReturnType<typeof createBrowserAccess>;
-  readonly authority: NotesAuthorityRecovery;
-  readonly openingFence: () => void;
-  readonly createdStore: BrowserCreatedStore | undefined;
-}
-
-async function prepareBrowserRecovery(input: RecoveryOpening) {
-  if (!syncReferenceRetentionEnabled) { return; }
-  const { database, binding, access, authority, openingFence, createdStore } = input;
-  const storeOrigin = createdStore?.({ database, binding, assertCurrent: openingFence });
-  // Return ownership before checking the generation in openScope, so its
-  // failure path can close the acquired recovery handle.
-  return prepareNotesRecovery(database, { binding, access: access.access, authority, clock: access.clock,
-    ...(storeOrigin === undefined ? {} : { storeOrigin }) });
-}
-
 function assertPreparedScope(generation: number, access: ReturnType<typeof createBrowserAccess>) {
   if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
   if (syncReferenceRetentionEnabled && error === "browser.access-denied" && access.access.current().kind !== "allowed") {
@@ -209,7 +190,8 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
   try {
     await database.init();
     if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
-    recovery = await prepareBrowserRecovery({ database, binding, access, authority, openingFence, createdStore });
+    recovery = await prepareBrowserRecovery({ database, binding, access, authority, openingFence, createdStore,
+      enabled: syncReferenceRetentionEnabled, recoveryOnly: syncReferenceRecoveryOnly });
     assertPreparedScope(generation, access);
     notes = createBrowserFeatureClient(database, access.access, { version, recovery, multiTab, filename });
     const noteId = localStorage.getItem(noteKey(account));

@@ -2,11 +2,13 @@ import { PowerSyncDatabase, WASQLiteVFS } from "@powersync/web";
 import { createBrowserAccess } from "./browser-access.ts";
 import { BrowserFailure, sharedLeaseAllowed } from "./browser-credentials.ts";
 import type { CachedLease } from "./browser-credentials.ts";
-import type { BrowserAccount } from "./browser-contracts.ts";
+import type { BrowserAccount, BrowserCreatedStore } from "./browser-contracts.ts";
 import { createNotesSchema } from "./notes.ts";
 import { createNotesClient } from "./notes-client.ts";
 import type { NotesAccess } from "./notes-client.contracts.ts";
-import type { PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
+import type { NotesRecoveryBinding, PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
+import type { NotesAuthorityRecovery } from "./notes-recovery.contracts.ts";
+import { prepareNotesRecovery } from "./notes-recovery.ts";
 
 interface BrowserStoreOptions {
   readonly account: BrowserAccount;
@@ -54,3 +56,26 @@ export function createBrowserFeatureClient(database: PowerSyncDatabase, access: 
     ...(input.multiTab ? { serializeAdmission: (work) => lockAdmission(input.filename, work) } : {}),
   });
 }
+
+interface RecoveryOpening {
+  readonly database: PowerSyncDatabase;
+  readonly binding: NotesRecoveryBinding;
+  readonly access: ReturnType<typeof createBrowserAccess>;
+  readonly authority: NotesAuthorityRecovery;
+  readonly openingFence: () => void;
+  readonly createdStore: BrowserCreatedStore | undefined;
+  readonly enabled: boolean;
+  readonly recoveryOnly: boolean;
+}
+
+export async function prepareBrowserRecovery(input: RecoveryOpening) {
+  if (!input.enabled) { return; }
+  const { database, binding, access, authority, openingFence, createdStore } = input;
+  const storeOrigin = createdStore?.({ database, binding, assertCurrent: openingFence });
+  // Return ownership before checking the generation in openScope, so its
+  // failure path can close the acquired recovery handle.
+  return prepareNotesRecovery(database, { binding, access: access.access, authority, clock: access.clock,
+    ...(storeOrigin === undefined ? {} : { storeOrigin }),
+    ...(input.recoveryOnly ? { recoveryOnly: true as const } : {}) });
+}
+
