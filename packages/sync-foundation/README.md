@@ -61,8 +61,8 @@ compatible with the peer ranges in the package manifest.
 | --- | --- |
 | `@agent-teams/sync-foundation` | `settleUpload` and its portable owner ports |
 | `@agent-teams/sync-foundation/contracts` | Type-only neutral ports; no engine or private package required |
-| `@agent-teams/sync-foundation/powersync` | `createPowerSyncUploader`, `createPowerSyncConnector` and the typed unsupported-transaction refusal |
-| `@agent-teams/sync-foundation/get-modular` | `createPowerSyncGroup`, typed connector contract/capabilities and the same refusal identity for Host assembly |
+| `@agent-teams/sync-foundation/powersync` | `createPowerSyncUploader`, `createPowerSyncConnector`, routed command owner composition and the typed unsupported-transaction refusal |
+| `@agent-teams/sync-foundation/get-modular` | `createPowerSyncGroup`, `createRoutedPowerSyncGroup`, typed connector contract/capabilities and the same refusal identity for Host assembly |
 
 `UnsupportedCommandTransactionError` exposes the stable code
 `sync.command-upload.unsupported-transaction` and a structural reason:
@@ -71,6 +71,42 @@ payload or credentials. A refused transaction remains pending without owner
 submission or queue completion. Classify the reason through either adapter
 entry; do not parse exception prose, discard the queue head or create a new
 request identity. Feature validation and business outcomes remain owner-defined.
+
+## Multiple command owners on one native FIFO
+
+For a fixed Host scope, use `createPowerSyncCommandRoute` to bind each feature's
+typed `PowerSyncUploadOptions` and `createRoutedPowerSyncConnector` to compose
+the routes with one credential provider. The optional Get Modular equivalent
+is `createRoutedPowerSyncGroup`, providing the same connector contract.
+
+```ts
+import {
+  createPowerSyncCommandRoute,
+  createRoutedPowerSyncConnector,
+} from "@agent-teams/sync-foundation/powersync";
+
+// notesOptions and templateOptions are feature-owned typed upload options.
+// Each owns its decoder, authority and durable receipt mapping.
+const connector = createRoutedPowerSyncConnector({
+  routes: [
+    createPowerSyncCommandRoute(notesOptions),
+    createPowerSyncCommandRoute(templateOptions),
+  ],
+  fetchCredentials: () => host.fetchCredentials(),
+});
+```
+
+One connector per database reads only the FIFO head, routes by its allowlisted
+table, and retains the head on a thrown owner or receipt failure. Route tables
+must be unique and nonempty. Each transaction still admits exactly one insert;
+unknown tables, mixed or multi-insert transactions and unsupported operations
+refuse without acknowledging. Keep the database and queue outside replacement
+generations, and use the same scope-bound connector until in-flight work ends.
+Feature admission limits and multi-tab writer coordination are not provided by
+the routing mechanism. The standalone Notes UI remains a single-feature example.
+See the [D13 plan](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/plans/remaining-standalone-profiles-plan.md)
+and qualification record for the exact installed mixed-owner result; no new
+profile is supported merely because its API exists.
 
 ## Qualification quickstart
 
