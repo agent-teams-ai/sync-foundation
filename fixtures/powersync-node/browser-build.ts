@@ -14,7 +14,7 @@ const maximumPrecacheBytes = 24 * 1024 * 1024;
 
 export interface BrowserBuildEvidence {
   readonly version: 1 | 2;
-  readonly profile: "legacy" | "retention";
+  readonly profile: "legacy" | "retention" | "multi-tab";
   readonly targetId: string;
   readonly diagnostics: boolean;
   readonly files: Readonly<Record<string, { readonly sha256: string; readonly bytes: number }>>;
@@ -41,9 +41,10 @@ async function buildFiles(directory: string, prefix = ""): Promise<Record<string
 
 /** Workbox owns asset precaching; native PowerSync owns command retries. */
 export async function buildBrowserReference(outDir: string, version: 1 | 2,
-  options: { readonly profile?: "legacy" | "retention"; readonly targetId?: string; readonly diagnostics?: boolean } = {},
+  options: { readonly profile?: "legacy" | "retention" | "multi-tab"; readonly targetId?: string; readonly diagnostics?: boolean } = {},
 ): Promise<BrowserBuildEvidence> {
   const profile = options.profile ?? "legacy";
+  if (profile === "multi-tab" && version !== 2) { throw new Error("Multi-tab reference requires the v2 saved schema"); }
   const targetId = options.targetId ?? "sync-reference-target";
   const diagnostics = options.diagnostics ?? true;
   let precache: { url: string; revision: string | null }[] = [];
@@ -56,6 +57,7 @@ export async function buildBrowserReference(outDir: string, version: 1 | 2,
       syncReferenceBuildVersion: String(version),
       syncReferenceTargetId: JSON.stringify(targetId),
       syncReferenceRetentionEnabled: String(profile === "retention"),
+      syncReferenceMultiTabEnabled: String(profile === "multi-tab"),
       syncReferenceDiagnosticsEnabled: String(diagnostics),
     },
     worker: { format: "es" },

@@ -106,3 +106,22 @@ A positive matching receipt may still complete after a hold; absence cannot
 restore admission. Actual PG backup restore remains the existing D15 bounded
 recovery journey; no inference of restore continuity from this restart test.
 This checkpoint is implementation pending exact-head CI, not delivery.
+
+## D14 shared-browser checkpoint
+
+The optional v2 `multi-tab` build uses its own named OPFS store and upstream
+PowerSync shared workers. Its fixed origin/Target/actor is shared by tabs,
+with a Web Locks admission fence around the existing Notes admission use case
+and diagnostic enqueue. Draft revision CAS remains in SQLite. Only the
+engine owns upload/retry; there is no new leader-election or retry worker.
+Explicit disconnect/refresh pauses the shared stream; closing a tab releases
+only its provider after its tracked work. The existing cooperative lease is
+checked on reads/writes and cross-tab denial invalidates other open scopes.
+No bearer is placed in shared storage. This is a fixed-version, same-origin,
+cooperative lease reference, not general production IAM or simultaneous
+mixed schema-version tabs. No automatic import from the single-tab store.
+The standard D12 build and bounded retention profile are unchanged.
+Qualification requires two actual pages in one persistent Chromium profile,
+concurrent draft CAS/admission, native lost-ACK recovery, provider departure,
+cold offline reopen and access refusal across the shared scope. This checkpoint
+does not claim successful qualification until the installed E2E has run.

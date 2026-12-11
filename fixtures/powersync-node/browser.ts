@@ -1,7 +1,7 @@
 import { PowerSyncDatabase, WASQLiteVFS } from "@powersync/web";
 import { Workbox } from "workbox-window";
 import { createBrowserAccess } from "./browser-access.ts";
-import { actorOf, BrowserFailure, cachedLease, fetchCredentials, invalidateLease, noteKey, rememberedAccount, rememberLease } from "./browser-credentials.ts";
+import { actorOf, BrowserFailure, cachedLease, fetchCredentials, invalidateLease, noteKey, rememberedAccount, rememberLease, sharedLeaseAllowed, watchLeaseInvalidation, leaseSnapshot } from "./browser-credentials.ts";
 import type { CachedLease } from "./browser-credentials.ts";
 import { mountBrowserUi } from "./browser-ui.ts";
 import { createNotesClient } from "./notes-client.ts";
@@ -23,6 +23,8 @@ declare const syncReferenceBuildVersion: 1 | 2;
 declare const syncReferenceTargetId: string;
 declare const syncReferenceRetentionEnabled: boolean;
 declare const syncReferenceDiagnosticsEnabled: boolean;
+declare const syncReferenceMultiTabEnabled: boolean;
+const multiTab = syncReferenceMultiTabEnabled;
 const version = syncReferenceBuildVersion;
 const target = syncReferenceTargetId;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -140,15 +142,19 @@ function failedOpeningScope(database: PowerSyncDatabase, access: ReturnType<type
 
 async function openScope(account: BrowserAccount, lease: CachedLease, session: string | undefined,
   generation: number, createdStore?: BrowserCreatedStore) {
+  if (multiTab && (typeof SharedWorker !== "function" || navigator.locks === undefined)) {
+    return fail("browser.storage-unavailable");
+  }
+  const filename = "sync-qualification-" + target + "-" + account + (multiTab ? "-shared.sqlite" : ".sqlite");
   const database = new PowerSyncDatabase({
     schema: createNotesSchema(version),
     database: {
-      dbFilename: "sync-qualification-" + target + "-" + account + ".sqlite",
+      dbFilename: filename,
       vfs: WASQLiteVFS.SimpleOpfsVFS,
-      enableMultiTabs: false,
+      enableMultiTabs: multiTab,
     },
   });
-  const access = createBrowserAccess(lease.expiresAt);
+  const access = createBrowserAccess(lease.expiresAt, () => !multiTab || sharedLeaseAllowed(account, target));
   const binding = { targetId: target, actorId: actorOf(account) };
   let opened: OpenScope | undefined;
   let recovery: PreparedNotesRecovery | undefined;
@@ -156,6 +162,7 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
   let stopStatus: (() => void) | undefined;
   let stopAccess: (() => void) | undefined;
   let stopRecovery: (() => void) | undefined;
+  let stopSharedAccess: (() => void) | undefined;
   const openingFence = () => {
     if (!ownsOpening(generation)) { throw new NotesRecoveryFailure({ kind: "unavailable", reason: { code: "notes.scope-closed" } }); }
     if (access.access.current().kind !== "allowed") { throw new NotesRecoveryFailure({ kind: "unavailable", reason: { code: "notes.access-expired" } }); }
@@ -187,24 +194,34 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
         throw new BrowserFailure("browser.access-denied");
       }
     }
-    notes = createNotesClient(database, access.access, { version, ...(recovery === undefined ? {} : { recovery }) });
+    notes = createNotesClient(database, access.access, {
+      version, ...(recovery === undefined ? {} : { recovery }),
+      ...(multiTab ? { serializeAdmission: (work) => navigator.locks.request("sync-notes-admission:" + filename, work) } : {}),
+    });
     const noteId = localStorage.getItem(noteKey(account));
-    rememberLease(account, lease);
+    if (!multiTab) { rememberLease(account, lease); }
     stopStatus = database.registerListener({ statusChanged: notify });
     stopAccess = access.access.subscribe(notify);
-    const owned: OpenScope = { account, database, notes, access, recovery, stopStatus, stopAccess, stopRecovery: () => { stopRecovery?.(); }, session,
+    const owned: OpenScope = { account, database, notes, access, recovery, stopStatus,
+      stopAccess: () => { stopAccess?.(); stopSharedAccess?.(); }, stopRecovery: () => { stopRecovery?.(); }, session,
       noteId: noteId !== null && uuid.test(noteId) ? noteId : null,
       credentialGeneration: 0, closing: false, closePromise: undefined, remainingCleanup: undefined,
       uploading: undefined, disconnecting: undefined, resuming: false };
     opened = owned;
     scope = owned;
+    if (multiTab) {
+      stopSharedAccess = watchLeaseInvalidation(account, target, () => {
+        if (scope === owned && !owned.closing) { sealRevokedScope(owned); }
+      });
+      if (!sharedLeaseAllowed(account, target)) { sealRevokedScope(owned); }
+    }
     if (recovery !== undefined) { stopRecovery = recovery.subscribe(() => { recoveryChanged(owned); }); }
     error = null;
     notify();
   } catch (failure) {
     const reportFailure = opening && openingGeneration === generation;
     if (scope?.database !== database) {
-      scope = failedOpeningScope(database, access, notes, recovery, [stopStatus, stopAccess, stopRecovery]);
+      scope = failedOpeningScope(database, access, notes, recovery, [stopStatus, stopAccess, stopRecovery, stopSharedAccess]);
     }
     // The same close owner retains every failed disposer and the native handle.
     // A new opening must not replace this sealed scope while cleanup is owed.
@@ -223,8 +240,13 @@ async function open(account: BrowserAccount, session: string, createdStore?: Bro
     if (createdStore !== undefined && (!syncReferenceRetentionEnabled || generation !== 1)) {
       throw new Error("Creation provenance is only accepted by the first recovery Host opening");
     }
+    const snapshot = multiTab ? leaseSnapshot(account) : null;
     const result = await fetchCredentials(account, session, target);
     if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
+    if (multiTab) {
+      assertLeaseNotInvalidated(account, snapshot);
+      rememberLease(account, result.lease);
+    }
     await openScope(account, result.lease, session, generation, createdStore);
   } catch (failure) {
     reportOpeningFailure(account, generation, failure);
@@ -246,26 +268,38 @@ function ownsCredentials(owned: OpenScope, generation: number) {
   return scope === owned && !owned.closing && owned.credentialGeneration === generation;
 }
 
-function revokeScope(owned: OpenScope, generation: number) {
-  if (!ownsCredentials(owned, generation)) { return; }
+function sealRevokedScope(owned: OpenScope) {
   owned.credentialGeneration++;
   error = "browser.access-denied";
+  owned.session = undefined;
+  owned.access.revoke();
+  notify();
+  // Called from the native uploader, so do not wait for its own shutdown here.
+  void requestBrowserDisconnect(owned).catch(() => {
+    if (scope === owned && !owned.closing) { error = "browser.storage-unavailable"; notify(); }
+  });
+}
+
+function revokeScope(owned: OpenScope, generation: number) {
+  if (!ownsCredentials(owned, generation)) { return; }
   try { invalidateLease(owned.account, target); }
-  finally {
-    owned.session = undefined;
-    owned.access.revoke();
-    notify();
-    // Called from the native uploader, so do not wait for its own shutdown here.
-    void requestBrowserDisconnect(owned).catch(() => {
-      if (scope === owned && !owned.closing) { error = "browser.storage-unavailable"; notify(); }
-    });
+  finally { sealRevokedScope(owned); }
+}
+
+function assertLeaseNotInvalidated(account: BrowserAccount, snapshot: string | null) {
+  if (multiTab && leaseSnapshot(account) !== snapshot && !sharedLeaseAllowed(account, target)) {
+    throw new BrowserFailure("browser.access-denied");
   }
 }
 
 async function authenticate(owned: OpenScope, session: string, generation: number) {
   if (!ownsCredentials(owned, generation)) { throw new Error("Credential scope is no longer current"); }
+  const snapshot = multiTab ? leaseSnapshot(owned.account) : null;
   let result: Awaited<ReturnType<typeof fetchCredentials>>;
-  try { result = await fetchCredentials(owned.account, session, target); }
+  try {
+    result = await fetchCredentials(owned.account, session, target);
+    assertLeaseNotInvalidated(owned.account, snapshot);
+  }
   catch (failure) {
     if (ownsCredentials(owned, generation) && failure instanceof BrowserFailure) {
       error = failure.code;
@@ -296,7 +330,12 @@ async function closeScope(owned: OpenScope | FailedOpeningScope) {
   const failures: unknown[] = [];
   const cleanup = "notes" in owned ? owned.remainingCleanup ??= new Set([
     () => owned.notes.close(),
-    () => pauseBrowserUploads(owned),
+    // SharedWorker owns the stream; close only this tab's provider. Explicit
+    // Disconnect/refresh/revocation still pause the shared scope.
+    async () => {
+      if (!multiTab) { await pauseBrowserUploads(owned); }
+      else if (owned.uploading !== undefined) { await Promise.allSettled([owned.uploading]); }
+    },
     owned.stopStatus,
     owned.stopAccess,
     owned.stopRecovery,
@@ -313,7 +352,7 @@ async function closeScope(owned: OpenScope | FailedOpeningScope) {
   // borrowed database and this sealed scope until an explicit retry succeeds.
   if (failures.length > 0) { throw new AggregateError(failures, "Reference scope cleanup failed"); }
   try {
-    await owned.database.close();
+    await owned.database.close({ disconnect: !multiTab });
     if (scope === owned) { scope = undefined; }
   } catch (failure) { failures.push(failure); }
   if (failures.length > 0) { throw new AggregateError(failures, "Reference scope cleanup failed"); }
@@ -491,7 +530,15 @@ const syncFixture: BrowserFixture = {
     workbox.messageSkipWaiting();
   },
   advanceClock(milliseconds) { current().access.advanceClock(milliseconds); notify(); },
-  async enqueue(intent) { await enqueue(current().database, intent); },
+  async enqueue(intent) {
+    const owned = current();
+    if (!multiTab) { await enqueue(owned.database, intent); return; }
+    await navigator.locks.request("sync-notes-admission:" + "sync-qualification-" + target + "-" + owned.account + "-shared.sqlite",
+      async () => {
+        assertRecoveryCurrent(owned, owned.credentialGeneration);
+        await enqueue(owned.database, intent);
+      });
+  },
   async notes() { return current().database.getAll("SELECT id, title, revision FROM notes"); },
   async receipts() { return current().database.getAll("SELECT id, status FROM receipts"); },
   async pending() { return (await current().database.getNextCrudTransaction()) !== null; },
