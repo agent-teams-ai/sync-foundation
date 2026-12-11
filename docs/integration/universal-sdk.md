@@ -19,7 +19,11 @@ not needed here. Foundation #511 is merged; the maintained [organization
 standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md)
 recognizes this E profile. Central #503 is historical and closed without merge.
 This local adoption does not claim organization-wide deployment. See the
-[D9 plan](../plans/standalone-sdk-completion-plan.md) for the current boundary.
+[D9 plan](../plans/standalone-sdk-completion-plan.md) for the accepted distribution
+baseline and [D10](../plans/standalone-process-qualification-plan.md) for current
+tooling adoption, contract-boundary reconciliation and exact qualification evidence.
+The development-only `node-or-bun@0.3.0` executor and explicit Node adapter own
+finite tooling commands; this adds no public SDK runtime dependency.
 
 ## One authoring route
 
@@ -30,8 +34,10 @@ pnpm sdk:pack
 ```
 
 `sdk:check` delegates to the existing complete `check` gate: strict compilation,
-source/FMS/CMS/dependency/quality checks, source semantics, packed external Hosts,
-actual PostgreSQL/PowerSync and Chromium behavior, and Changesets release qualification. Follow [qualification](qualification.md) to start those services
+source/FMS/CMS/dependency/quality checks, real-process and binary Git regressions
+through `test:process`, source semantics, packed external Hosts, actual
+PostgreSQL/PowerSync and Chromium behavior, and Changesets release qualification.
+Follow [qualification](qualification.md) to start those services
 and browsers. A machine without them cannot claim the complete gate passed.
 For a focused edit, `pnpm check:static` and `pnpm test` remain useful. They do not
 replace the complete gate. CI calls the same repository entry.

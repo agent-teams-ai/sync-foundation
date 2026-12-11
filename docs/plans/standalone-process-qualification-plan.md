@@ -78,11 +78,14 @@ development dependencies in the public archive.
    Independent review checked the full implementation. It identified one
    targeted improvement: also reject node-or-bun in every public SDK manifest
    dependency section, since npm's omitted peers could hide a declaration.
-   Implemented alongside installed non-resolution assertions. Final CI remains
-   the required witness for the actual Docker file bridge.
+   Implemented alongside installed non-resolution assertions. The hosted
+   qualification below passed the actual Docker file bridge.
 3. Final evidence review: check exact PR revision, all required CI results,
    installed archives and genuine service/Chromium/no-WAN results. Reconcile
-   final documentation and remaining release boundaries. Pending.
+   final documentation and remaining release boundaries. Functional evidence
+   passed for implementation revision `840dd4042b4f5c64fc2533171dbe012550ff559a`.
+   The remaining gates at that observation and the authoritative current
+   delivery record are distinguished below.
 
 Execution order:
 
@@ -120,8 +123,42 @@ requirements. The actual Changesets positive candidate passed; the mutated
 candidate was rejected and source state remained unchanged. Release-workflow
 positive/negative qualification also passed.
 
-These local results do not claim service/Chromium/no-WAN coverage. Those jobs
-must pass on the pushed exact candidate. The SDK archive is still byte-identical
-to the accepted 0.2.0 candidate (SHA-256
+These local results do not claim service/Chromium/no-WAN coverage; the hosted
+evidence below records those jobs for its exact revision. The SDK archive is
+still byte-identical to the accepted 0.2.0 candidate (SHA-256
 `0976f5c29716003fef5610cfa86f9c55f9c792cbdf9e0f5bf31160951c1a946a`);
 this increment changes qualification/tooling and documentation, not the SDK API.
+
+## Hosted qualification (2026-12-11)
+
+Functional qualification **PASS** for [PR #22](https://github.com/agent-teams-ai/sync-foundation/pull/22)
+implementation revision `840dd4042b4f5c64fc2533171dbe012550ff559a` in
+[run 48805295542](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48805295542).
+Both required functional jobs completed successfully:
+
+| Evidence | Observed result |
+| --- | --- |
+| [Native SDK gate](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48805295542/job/150053892453) | Complete `pnpm sdk:check`: 2 process/Git regressions, 1 portable journey, 32 source and 32 installed Host journeys, 9 real service journeys and 2 Chromium journeys; no failed or skipped tests. Native static, Changesets positive/negative and release-workflow qualification also passed. |
+| [Direct local no-WAN gate](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48805295542/job/150053892683) | Real installed owner journey in a Linux network namespace with only `lo`, no default route and PostgreSQL over a Unix socket. Lost-ack recovery, read/watch, owner Host reopen and isolation assertions passed. |
+| PostgreSQL binary bridge | Actual `pg_dump` and `pg_restore` 18.7 produced and restored the 5,307-byte custom archive with SHA-256 `a914e6adb456bfd38010699af9db736f367a640a675f2e56fc765dbfa665ebd3`. Native restoration and the fresh read-only projection passed; automatic continuity of the old replica remains outside that qualified boundary. |
+| Exact SDK artifact | Both jobs recorded the same 9,522-byte SDK archive with SHA-256 `0976f5c29716003fef5610cfa86f9c55f9c792cbdf9e0f5bf31160951c1a946a`; the 5,254-byte private contract archive has SHA-256 `5f6c5d454b34669d3a64ffeea560da86a8b32757426e245a20dc2abc3c42045d`. |
+
+The run retains the source-bound `sync-foundation-840dd4042b4f5c64fc2533171dbe012550ff559a`
+and `sync-direct-no-wan-840dd4042b4f5c64fc2533171dbe012550ff559a` artifacts,
+plus separate SDK and source SPDX inventories. The native job records
+`serviceAndChromium: true`; the isolated job records `directNoWan: true`.
+The `publish` job was skipped, so this run makes no npm publication claim.
+
+At this observation of `840dd4042b4f5c64fc2533171dbe012550ff559a`, trusted
+identity admission was blocked: [identity run 48805296248](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48805296248)
+ended with `startup_failure` before any job executed because GitHub's Actions
+event policy blocked `pull_request_target` in this public repository. No identity
+PASS had been observed, and merge and resulting-main qualification were pending.
+The existing trusted trigger, permissions and immutable central caller were
+retained; resolution of the event policy required owner action.
+
+This evidence belongs only to `840dd4042b4f5c64fc2533171dbe012550ff559a`.
+It does not qualify a later documentation commit or resulting main. The
+[PR #22 delivery record](https://github.com/agent-teams-ai/sync-foundation/pull/22)
+is the authority for current delivery status, final-revision checks and
+resulting-main evidence.
