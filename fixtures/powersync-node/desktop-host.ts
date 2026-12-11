@@ -27,7 +27,7 @@ async function bindProfile(input: DesktopConfig) {
   catch (failure) {
     if (!(failure instanceof Error && "code" in failure && failure.code === "EEXIST")) { throw failure; }
     if (await readFile(file, "utf8") !== input.origin + "\n") {
-      throw new Error("Desktop profile belongs to a different origin");
+      throw new Error("Desktop profile belongs to a different origin", { cause: failure });
     }
   }
 }
