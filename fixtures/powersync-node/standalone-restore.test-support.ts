@@ -116,7 +116,7 @@ async function updateRecoveryShell(page: Page) {
     await Promise.all([page.waitForEvent("load"), page.locator("#apply-update").click()]);
   }
   await page.locator("#recovery-status").waitFor({ state: "visible" });
-  await page.waitForFunction(() => document.getElementById("server-state")?.textContent?.startsWith("Cached; continuity unconfirmed · ") === true);
+  await page.waitForFunction(() => document.getElementById("server-state")?.textContent.startsWith("Cached; continuity unconfirmed · ") === true);
 }
 
 async function reconcileEditor(scenario: Scenario, running: ReadyApp, editor: RetainedEditor, known: boolean) {
