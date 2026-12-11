@@ -28,7 +28,10 @@ persistence and credential fetch.
 
 ## Installation
 
-For the 0.2.0 candidate use its exact source-bound qualified SDK archive:
+For a source candidate use its exact source-bound qualified SDK archive. The
+0.3.0 routing candidate is separate from the already qualified D12 0.2.0
+candidate. Neither version is a registry release merely because its source
+manifest declares it:
 
 ```sh
 npm install --save-exact ./sync-foundation.tgz

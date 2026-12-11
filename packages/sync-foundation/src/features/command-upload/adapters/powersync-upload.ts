@@ -14,10 +14,12 @@ export interface PowerSyncUploadOptions<Command, Receipt> {
   ) => Promise<void>;
 }
 
-/** A feature-owned binding; construct with createPowerSyncCommandRoute. */
+const settleRoute = Symbol("PowerSync command route");
+
+/** Opaque typed owner binding; construct with createPowerSyncCommandRoute. */
 export interface PowerSyncCommandRoute {
   readonly table: string;
-  readonly settle: (
+  readonly [settleRoute]: (
     database: CommonPowerSyncDatabase,
     requestId: string,
     payload: unknown,
@@ -31,7 +33,7 @@ export function createPowerSyncCommandRoute<Command, Receipt>(
 ): PowerSyncCommandRoute {
   return Object.freeze({
     table: options.table,
-    async settle(database, requestId, payload, complete) {
+    async [settleRoute](database, requestId, payload, complete) {
       const command = options.decode(requestId, payload);
       await settleUpload(
         { command, complete },
@@ -48,6 +50,9 @@ function routeByTable(routes: readonly PowerSyncCommandRoute[]): ReadonlyMap<str
   const byTable = new Map<string, PowerSyncCommandRoute>();
   if (routes.length === 0) { throw new Error("PowerSync requires at least one command route"); }
   for (const route of routes) {
+    if (typeof route[settleRoute] !== "function") {
+      throw new Error("PowerSync command routes must be created by the SDK factory");
+    }
     if (route.table.trim().length === 0 || byTable.has(route.table)) {
       throw new Error("PowerSync command route tables must be nonempty and unique");
     }
@@ -78,7 +83,7 @@ export function createRoutedPowerSyncUploader(
     if (entry.opData === undefined) {
       throw new UnsupportedCommandTransactionError("missing-payload");
     }
-    await route.settle(database, entry.id, entry.opData, () => transaction.complete());
+    await route[settleRoute](database, entry.id, entry.opData, () => transaction.complete());
   };
 }
 

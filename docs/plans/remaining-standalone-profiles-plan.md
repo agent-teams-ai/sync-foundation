@@ -52,3 +52,32 @@ business authorization, retention, operational backup and native packaging.
 
 Do not treat this plan as implementation or approval. Record actual changed
 LOC, limitations, exact checks, and delivery references in the owning PR.
+
+## Review checkpoint before full qualification
+
+The first implementation is on Draft PR #25; the previous D12 archive remains
+on main. Keep the new public routing API under a distinct 0.3.0 source candidate
+rather than changing 0.2.0 after qualification. Do not publish until R0 has
+been reconciled. The routed binding hides its native completion capability
+behind a factory-owned symbol; consumers supply only the typed owner options.
+The SDK remains an embedded library, with no new package or dependency.
+
+D14 source/research: the existing browser Host explicitly selects
+`SimpleOpfsVFS` and `enableMultiTabs: false`; the Notes admission guard is a
+per-database WeakSet, and scope close/refresh disconnects uploads. The upstream
+[Web SDK options](https://powersync-ja.github.io/powersync-js/web-sdk/globals)
+document a shared sync worker in multi-tab mode, with the actual uploader
+callback moving between tabs. Enabling that option alone cannot qualify the
+Host's queue-capacity, lease invalidation, in-flight handoff or close behavior.
+First prove the pinned engine's shared DB/worker semantics and scope binding;
+serialize admission using the actual shared storage/Host mechanism only where
+necessary. Do not introduce a second sync-worker owner. D14 is not delivered.
+
+D16 source review: the existing direct no-WAN profile explicitly excludes
+SQLite and PowerSync imports. Its owner receipt/restart journeys demonstrate
+owner-side custody, not client-side custody. Preserve that profile unchanged.
+The optional direct-custody profile may use a separate narrowly scoped client
+SQLite store, retaining the original ID, payload, actor/Target and owner window
+before the first attempt. Reuse the existing owner lookup, bounded recovery
+contract and portable settlement; an absent receipt after unconfirmed restore
+must not be sent automatically. D16 is not delivered.
