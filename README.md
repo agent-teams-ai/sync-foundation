@@ -16,11 +16,15 @@ into independent note and template Hosts, then exercises native SQLite,
 PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
 replacement. See the [qualification guide](docs/integration/qualification.md)
 for actual commands, evidence and limits; source presence is not a passing run.
+The [D11 plan](docs/plans/offline-sdk-boundary-completion-plan.md) owns current
+callback, failed-opening and setup-evidence corrections. The merged
+[D10 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
+is its qualified baseline; later changes require their own exact-source evidence.
 
 The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
 by the native gates. The central bootstrap caller is pinned to an accepted
 immutable checker revision; the [qualification guide](docs/integration/qualification.md)
-and exact-head [PR checks](https://github.com/agent-teams-ai/sync-foundation/pull/10/checks)
+and source-bound [D10 checks](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
 distinguish configuration recognition from actual execution. The 0.1.0 npm
 release is recorded separately; product adoption and subsequent releases retain
 their own gates. Fully Local products retain their independent authority.
@@ -41,7 +45,7 @@ their own gates. Fully Local products retain their independent authority.
 | Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
 | Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
 | Runnable SDK qualification, exact packed artifacts and supported scope | [Qualification guide](docs/integration/qualification.md) |
-| Standalone SDK completion and process qualification, no product adoption | [Current D10 plan](docs/plans/standalone-process-qualification-plan.md) and [D9 baseline](docs/plans/standalone-sdk-completion-plan.md) |
+| Standalone SDK boundary completion, no product adoption | [Current D11 plan](docs/plans/offline-sdk-boundary-completion-plan.md) and [D10 baseline](docs/plans/standalone-process-qualification-plan.md) |
 | Agent instructions | [AGENTS](AGENTS.md) |
 
 The broader ecosystem design and engine comparison are in

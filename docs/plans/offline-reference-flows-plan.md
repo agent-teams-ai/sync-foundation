@@ -1,7 +1,11 @@
 # D7 — reproducible offline-first reference flows
 
-Status: proposed for implementation on the exact qualified D6 base
+Status: historical implementation plan on the exact qualified D6 base
 `77810a314244717fc94ddc7d2680e5b49f7834f0` (PR #6, qualification 46278529341).
+D7 subsequently merged as `c4c7b4aab8ca3f0b0171dd4a66e33f2d48cd2eac`;
+its [resulting-main run](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46732101539)
+passed. [D11](offline-sdk-boundary-completion-plan.md) owns current corrections;
+the original scope and acceptance below retain their historical meaning.
 This is a fixture-only increment requested before a real product exists.
 Production Identity, public npm publication, actual product adoption and
 independent restore continuity remain separate. No production keys, new cloud

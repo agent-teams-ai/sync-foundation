@@ -6,6 +6,7 @@
 
 - Add the engine-neutral `./contracts` type entry and retain the existing root, PowerSync and Get Modular entries. Embed the portable declaration closure in the SDK; no private package is needed at runtime.
 - Qualify independent npm and pnpm installs and the direct PostgreSQL reference, including explicit owner Host reopen, listener loss and lease expiry. Reference adapters are not new public SDK runtime exports.
+- Retain the submitted command value across asynchronous settlement and preserve the original options receiver for PowerSync submission and credential methods.
 
 ## 0.1.0
 

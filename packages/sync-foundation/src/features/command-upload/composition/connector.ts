@@ -11,7 +11,7 @@ export function createPowerSyncConnector<Command, Receipt>(
   options: PowerSyncConnectorOptions<Command, Receipt>,
 ): PowerSyncBackendConnector {
   return {
-    fetchCredentials: options.fetchCredentials,
+    fetchCredentials: () => options.fetchCredentials(),
     uploadData: createPowerSyncUploader(options),
   };
 }

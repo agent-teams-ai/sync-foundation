@@ -53,8 +53,9 @@ Follow the E — embedded profile and the local adoption record in
 [SDK design](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption).
 Do not add generators or Foundation runtime imports when the embedded profile
 does not need them. For standalone completion read the
-[current D10 plan](docs/plans/standalone-process-qualification-plan.md) and its
-[D9 baseline](docs/plans/standalone-sdk-completion-plan.md). Do not infer product
+[current D11 plan](docs/plans/offline-sdk-boundary-completion-plan.md), the
+[D10 baseline](docs/plans/standalone-process-qualification-plan.md) and its
+[D9 SDK boundary](docs/plans/standalone-sdk-completion-plan.md). Do not infer product
 adoption or add unsupported profiles from a release candidate.
 
 For all SDK work, follow the required organization
@@ -72,7 +73,7 @@ implementation calls, not compilation alone. No generation command for authored 
 
 Read [ADR-0003](docs/decisions/0003-local-authority-and-sdk-engineering.md) before
 changing Fully Local topology and [D8](docs/plans/offline-sdk-dx-plan.md) for the
-current scope. Preserve one PostgreSQL command/receipt owner. Distinguish WAN
+accepted reference profiles retained by D11. Preserve one PostgreSQL command/receipt owner. Distinguish WAN
 independence, cached availability and independent client custody; do not infer
 one from another. Do not invent no-op methods to make direct mode resemble an
 unsupported durable authoring profile. Keep decision history and exact E2E evidence.

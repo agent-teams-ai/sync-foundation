@@ -5,7 +5,8 @@ export async function settleUpload<Command, Receipt>(
   pending: PendingUpload<Command>,
   owner: CommandUpload<Command, Receipt>,
 ): Promise<void> {
-  const receipt = await owner.submit(pending.command);
-  await owner.persistReceipt(pending.command, receipt);
+  const command = pending.command;
+  const receipt = await owner.submit(command);
+  await owner.persistReceipt(command, receipt);
   await pending.complete();
 }

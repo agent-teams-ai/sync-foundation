@@ -13,6 +13,12 @@ exclusive uploader handoff and LMU live replacement require separate lifecycle
 qualification. A package release does not establish production admission.
 The root entry requires neither PowerSync nor Get Modular.
 
+Settlement captures the supplied command value once and passes that same value
+to submission and receipt persistence. The caller retains ownership of its
+contents and scope. PowerSync options supplied as ordinary methods receive the
+original options object as their receiver for decoding, submission, receipt
+persistence and credential fetch.
+
 ## Installation
 
 For the 0.2.0 candidate use its exact source-bound qualified SDK archive:

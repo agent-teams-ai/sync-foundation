@@ -105,7 +105,8 @@ async function runDirectNoWan(fixture: string) {
   ], { cwd: fixture, report: true, timeoutMs: 180_000 });
 }
 
-async function installedHosts(root: string, archives: readonly Archive[]) {
+async function installedHosts(root: string, archives: readonly Archive[],
+  sdkOnlyConsumerSetup: Awaited<ReturnType<typeof sdkContractsConsumer>>) {
   const implementation = archives.find((archive) => archive.name === sdk);
   const contract = archives.find((archive) => archive.name === contracts);
   assert.ok(implementation !== undefined && contract !== undefined);
@@ -204,6 +205,7 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
     contractsArchiveBytes: contract.bytes.byteLength,
     contractsFiles: artifactFiles[contracts],
     contractOnlyConsumer: true,
+    sdkOnlyConsumerSetup,
     serviceAndChromium: services,
     directNoWan,
   };
@@ -251,6 +253,8 @@ async function contractConsumer(root: string, archive: Archive) {
 }
 
 async function sdkContractsConsumer(root: string, archive: Archive) {
+  const npmVersion = (await runTool("npm", ["--version"], { cwd: workspace })).trim();
+  const started = performance.now();
   const directory = join(root, "sdk-contracts-consumer");
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
@@ -258,10 +262,15 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
     dependencies: { [sdk]: "file:" + archive.path },
   }));
   const npmFlags = ["--ignore-scripts", "--omit=peer", "--no-audit", "--no-fund"];
+  const installStarted = performance.now();
   await runTool("npm", ["install", ...npmFlags, "--save-exact"], { cwd: directory, report: true, timeoutMs: 180_000 });
+  const initialInstallMs = performance.now() - installStarted;
   const npmLock = await readFile(join(directory, "package-lock.json"));
+  const reinstallStarted = performance.now();
   await runTool("npm", ["ci", ...npmFlags, "--offline"], { cwd: directory, report: true, timeoutMs: 180_000 });
+  const frozenOfflineReinstallMs = performance.now() - reinstallStarted;
   assert.deepEqual(await readFile(join(directory, "package-lock.json")), npmLock);
+  const verificationStarted = performance.now();
   await writeFile(join(directory, "consumer.ts"), [
     'import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation/contracts";',
     'import type { CommandUpload as RootUpload } from "@agent-teams/sync-foundation";',
@@ -294,6 +303,21 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
   assert.deepEqual(await fileDigests(join(installed, "dist")), await fileDigests(join(workspace, archive.root, "dist")));
   await cp(join(workspace, fixturePath, "portable-consumer.ts"), join(directory, "portable-consumer.ts"));
   await runTool(process.execPath, ["portable-consumer.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });
+  return {
+    measurement: "automated-isolated-sdk-consumer",
+    npmVersion,
+    nodeVersion: process.versions.node,
+    platform: process.platform,
+    architecture: process.arch,
+    initialInstall: "fresh directory; local SDK tarball; optional peers omitted; network permitted; cache not cleared",
+    reinstall: "npm ci --offline; unchanged native lockfile",
+    verification: "strict root/contracts compile with existing workspace Stack; dependency checks; actual portable SQLite execution",
+    excluded: "toolchain installation, services, archive build and human onboarding",
+    initialInstallMs: Math.round(initialInstallMs),
+    frozenOfflineReinstallMs: Math.round(frozenOfflineReinstallMs),
+    verifyAndExecuteMs: Math.round(performance.now() - verificationStarted),
+    totalMs: Math.round(performance.now() - started),
+  };
 }
 
 const root = await mkdtemp(join(tmpdir(), "sync-packed-"));
@@ -323,7 +347,7 @@ try {
   await contractConsumer(root, contract);
   const implementation = archives.find((archive) => archive.name === sdk);
   assert.ok(implementation !== undefined);
-  await sdkContractsConsumer(root, implementation);
+  const sdkOnlyConsumerSetup = await sdkContractsConsumer(root, implementation);
   await mkdir(join(consumer, "artifacts"));
   for (const archive of archives) {
     await cp(archive.path, join(consumer, "artifacts", archive.name === contracts ? "sync-contracts.tgz" : "sync-foundation.tgz"));
@@ -335,7 +359,7 @@ try {
   assert.deepEqual(await readFile(join(consumer, "pnpm-lock.yaml")), portableLock);
   await cp(join(workspace, fixturePath, "portable-consumer.ts"), join(consumer, "portable-consumer.ts"));
   await runTool(process.execPath, ["portable-consumer.ts"], { cwd: consumer, report: true });
-  await installedHosts(root, archives);
+  await installedHosts(root, archives, sdkOnlyConsumerSetup);
 } finally {
   await rm(root, { recursive: true, force: true });
 }

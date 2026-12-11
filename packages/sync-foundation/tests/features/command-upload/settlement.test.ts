@@ -19,3 +19,30 @@ await test("receipt durability precedes completion; unknown transport and receip
   await settleUpload(pending, owner);
   assert.deepEqual(phases, ["submit", "submit", "persist", "complete"]);
 });
+
+await test("settlement retains the submitted command when a pending view advances during the await", async () => {
+  const original = Object.freeze({ requestId: "original-request" });
+  const following = Object.freeze({ requestId: "following-request" });
+  const receipt = Object.freeze({ requestId: original.requestId, status: "accepted" });
+  let visible: { readonly requestId: string } = original;
+  const phases: string[] = [];
+  await settleUpload({
+    get command() { return visible; },
+    async complete() { phases.push("complete"); },
+  }, {
+    async submit(command) {
+      assert.equal(command, original);
+      phases.push("submit");
+      await Promise.resolve();
+      visible = following;
+      return receipt;
+    },
+    async persistReceipt(command, actual) {
+      assert.equal(command, original, "the receipt belongs to the command actually submitted");
+      assert.equal(actual, receipt);
+      phases.push("persist");
+    },
+  });
+  assert.equal(visible, following);
+  assert.deepEqual(phases, ["submit", "persist", "complete"]);
+});

@@ -38,7 +38,7 @@ export function createPowerSyncUploader<Command, Receipt>(
     await settleUpload(
       { command, complete: () => transaction.complete() },
       {
-        submit: options.submit,
+        submit: (value) => options.submit(value),
         persistReceipt: (value, receipt) => options.persistReceipt(database, value, receipt),
       },
     );
