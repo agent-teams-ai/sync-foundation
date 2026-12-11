@@ -13,28 +13,30 @@ import { flowEvidence } from "./replication.test-support.ts";
 
 async function openDesktop(executablePath: string, origin: string, profile: string, offline: boolean) {
   const application = await electron.launch({
-    executablePath, args: [],
+    executablePath, args: [], chromiumSandbox: true,
     env: { ...process.env, SYNC_DESKTOP_ORIGIN: origin, SYNC_DESKTOP_PROFILE: profile,
       SYNC_DESKTOP_OFFLINE: offline ? "1" : "0" },
     timeout: 60_000,
   });
   try {
+    const page = await application.firstWindow();
+    await textIs(page, "app-version", "v2");
     const witness = await application.evaluate(({ app, BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0];
       if (window === undefined) { throw new Error("Missing packaged renderer"); }
-      const prefs = window.webContents.getLastWebPreferences();
       return { packaged: app.isPackaged, appPath: app.getAppPath(), version: process.versions.electron,
-        sandbox: prefs?.sandbox, contextIsolation: prefs?.contextIsolation, nodeIntegration: prefs?.nodeIntegration };
+        rendererPid: window.webContents.getOSProcessId(), noSandbox: app.commandLine.hasSwitch("no-sandbox") };
     });
     assert.equal(witness.packaged, true, "Use the assembled native application, not Electron development launch");
     assert.equal(witness.version, "44.10.1");
     assert.match(witness.appPath.replaceAll("\\", "/"), /\/resources\/app$/u);
-    assert.equal(witness.sandbox, true);
-    assert.equal(witness.contextIsolation, true);
-    assert.equal(witness.nodeIntegration, false);
-    const page = await application.firstWindow();
-    await textIs(page, "app-version", "v2");
-    assert.equal(await page.evaluate(() => "syncFixture" in globalThis || "require" in globalThis), false);
+    assert.equal(witness.noSandbox, false);
+    assert.ok(Number.isSafeInteger(witness.rendererPid) && witness.rendererPid > 1);
+    // Actual Linux renderer, not merely configured BrowserWindow preferences.
+    const nativeStatus = await readFile("/proc/" + String(witness.rendererPid) + "/status", "utf8");
+    assert.match(nativeStatus, /^NoNewPrivs:\s*1$/mu);
+    assert.match(nativeStatus, /^Seccomp:\s*2$/mu);
+    assert.equal(await page.evaluate(() => "syncFixture" in globalThis || "require" in globalThis || "process" in globalThis), false);
     return { application, page };
   } catch (failure) { await application.close(); throw failure; }
 }
