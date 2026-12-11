@@ -89,7 +89,7 @@ async function stop(directory: string, app: RunningApp, url?: string) {
   assert.ok(isProcessRuntimeError(outcome.reason));
   assert.equal(outcome.reason.code, "cancelled");
   assert.equal(outcome.reason.facts.observedExit?.exitCode, 0);
-  assert.equal(outcome.reason.facts.observedExit?.signal, null);
+  assert.equal(outcome.reason.facts.observedExit.signal, null);
   assert.equal(outcome.reason.facts.incompleteCustody, false);
   assert.equal(outcome.reason.output?.stdout.includes("SYNC_REFERENCE_APP_CLOSED\n"), true);
   await assert.rejects(readFile(join(directory, ".local/run.json")), { code: "ENOENT" });
@@ -266,7 +266,7 @@ await test("documented standalone app preserves offline work and server data thr
   assert.ok(commands.length > 0);
   assert.equal(new Set(commands).size, 1, "every observed HTTP attempt preserves the same original command");
   const command = commands[0]; assert.ok(command !== undefined);
-  assert.equal(record(JSON.parse(command)).requestId, accepted.receipts[0]?.request_id);
+  assert.equal(record(JSON.parse(command)).requestId, accepted.receipts[0].request_id);
   await context.close(); context = undefined;
   await stop(directory, first, initial.url);
   await mismatchRefused(directory, originalConfig);

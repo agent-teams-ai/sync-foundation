@@ -55,7 +55,7 @@ export async function readReferenceAppConfig(directory: string): Promise<Referen
 }
 
 function requestedPorts(args: readonly string[]): Partial<Ports> {
-  let result: Partial<Ports> = {};
+  const result: Partial<Ports> = {};
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     const value = args[index + 1];
@@ -63,7 +63,7 @@ function requestedPorts(args: readonly string[]): Partial<Ports> {
     if (key === undefined || value === undefined || !/^\d+$/u.test(value) || Object.hasOwn(result, key)) {
       throw new Error("Use init [--port N] [--postgres-port N] [--powersync-port N], with each flag at most once");
     }
-    result = { ...result, [key]: port(Number(value)) };
+    result[key] = port(Number(value));
   }
   return result;
 }

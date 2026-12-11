@@ -111,5 +111,21 @@ materialized as the export's README. Commands: repository `pnpm example:prepare
 `pnpm typecheck`, `pnpm build`, `pnpm services:up`, `pnpm start`; Ctrl-C stops the
 foreground app, then `pnpm services:down` stops services without deleting the
 named database volume. Default ports 55433/8081/4174 avoid the existing fixture.
-Exact initialization options and observed qualification follow implementation.
-No D12 passing E2E is claimed yet.
+Initialization exposes `--port`, `--postgres-port` and `--powersync-port`; repeat
+initialization cannot silently overwrite existing settings.
+
+The first reviewed checkpoint changed 37 files (+1,679/-324 lines). Its hosted
+[run 48830363706](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48830363706)
+at `1ecce5f08758022cc054e36f54c8b0ee00d60b42` passed compilation and the separate
+installed no-WAN journey but stopped at eight lint findings. Those findings were
+corrected without relaxing rules. The new first-app journey was not reached by
+that failed run; it is not passing D12 evidence.
+
+## Delivery record
+
+[PR #24](https://github.com/agent-teams-ai/sync-foundation/pull/24) owns corrected
+head qualification, exact artifact/input inventory and automation measurements,
+review, merge and resulting-main verification. Read its final delivery comment
+and completed checks for the actual source-bound result. This plan defines the
+acceptance boundary; it does not substitute for executable proof or authorize
+publication of the candidate to npm.

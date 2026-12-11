@@ -74,7 +74,7 @@ async function prepareReferenceDatabase(pool: Pool, targetId: string) {
     try { await client.query("ROLLBACK"); }
     catch (rollbackFailure) {
       discard = true;
-      throw new AggregateError([failure, rollbackFailure], "Reference setup and rollback failed", { cause: failure });
+      throw new AggregateError([failure, rollbackFailure], "Reference setup and rollback failed", { cause: rollbackFailure });
     }
     throw failure;
   } finally { client.release(discard); }
@@ -94,6 +94,7 @@ export async function startReferenceApp(options: ReferenceAppOptions): Promise<R
         catch (failure) { failures.push(failure); }
       }
       if (failures.length > 0) { throw new AggregateError(failures, "Reference app cleanup failed"); }
+      return;
     }).catch((failure: unknown) => {
       if (closing === attempt) { closing = undefined; }
       throw failure;
@@ -115,7 +116,7 @@ export async function startReferenceApp(options: ReferenceAppOptions): Promise<R
   } catch (failure) {
     try { await close(); }
     catch (cleanupFailure) {
-      throw new AggregateError([failure, cleanupFailure], "Reference app startup and cleanup failed", { cause: failure });
+      throw new AggregateError([failure, cleanupFailure], "Reference app startup and cleanup failed", { cause: cleanupFailure });
     }
     throw failure;
   }

@@ -69,8 +69,8 @@ async function start(config: ReferenceAppConfig) {
   const path = join(directory, ".local", "run.json");
   const runId = randomUUID();
   const stopped = Promise.withResolvers<void>();
-  let closingRequested = false;
-  const requestStop = () => { closingRequested = true; stopped.resolve(); };
+  const stopState = { requested: false };
+  const requestStop = () => { stopState.requested = true; stopped.resolve(); };
   process.on("SIGINT", requestStop);
   process.on("SIGTERM", requestStop);
   let app: Awaited<ReturnType<typeof startReferenceApp>> | undefined;
@@ -92,7 +92,7 @@ async function start(config: ReferenceAppConfig) {
       powersyncEndpoint: "http://127.0.0.1:" + String(config.powersyncPort),
       signingKey: Buffer.from(config.signingKey, "base64url"), port: config.port,
     });
-    if (!closingRequested) {
+    if (!stopState.requested) {
       const ready = {
         format: 1, state: "running", runId, pid: process.pid, url: app.url,
         session: app.session, otherSession: app.otherSession, noteId: app.noteId, otherNoteId: app.otherNoteId,
@@ -119,6 +119,7 @@ async function start(config: ReferenceAppConfig) {
 
 async function main() {
   const [action, ...args] = process.argv.slice(2);
+  if (action === undefined) { throw new Error("Use init, build, services:up, start or services:down"); }
   if (action === "init") {
     const config = await initializeReferenceApp(directory, args);
     process.stdout.write("Prepared " + config.projectName + "; app port " + String(config.port) + ". Target and keys are retained locally.\n");

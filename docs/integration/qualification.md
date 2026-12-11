@@ -286,9 +286,13 @@ tooling/config and tests separately using an explicit file inventory. Distinguis
 whole source footprint, changed/moved lines and generated export copies. An
 existing Notes implementation is not a measured cost for a new feature.
 
-At this documentation checkpoint these are required acceptance results, not a
-D12 PASS claim. The [owning plan](../plans/standalone-developer-experience-plan.md)
-links the actual delivery evidence; earlier D11 results qualify their own source.
+Read [PR #24](https://github.com/agent-teams-ai/sync-foundation/pull/24)'s final
+delivery comment, completed checks and retained `notes-example.tgz`,
+`notes-example.json` and `standalone-browser.json` for the actual D12 source,
+normal-command outcomes and measured phases. The
+[owning plan](../plans/standalone-developer-experience-plan.md) records scope and
+historical failed checkpoints. Earlier D11 results qualify their own source;
+neither this acceptance description nor an artifact's mere existence is a PASS.
 
 ## Private release preparation gate
 
