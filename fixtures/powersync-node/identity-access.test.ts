@@ -32,13 +32,13 @@ async function login(runtime: Awaited<ReturnType<typeof startIdentityRuntime>>) 
   const client = createClient(IdentityService, createConnectTransport({ baseUrl: runtime.url, httpVersion: "1.1" }));
   const origin = { clockInstanceId, firstAttemptStartedMonotonicMs: performance.now() };
   const response = await client.resolveSelf({ idempotencyKey: randomUUID() },
-    { headers: { authorization: "Bearer " + human }, timeoutMs: 10_000 });
+    { headers: { authorization: "Bearer " + human }, timeoutMs: 5_000 });
   const receivedMonotonicMs = performance.now();
   return createIdentityNotesAccess({ response, policy, origin, receivedMonotonicMs,
     async observe(pin) {
       const result = await client.getAccountStatus({
         account: { accountId: pin.accountId, authorityIncarnation: pin.authorityIncarnation },
-      }, { headers: { authorization: "Bearer " + workload }, timeoutMs: 10_000 });
+      }, { headers: { authorization: "Bearer " + workload }, timeoutMs: 5_000 });
       if (result.status === undefined) { throw new Error("Identity status absent"); }
       return result.status;
     },
