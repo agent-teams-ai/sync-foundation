@@ -1,3 +1,4 @@
+import type { RequestListener } from "node:http";
 import type { Pool } from "pg";
 import type { NoteRecoveryInstant, NotesRecoveryTestPolicy } from "./notes-recovery.contracts.ts";
 import type { NotesDirectReadAccess } from "./notes-direct-read.contracts.ts";
@@ -24,6 +25,8 @@ export interface NotesAuthorityCollection {
 /** Disposable server controls are never HTTP recovery endpoints or Sync SDK exports. */
 export interface NotesAuthorityTestHandle {
   readonly api: string;
+  /** The same authenticated receiver can be mounted by the owning browser Host. */
+  readonly handleRequest: RequestListener;
   readonly session: string;
   readonly otherSession: string;
   readonly readAccess: (identity: string) => NotesDirectReadAccess;

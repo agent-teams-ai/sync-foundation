@@ -108,7 +108,7 @@ export async function startReferenceApp(options: ReferenceAppOptions): Promise<R
     await prepareReferenceDatabase(pool, options.targetId);
     const authority = await startAuthority(pool, options.powersyncEndpoint, options.signingKey, { targetId: options.targetId });
     cleanup.add(authority.close);
-    const server = await serveBrowserReference(options.assetsDirectory, authority.api, { port: options.port ?? 4173 });
+    const server = await serveBrowserReference(options.assetsDirectory, authority.handleRequest, { port: options.port ?? 4173 });
     cleanup.add(server.close);
     return {
       url: server.url, session: authority.session, otherSession: authority.otherSession, noteId, otherNoteId, close,

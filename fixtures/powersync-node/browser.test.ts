@@ -418,7 +418,7 @@ await test("production Chromium app preserves offline work across process restar
     assert.notEqual(builds[0]?.precacheSha256, builds[1]?.precacheSha256);
     const served = join(directory, "served");
     await cp(v1, served, { recursive: true });
-    const server = await serveBrowserReference(served, authority.api);
+    const server = await serveBrowserReference(served, authority.handleRequest);
     resources.cleanup.push(() => server.close());
     const profile = join(directory, "owner-profile");
     const owner = await launch(resources, profile, false);

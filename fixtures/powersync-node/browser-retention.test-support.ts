@@ -339,7 +339,7 @@ export async function browserRetentionJourney(t: TestContext) {
   regrant(authority);
   const built = join(directory, "retention-build");
   const build = await buildBrowserReference(built, 2, { profile: "retention", targetId });
-  let server = await serveBrowserReference(built, authority.api);
+  let server = await serveBrowserReference(built, authority.handleRequest);
   let serverClosed = false;
   resources.cleanup.push(async () => { if (!serverClosed) { await server.close(); } });
   const url = server.url;
@@ -362,7 +362,7 @@ export async function browserRetentionJourney(t: TestContext) {
   ownerClosed = false;
   regrant(authority); // Restarted Target stays closed; never activate it again.
   await server.close(); serverClosed = true;
-  server = await serveBrowserReference(built, authority.api); serverClosed = false;
+  server = await serveBrowserReference(built, authority.handleRequest); serverClosed = false;
   await recoveryCloseFailure(closingFault, authority.session, noteId);
   await page.getByLabel("Test session").fill(authority.session);
   await press(page, "connect");

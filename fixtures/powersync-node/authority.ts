@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 import type { Pool } from "pg";
@@ -201,10 +201,11 @@ export async function startAuthority(
     pool, endpoint, signingKey, sessions, recovery, targetId,
     attempts: new Map(), loseNextCommit: false,
   };
-  const server = createServer((req, res) => {
+  const handleRequest: RequestListener = (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     void handleAuthenticated(state, req, res).catch((error: unknown) => { failedRequest(req, res, error); });
-  });
+  };
+  const server = createServer(handleRequest);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
@@ -228,6 +229,7 @@ export async function startAuthority(
     setSessionAccess: (identity, access) => { sessions.setSessionAccess(identity, access); },
     rotateSession: (account) => sessions.rotateSession(account),
     api: `http://127.0.0.1:${address.port}`,
+    handleRequest,
     activateFreshTarget: () => { requireAuthorityRecovery(recovery).activateFreshTarget(); },
     collectReceipts: () => collectAuthorityReceipts(pool, requireAuthorityRecovery(recovery)),
     loseNextAcknowledgement: () => { state.loseNextCommit = true; },

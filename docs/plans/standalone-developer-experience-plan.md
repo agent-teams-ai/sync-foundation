@@ -121,6 +121,25 @@ installed no-WAN journey but stopped at eight lint findings. Those findings were
 corrected without relaxing rules. The new first-app journey was not reached by
 that failed run; it is not passing D12 evidence.
 
+The next native run exposed pnpm's optional reachability recalculation after
+reducing workspace importers to one consumer. The correction preserves exact
+registry package metadata and every dependency/peer edge, allows only the native
+snapshot `optional` context flag to change, and records absent/false/true changes
+in the example receipt. Frozen installation, compilation and build then passed
+in an actual outside-workspace consumer.
+
+[Run 48834339935](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48834339935)
+at `20a4c4d763f8303a50c88257349555e2158641d2` reached the new app's successful
+cold offline reopen and observed owner commit, then exposed a shutdown defect:
+embedded Vite preview handles SIGTERM by exiting its Host with code 143 before
+all Host cleanup completes. The correction keeps HTTP lifetime in the existing
+Node Host and reuses the authority's exact authenticated request handler, without
+a second proxy or command owner. Built assets retain their bytes and MIME types;
+dynamic asset reads preserve the existing live v1-to-v2 deployment journey.
+The final qualification must still prove native exit zero, completed cleanup,
+removed readiness and closed HTTP, followed by retained owner data on restart.
+No failure code is relabeled as a successful stop.
+
 ## Delivery record
 
 [PR #24](https://github.com/agent-teams-ai/sync-foundation/pull/24) owns corrected
