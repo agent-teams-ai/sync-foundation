@@ -81,3 +81,28 @@ SQLite store, retaining the original ID, payload, actor/Target and owner window
 before the first attempt. Reuse the existing owner lookup, bounded recovery
 contract and portable settlement; an absent receipt after unconfirmed restore
 must not be sent automatically. D16 is not delivered.
+
+## D16 bounded direct-client implementation checkpoint
+
+The optional Node/SQLite fixture binds one note, actor, Target and initially
+verified owner window to a file created exclusively by its Host. It permits
+one pending original at a time, preserves newer draft bytes independently, and
+retains completed receipts. It never silently creates a new scope for a missing
+existing file, renews the original's window, imports a PowerSync runtime, or
+starts a background retry scheduler. The Host must serialize custody lifetime;
+concurrent writers and multi-process sharing are not admitted. The feature
+supplies the reviewed draft base; the store does not implement implicit rebase.
+The shared Notes dispatch use case now owns the existing resolve/submit/confirm
+protocol in both cached and direct profiles. Public portable settlement still
+persists the receipt before completion. The default direct-no-WAN reader is
+unchanged and remains free of SQLite and PowerSync.
+
+Qualification must show the actual separate SQLite child commit followed by
+SIGKILL (specialized IPC witness, same exception as offline.test.ts), offline
+transport failure, lost owner response after PostgreSQL commit, same immutable
+original and one receipt without a second send, newer draft retention, scope
+mismatch refusal, and a sticky continuity hold after owner restart and reopen.
+A positive matching receipt may still complete after a hold; absence cannot
+restore admission. Actual PG backup restore remains the existing D15 bounded
+recovery journey; no inference of restore continuity from this restart test.
+This checkpoint is implementation pending exact-head CI, not delivery.

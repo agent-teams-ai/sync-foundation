@@ -115,6 +115,13 @@ await test("independent direct SQLite custody survives process loss and reconcil
       failure instanceof NotesRecoveryFailure && failure.outcome.kind === "held" &&
       failure.outcome.reason.code === "notes.continuity-unconfirmed");
     assert.deepEqual(custody.pending()?.original, next);
+    assert.equal(custody.continuityHeld(), true);
+    custody.close();
+    custody = new DirectNotesCustody(filename, scope, { kind: "existing" });
+    assert.equal(custody.continuityHeld(), true, "a process reopen cannot erase the observed continuity restriction");
+    assert.deepEqual(custody.pending()?.original, next);
+    await assert.rejects(custody.resume(after.reader, after.submit), (failure: unknown) =>
+      failure instanceof NotesRecoveryFailure && failure.outcome.kind === "held");
     assert.equal(restarted.attempts.size, 0);
     assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [next.command.requestId])).rowCount, 0);
     assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [binding.noteId])).rows,
@@ -122,7 +129,7 @@ await test("independent direct SQLite custody survives process loss and reconcil
     await flowEvidence(t, "direct-client-custody", {
       processLoss: "SIGKILL after SQLite commit", ownerAttempts: 1, ownerReceipts: 1,
       draftPreserved: true, originalRetainedAfterTransportLoss: true, receiptOnlyReconciliation: true,
-      restartedUnknownHeld: true, automaticRebind: false, replicaClient: false,
+      restartedUnknownHeld: true, stickyHoldAfterReopen: true, automaticRebind: false, replicaClient: false,
     });
   } finally {
     custody?.close();

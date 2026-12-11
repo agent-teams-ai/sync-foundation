@@ -65,14 +65,15 @@ function initializeStore(db: DatabaseSync, scope: DirectScope, owner: AvailableO
   const checked = boundOwner(owner, scope.binding);
   db.exec(`BEGIN IMMEDIATE;
     CREATE TABLE scope (id INTEGER PRIMARY KEY CHECK (id = 1), format INTEGER NOT NULL,
-      target_id TEXT NOT NULL, actor_id TEXT NOT NULL, note_id TEXT NOT NULL, owner TEXT NOT NULL) STRICT;
+      target_id TEXT NOT NULL, actor_id TEXT NOT NULL, note_id TEXT NOT NULL, owner TEXT NOT NULL,
+      continuity_hold INTEGER NOT NULL CHECK (continuity_hold IN (0, 1))) STRICT;
     CREATE TABLE draft (id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT NOT NULL,
       revision INTEGER NOT NULL, base_revision INTEGER NOT NULL) STRICT;
     CREATE TABLE commands (request_id TEXT PRIMARY KEY, draft_revision INTEGER NOT NULL UNIQUE,
       original TEXT NOT NULL, receipt TEXT, lookup TEXT, completed INTEGER NOT NULL DEFAULT 0
       CHECK (completed IN (0, 1)), CHECK (completed = 0 OR receipt IS NOT NULL)) STRICT;`);
   try {
-    db.prepare("INSERT INTO scope VALUES (1, 1, ?, ?, ?, ?)").run(
+    db.prepare("INSERT INTO scope VALUES (1, 1, ?, ?, ?, ?, 0)").run(
       scope.binding.targetId, scope.binding.actorId, scope.binding.noteId, JSON.stringify(checked));
     scope.assertCurrent();
     db.exec("COMMIT");
@@ -124,6 +125,7 @@ export class DirectNotesCustody {
     } else if (!statSync(filename).isFile()) { throw recoveryContractFailure(); }
     this.db = new DatabaseSync(filename);
     try {
+      if (origin.kind === "existing") { loadOwner(this.db, this.scope.binding); }
       this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;");
       if (origin.kind === "fresh") { initializeStore(this.db, this.scope, origin.owner); }
       this.owner = loadOwner(this.db, this.scope.binding);
@@ -174,6 +176,7 @@ export class DirectNotesCustody {
     return this.write(() => {
       const retained = this.db.prepare("SELECT * FROM commands WHERE draft_revision = ?").get(draftRevision);
       if (retained !== undefined) { return decodePending(retained, this.scope.binding).original; }
+      if (this.continuityHeld()) { throw new NotesRecoveryFailure({ kind: "held", reason: { code: "notes.continuity-unconfirmed" } }); }
       if (this.pending() !== null) { throw new Error("Original direct command remains pending"); }
       const draft = this.readDraft();
       if (draft === null || draft.revision !== draftRevision) { throw new Error("Stale direct draft"); }
@@ -194,11 +197,21 @@ export class DirectNotesCustody {
     return row === undefined ? null : decodePending(row, this.scope.binding).receipt;
   }
 
+  continuityHeld(): boolean {
+    this.guard();
+    const row = this.db.prepare("SELECT continuity_hold FROM scope WHERE id = 1").get();
+    if (row?.continuity_hold !== 0 && row?.continuity_hold !== 1) { throw recoveryContractFailure(); }
+    return row.continuity_hold === 1;
+  }
+
   private recordLookup(original: BoundedOriginal, outcome: NoteOutcomeLookup): void {
     this.write(() => {
       const changed = this.db.prepare("UPDATE commands SET lookup = ? WHERE request_id = ? AND completed = 0 AND original = ?")
         .run(JSON.stringify(outcome), original.command.requestId, JSON.stringify(original));
       if (changed.changes !== 1) { throw recoveryContractFailure(); }
+      if (outcome.kind === "continuity-unconfirmed" || outcome.kind === "expired") {
+        this.db.exec("UPDATE scope SET continuity_hold = 1 WHERE id = 1");
+      }
     });
   }
 
@@ -228,22 +241,25 @@ export class DirectNotesCustody {
     if (pending === null) { return; }
     this.resuming = true;
     const original = pending.original;
-    const lookup = async () => {
-      const outcome = parseNoteOutcomeLookup(await authority.resolveCommandOutcome(original));
-      this.guard();
-      this.recordLookup(original, outcome);
-      return outcome;
-    };
+    const lookup = async () => parseNoteOutcomeLookup(await authority.resolveCommandOutcome(original));
     try {
       await settleUpload({ command: original, complete: async () => { this.complete(original); } }, {
         submit: () => resolveOrSubmitOriginal(original, {
           binding: this.scope.binding,
           assertCurrent: () => { this.guard(); },
-          resolveBefore: async () => pending.receipt === null ? lookup() : { kind: "settled", receipt: pending.receipt },
-          assertEligible: (previous) => { assertEligible(original, previous, checkedNow(this.scope.now)); },
+          resolveBefore: async () => {
+            if (pending.receipt !== null) { return { kind: "settled", receipt: pending.receipt }; }
+            const outcome = await lookup();
+            this.recordLookup(original, outcome);
+            return outcome;
+          },
+          assertEligible: (previous) => {
+            if (this.continuityHeld()) { throw new NotesRecoveryFailure({ kind: "held", reason: { code: "notes.continuity-unconfirmed" } }); }
+            assertEligible(original, previous, checkedNow(this.scope.now));
+          },
           submitOriginal: submit,
           resolveAfter: lookup,
-          retainUnsettled: async () => { /* lookup already durably recorded the observed outcome */ },
+          retainUnsettled: async (outcome) => { this.recordLookup(original, outcome); },
         }),
         persistReceipt: async (_, receipt) => { this.persistReceipt(original, receipt); },
       });
