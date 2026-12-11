@@ -75,7 +75,7 @@ await test("real saved schema upgrade and rollback retain an admitted original a
     assert.equal(recovered.kind, "available");
     assert.deepEqual(recovered.value.draft, { title: "newer v2 draft", revision: 2, baseRevision: 1, annotation: "v2 retained annotation" });
     assert.equal(recovered.value.submission?.requestId, admitted.requestId);
-    assert.equal(recovered.value.submission?.state, "committed");
+    assert.equal(recovered.value.submission.state, "committed");
     assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
       [{ title: "admitted in v1", revision: 2 }]);
     assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [admitted.requestId])).rowCount, 1);
