@@ -17,6 +17,7 @@ interface NoteDraftAdmission {
   readonly draftRevision: number;
   readonly resolution?: ConflictResolution;
   readonly recovery?: NotesRecoveryFeature;
+  readonly otherCommandTables?: readonly string[];
 }
 
 interface AdmissionWrite {
@@ -95,7 +96,7 @@ export async function admitNoteDraft(
   const release = reserveNoteAdmission(database);
   if (release === null) { return { kind: "refused", reason: { code: "notes.admission-busy" } }; }
   try {
-    const queue = await inspectNoteQueue(database, noteId, input.recovery !== undefined);
+    const queue = await inspectNoteQueue(database, noteId, input.recovery !== undefined, input.otherCommandTables);
     return await database.writeTransaction(async (tx): Promise<DraftAdmission> => {
       const denied = guard();
       if (denied !== null) { return { kind: "refused", reason: denied }; }

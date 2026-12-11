@@ -23,9 +23,12 @@ export function createNotesClient(
     readonly recovery?: NotesRecoveryFeature;
     /** Host may serialize admission across native handles to the same FIFO. */
     readonly serializeAdmission?: (work: () => Promise<DraftAdmission>) => Promise<DraftAdmission>;
+    /** Other feature-owned routes admitted by this same fixed Host. */
+    readonly otherCommandTables?: readonly string[];
   } = {},
 ): NotesClient {
   const version = options.version ?? 2;
+  const otherCommandTables = Object.freeze([...(options.otherCommandTables ?? [])]);
   const serializeAdmission = options.serializeAdmission ?? ((work: () => Promise<DraftAdmission>) => work());
   let closed = false;
   let closing: Promise<void> | null = null;
@@ -57,7 +60,7 @@ export function createNotesClient(
       },
       unavailableLookup,
     ),
-    read: (inputId) => readNote(database, version, inputId, guard, options.recovery),
+    read: (inputId) => readNote(database, version, inputId, guard, { ...options, otherCommandTables }),
     watch(noteId, changed) {
       if (closed || !isNoteId(noteId)) {
         changed({ kind: "unavailable", reason: guard() ?? { code: "notes.invalid-input" } });
@@ -78,7 +81,7 @@ export function createNotesClient(
         return { kind: "refused", reason: { code: "notes.invalid-input" } };
       }
       return write(() => serializeAdmission(() => admitNoteDraft(database, {
-        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision,
+        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision, otherCommandTables,
         ...(options.recovery === undefined ? {} : { recovery: options.recovery }),
       }, guard)), (reason): DraftAdmission => ({ kind: "refused", reason }));
     },
@@ -88,7 +91,7 @@ export function createNotesClient(
         return { kind: "refused", reason: { code: "notes.invalid-input" } };
       }
       return write(() => serializeAdmission(() => admitNoteDraft(database, {
-        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision,
+        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision, otherCommandTables,
         resolution: { requestId: input.requestId.toLowerCase(), observedRevision: input.observedRevision },
         ...(options.recovery === undefined ? {} : { recovery: options.recovery }),
       }, guard)), (reason): DraftAdmission => ({ kind: "refused", reason }));

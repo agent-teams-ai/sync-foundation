@@ -12,8 +12,7 @@ import { NotesRecoveryFailure } from "./notes-recovery.failure.ts";
 import { pauseBrowserUploads, requestBrowserDisconnect, resumeBrowserSubmission, trackBrowserUpload } from "./browser-upload.ts";
 import type { BrowserUploadScope } from "./browser-upload.ts";
 import type { NotesRecoveryBinding, PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
-import type { NotesAuthorityRecovery } from "./notes-recovery.contracts.ts";
-import type { NoteRecoveryConnect, NoteRecoverySelection } from "./notes-recovery.contracts.ts";
+import type { NotesAuthorityRecovery, NoteRecoveryConnect, NoteRecoverySelection } from "./notes-recovery.contracts.ts";
 import type { PowerSyncBackendConnector } from "@powersync/common";
 import type { BrowserAccount, BrowserCreatedStore, BrowserFixture, BrowserIssue, BrowserState } from "./browser-contracts.ts";
 import type { NotesClient } from "./notes-client.contracts.ts";
@@ -146,14 +145,13 @@ interface RecoveryOpening {
 }
 
 async function prepareBrowserRecovery(input: RecoveryOpening) {
-  if (!syncReferenceRetentionEnabled) { return undefined; }
+  if (!syncReferenceRetentionEnabled) { return; }
   const { database, binding, access, authority, openingFence, createdStore } = input;
   const storeOrigin = createdStore?.({ database, binding, assertCurrent: openingFence });
-  const recovery = await prepareNotesRecovery(database, { binding, access: access.access, authority, clock: access.clock,
-    ...(storeOrigin === undefined ? {} : { storeOrigin }) });
   // Return ownership before checking the generation in openScope, so its
   // failure path can close the acquired recovery handle.
-  return recovery;
+  return prepareNotesRecovery(database, { binding, access: access.access, authority, clock: access.clock,
+    ...(storeOrigin === undefined ? {} : { storeOrigin }) });
 }
 
 function assertPreparedScope(generation: number, access: ReturnType<typeof createBrowserAccess>) {
@@ -167,8 +165,10 @@ function rememberOpeningLease(account: BrowserAccount, lease: CachedLease) {
   if (!multiTab) { rememberLease(account, lease); }
 }
 
+function noCleanup() {}
+
 function observeSharedLease(owned: OpenScope) {
-  if (!multiTab) { return () => {}; }
+  if (!multiTab) { return noCleanup; }
   const stop = watchLeaseInvalidation(owned.account, target, () => {
     if (scope === owned && !owned.closing) { sealRevokedScope(owned); }
   });
@@ -186,7 +186,7 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
   let stopStatus: (() => void) | undefined;
   let stopAccess: (() => void) | undefined;
   let stopRecovery: (() => void) | undefined;
-  let stopSharedAccess = () => {};
+  let stopSharedAccess = noCleanup;
   const openingFence = () => {
     if (!ownsOpening(generation)) { throw new NotesRecoveryFailure({ kind: "unavailable", reason: { code: "notes.scope-closed" } }); }
     if (access.access.current().kind !== "allowed") { throw new NotesRecoveryFailure({ kind: "unavailable", reason: { code: "notes.access-expired" } }); }

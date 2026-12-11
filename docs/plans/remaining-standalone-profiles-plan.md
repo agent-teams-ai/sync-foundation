@@ -125,3 +125,24 @@ Qualification requires two actual pages in one persistent Chromium profile,
 concurrent draft CAS/admission, native lost-ACK recovery, provider departure,
 cold offline reopen and access refusal across the shared scope. This checkpoint
 does not claim successful qualification until the installed E2E has run.
+
+## Mixed admission and saved-schema rollback
+
+The original D13 routed settlement case did not exercise the feature-level
+Notes queue inspection when a Template entry is the FIFO head. The fixed
+Host explicitly names its other command tables to Notes. Notes does not
+decode foreign feature data or complete its transactions; each route owns
+that validation. The installed service case now admits both features using
+their actual saved-draft APIs, after real initial projection, with Template
+first. Independent feature admission limits remain distinct; this is not a
+generic cross-feature business quota or mixed-feature browser UI.
+
+D15 adds an installed service journey against the actual native SQLite
+schema and PostgreSQL owner: v1 admission, v2 newer draft and annotation,
+v1 reopen/rollback, explicit refusal to mutate the unsupported draft,
+incomplete export, settlement of the unchanged compatible original, and
+v2 reopen with the complete newer draft and observed owner receipt. It is
+a concrete compatible evolution/older-reader refusal, not a guarantee for
+arbitrary application data transformations. Existing actual PG backup restore
+and bounded recovery remain mandatory; the ordinary D12 stable-owner app
+does not infer continuity from backup contents alone.
