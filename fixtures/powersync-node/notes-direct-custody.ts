@@ -1,4 +1,4 @@
-import { closeSync, openSync, statSync } from "node:fs";
+import { open, stat } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { settleUpload } from "@agent-teams/sync-foundation";
 import { resolveOrSubmitOriginal } from "./notes-recovery.dispatch.ts";
@@ -116,13 +116,20 @@ export class DirectNotesCustody {
   private readonly scope: DirectScope;
   private readonly owner: AvailableOwner;
 
-  constructor(filename: string, input: DirectScope, origin: StoreOrigin) {
-    this.scope = { ...input, binding: Object.freeze({ ...input.binding }) };
-    input.assertCurrent();
+  static async open(filename: string, input: DirectScope, origin: StoreOrigin): Promise<DirectNotesCustody> {
+    const scope = { ...input, binding: Object.freeze({ ...input.binding }) };
+    scope.assertCurrent();
     if (origin.kind === "fresh") {
       // No existing file can become a freshly initialized authority.
-      closeSync(openSync(filename, "wx", 0o600));
-    } else if (!statSync(filename).isFile()) { throw recoveryContractFailure(); }
+      const file = await open(filename, "wx", 0o600);
+      await file.close();
+    } else if (!(await stat(filename)).isFile()) { throw recoveryContractFailure(); }
+    scope.assertCurrent();
+    return new DirectNotesCustody(filename, scope, origin);
+  }
+
+  private constructor(filename: string, scope: DirectScope, origin: StoreOrigin) {
+    this.scope = scope;
     this.db = new DatabaseSync(filename);
     try {
       if (origin.kind === "existing") { loadOwner(this.db, this.scope.binding); }

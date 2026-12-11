@@ -75,11 +75,11 @@ await test("independent direct SQLite custody survives process loss and reconcil
     assert.equal(owner.kind, "available");
     await crashAfterAdmission(t, filename, { noteId: binding.noteId, requestId, owner, expiry });
     assert.equal(authority.attempts.size, 0);
-    assert.throws(() => new DirectNotesCustody(filename, { ...scope, binding: { ...binding, actorId: "fixture-other" } }, { kind: "existing" }));
-    assert.throws(() => new DirectNotesCustody(filename, scope, { kind: "fresh", owner }));
-    assert.throws(() => new DirectNotesCustody(join(root, "missing.sqlite"), scope, { kind: "existing" }));
+    await assert.rejects(() => DirectNotesCustody.open(filename, { ...scope, binding: { ...binding, actorId: "fixture-other" } }, { kind: "existing" }));
+    await assert.rejects(() => DirectNotesCustody.open(filename, scope, { kind: "fresh", owner }));
+    await assert.rejects(() => DirectNotesCustody.open(join(root, "missing.sqlite"), scope, { kind: "existing" }));
 
-    custody = new DirectNotesCustody(filename, scope, { kind: "existing" });
+    custody = await DirectNotesCustody.open(filename, scope, { kind: "existing" });
     const pending = custody.pending();
     assert.ok(pending !== null);
     const original = pending.original;
@@ -100,7 +100,7 @@ await test("independent direct SQLite custody survives process loss and reconcil
     assert.deepEqual(custody.pending(), pending);
     assert.equal(authority.attempts.get(requestId), 1);
     custody.close();
-    custody = new DirectNotesCustody(filename, scope, { kind: "existing" });
+    custody = await DirectNotesCustody.open(filename, scope, { kind: "existing" });
     await custody.resume(online.reader, online.submit);
     assert.equal(custody.pending(), null);
     assert.equal(custody.receipt(requestId)?.result.status, "committed");
@@ -121,7 +121,7 @@ await test("independent direct SQLite custody survives process loss and reconcil
     assert.deepEqual(custody.pending()?.original, next);
     assert.equal(custody.continuityHeld(), true);
     custody.close();
-    custody = new DirectNotesCustody(filename, scope, { kind: "existing" });
+    custody = await DirectNotesCustody.open(filename, scope, { kind: "existing" });
     assert.equal(custody.continuityHeld(), true, "a process reopen cannot erase the observed continuity restriction");
     assert.deepEqual(custody.pending()?.original, next);
     await assert.rejects(custody.resume(after.reader, after.submit), (failure: unknown) =>

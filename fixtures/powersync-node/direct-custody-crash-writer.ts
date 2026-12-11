@@ -8,7 +8,7 @@ const parsed: unknown = JSON.parse(rawOwner);
 const owner = parseNoteAuthorityRead(parsed);
 assert.equal(owner.kind, "available");
 const expiresAt = Number(rawExpiry);
-const custody = new DirectNotesCustody(filename, {
+const custody = await DirectNotesCustody.open(filename, {
   binding: { targetId: owner.targetId, actorId: owner.actorId, noteId },
   now: Date.now,
   assertCurrent() { assert.ok(Date.now() < expiresAt); },
