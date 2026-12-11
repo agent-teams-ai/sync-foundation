@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { join, isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createProcessExecutor, isProcessRuntimeError } from "node-or-bun";
@@ -7,6 +9,60 @@ import type { TestContext } from "node:test";
 import type { AccountReference } from "@agent-teams/identity-contracts";
 
 const processes = createProcessExecutor(createNodeProcessAdapter());
+
+// The pinned Keycloak shell forwards TERM to its actual JVM and waits for it.
+// Its native launcher needs the producer's longer grace period, not the
+// default finite-command one-second escalation. Use the published adapter
+// hook, retaining the child before returning; no replacement process runner.
+function terminal(child: ChildProcess): boolean {
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
+async function waitForTerminal(child: ChildProcess, milliseconds: number): Promise<boolean> {
+  if (terminal(child)) { return true; }
+  const exited = Promise.withResolvers<boolean>();
+  const observed = () => { exited.resolve(true); };
+  const cancellation = new AbortController();
+  child.once("exit", observed);
+  const expired = delay(milliseconds, false, { signal: cancellation.signal, ref: false }).catch(() => false);
+  try {
+    if (terminal(child)) { return true; }
+    return await Promise.race([exited.promise, expired]);
+  } finally {
+    cancellation.abort();
+    child.off("exit", observed);
+  }
+}
+
+const providerProcesses = createProcessExecutor(createNodeProcessAdapter({
+  acquire(request, retain) {
+    // Dedicated Linux test-service process group. The ordinary shared
+    // adapter still owns capture, terminal observation and classification.
+    const child = spawn(request.command, [...request.args], {
+      cwd: request.cwd, env: request.environment ?? process.env,
+      stdio: ["ignore", "pipe", "pipe"], detached: true,
+    });
+    retain(child);
+  },
+  async cleanup(child, cause) {
+    if (terminal(child)) {
+      if (cause !== "exited") { throw new Error("Keycloak exited before the requested native shutdown"); }
+      return;
+    }
+    const pid = child.pid;
+    if (pid === undefined) { throw new Error("Keycloak native process did not spawn"); }
+    // kc.sh 26.8.2 handles SIGTERM and waits for Java. Only its owned
+    // group is eligible for emergency reclamation, never a PASS.
+    const requested = child.kill("SIGTERM");
+    if (requested && await waitForTerminal(child, 15_000)) { return; }
+    if (!terminal(child)) {
+      process.kill(-pid, "SIGKILL");
+      await waitForTerminal(child, 5_000);
+    }
+    throw new Error("Keycloak did not complete graceful shutdown");
+  },
+}));
+
 
 function required(name: string): string {
   const value = process.env[name];
@@ -34,7 +90,8 @@ async function producerOutput(directory: string, entry: string, args: readonly s
 function launch(directory: string, command: string, args: readonly string[], name: string) {
   const cancellation = new AbortController();
   let ended = false;
-  const completed = processes.run({ command, args, cwd: directory, signal: cancellation.signal,
+  const executor = name === "Keycloak" ? providerProcesses : processes;
+  const completed = executor.run({ command, args, cwd: directory, signal: cancellation.signal,
     timeoutMs: 360_000, strictUtf8: true }).then(
       (result) => { ended = true; return { kind: "exit" as const, result }; },
       (error: unknown) => { ended = true; return { kind: "error" as const, error }; },
@@ -50,7 +107,7 @@ function launch(directory: string, command: string, args: readonly string[], nam
       }
       const exit = result.error.facts.observedExit;
       assert.ok(exit !== null && (exit.exitCode === 0 || exit.exitCode === 143 || exit.signal === "SIGTERM"),
-        name + " did not complete expected native shutdown");
+        name + " did not complete expected native shutdown: " + JSON.stringify(exit));
     },
   };
 }

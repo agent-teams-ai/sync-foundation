@@ -46,3 +46,19 @@ observed Docker Hub authentication endpoint timeouts/500s without changing the
 E2E assertion or release predicate. The Identity lane also proves actual
 replication token expiry is bounded by its admitted lease, denial refuses new
 credentials, and both disposable HTTP services stop after owned cancellation.
+
+### Native provider shutdown qualification
+
+At `fba5df6`, the actual provider, Identity and offline client reached all
+positive and negative functional witnesses, but teardown failed on the native
+Keycloak exit status ([run 48868871301](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48868871301)).
+No complete test PASS is claimed. The pinned Keycloak 26.8.2 `kc.sh` owns
+SIGTERM forwarding and waits for its JVM. The producer uses 15 seconds of
+grace before forced termination. Use the existing node-or-bun native
+acquire/cleanup hook for this specialized Linux provider lifetime: retain the
+spawn synchronously, let the script complete TERM forwarding, require the
+documented terminal status and closed endpoint, and fail even if emergency
+reclamation of the dedicated process group was necessary. The ordinary
+Identity Node service and finite producer commands still use the standard
+adapter. This is a provider-specific fixture hook, not a general process
+supervisor or new Sync SDK runtime dependency.
