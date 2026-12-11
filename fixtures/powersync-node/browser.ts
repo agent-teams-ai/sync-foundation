@@ -1,17 +1,18 @@
-import { PowerSyncDatabase, WASQLiteVFS } from "@powersync/web";
-import { Workbox } from "workbox-window";
+import type { PowerSyncDatabase } from "@powersync/web";
+import { createBrowserStore, createBrowserFeatureClient, sharedAdmission } from "./browser-store.ts";
+import { createBrowserShell } from "./browser-shell.ts";
 import { createBrowserAccess } from "./browser-access.ts";
 import { actorOf, BrowserFailure, cachedLease, fetchCredentials, invalidateLease, noteKey, rememberedAccount, rememberLease, sharedLeaseAllowed, watchLeaseInvalidation, leaseSnapshot } from "./browser-credentials.ts";
 import type { CachedLease } from "./browser-credentials.ts";
 import { mountBrowserUi } from "./browser-ui.ts";
-import { createNotesClient } from "./notes-client.ts";
-import { connector, createNotesSchema, enqueue } from "./notes.ts";
+import { connector, enqueue } from "./notes.ts";
 import { prepareNotesRecovery } from "./notes-recovery.ts";
 import { createNotesAuthorityRecovery } from "./notes-recovery.transport.ts";
 import { NotesRecoveryFailure } from "./notes-recovery.failure.ts";
 import { pauseBrowserUploads, requestBrowserDisconnect, resumeBrowserSubmission, trackBrowserUpload } from "./browser-upload.ts";
 import type { BrowserUploadScope } from "./browser-upload.ts";
-import type { PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
+import type { NotesRecoveryBinding, PreparedNotesRecovery } from "./notes-recovery.composition-contracts.ts";
+import type { NotesAuthorityRecovery } from "./notes-recovery.contracts.ts";
 import type { NoteRecoveryConnect, NoteRecoverySelection } from "./notes-recovery.contracts.ts";
 import type { PowerSyncBackendConnector } from "@powersync/common";
 import type { BrowserAccount, BrowserCreatedStore, BrowserFixture, BrowserIssue, BrowserState } from "./browser-contracts.ts";
@@ -56,10 +57,6 @@ interface FailedOpeningScope {
 let scope: OpenScope | FailedOpeningScope | undefined;
 let opening = false;
 let openingGeneration = 0;
-let assetsReady = false;
-let updateAvailable = false;
-let registration: ServiceWorkerRegistration | undefined;
-let requestedWorker: ServiceWorker | undefined;
 let error: BrowserIssue | null = null;
 const listeners = new Set<(state: BrowserState) => void>();
 
@@ -76,8 +73,7 @@ function state(): BrowserState {
     noteId: visible?.noteId ?? null,
     connected: visible?.database.currentStatus.connected ?? false,
     hasSession: visible?.session !== undefined,
-    assetsReady,
-    updateAvailable,
+    ...shell.state(),
     accessAllowed: visible?.access.access.current().kind === "allowed",
     closeState: scope?.closing !== true ? "idle" : scope.closePromise === undefined ? "retryable" : "pending",
     scopeRecovery: visible?.recovery?.current() ?? null,
@@ -140,21 +136,49 @@ function failedOpeningScope(database: PowerSyncDatabase, access: ReturnType<type
   return { database, closing: true, closePromise: undefined, remainingCleanup: cleanup };
 }
 
+interface RecoveryOpening {
+  readonly database: PowerSyncDatabase;
+  readonly binding: NotesRecoveryBinding;
+  readonly access: ReturnType<typeof createBrowserAccess>;
+  readonly authority: NotesAuthorityRecovery;
+  readonly openingFence: () => void;
+  readonly createdStore: BrowserCreatedStore | undefined;
+}
+
+async function prepareBrowserRecovery(input: RecoveryOpening) {
+  if (!syncReferenceRetentionEnabled) { return undefined; }
+  const { database, binding, access, authority, openingFence, createdStore } = input;
+  const storeOrigin = createdStore?.({ database, binding, assertCurrent: openingFence });
+  const recovery = await prepareNotesRecovery(database, { binding, access: access.access, authority, clock: access.clock,
+    ...(storeOrigin === undefined ? {} : { storeOrigin }) });
+  // Return ownership before checking the generation in openScope, so its
+  // failure path can close the acquired recovery handle.
+  return recovery;
+}
+
+function assertPreparedScope(generation: number, access: ReturnType<typeof createBrowserAccess>) {
+  if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
+  if (syncReferenceRetentionEnabled && error === "browser.access-denied" && access.access.current().kind !== "allowed") {
+    throw new BrowserFailure("browser.access-denied");
+  }
+}
+
+function rememberOpeningLease(account: BrowserAccount, lease: CachedLease) {
+  if (!multiTab) { rememberLease(account, lease); }
+}
+
+function observeSharedLease(owned: OpenScope) {
+  if (!multiTab) { return () => {}; }
+  const stop = watchLeaseInvalidation(owned.account, target, () => {
+    if (scope === owned && !owned.closing) { sealRevokedScope(owned); }
+  });
+  if (!sharedLeaseAllowed(owned.account, target)) { sealRevokedScope(owned); }
+  return stop;
+}
+
 async function openScope(account: BrowserAccount, lease: CachedLease, session: string | undefined,
   generation: number, createdStore?: BrowserCreatedStore) {
-  if (multiTab && (typeof SharedWorker !== "function" || navigator.locks === undefined)) {
-    return fail("browser.storage-unavailable");
-  }
-  const filename = "sync-qualification-" + target + "-" + account + (multiTab ? "-shared.sqlite" : ".sqlite");
-  const database = new PowerSyncDatabase({
-    schema: createNotesSchema(version),
-    database: {
-      dbFilename: filename,
-      vfs: WASQLiteVFS.SimpleOpfsVFS,
-      enableMultiTabs: multiTab,
-    },
-  });
-  const access = createBrowserAccess(lease.expiresAt, () => !multiTab || sharedLeaseAllowed(account, target));
+  const { database, access, filename } = createBrowserStore({ account, target, version, multiTab, lease });
   const binding = { targetId: target, actorId: actorOf(account) };
   let opened: OpenScope | undefined;
   let recovery: PreparedNotesRecovery | undefined;
@@ -162,7 +186,7 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
   let stopStatus: (() => void) | undefined;
   let stopAccess: (() => void) | undefined;
   let stopRecovery: (() => void) | undefined;
-  let stopSharedAccess: (() => void) | undefined;
+  let stopSharedAccess = () => {};
   const openingFence = () => {
     if (!ownsOpening(generation)) { throw new NotesRecoveryFailure({ kind: "unavailable", reason: { code: "notes.scope-closed" } }); }
     if (access.access.current().kind !== "allowed") { throw new NotesRecoveryFailure({ kind: "unavailable", reason: { code: "notes.access-expired" } }); }
@@ -185,38 +209,23 @@ async function openScope(account: BrowserAccount, lease: CachedLease, session: s
   try {
     await database.init();
     if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
-    if (syncReferenceRetentionEnabled) {
-      const storeOrigin = createdStore?.({ database, binding, assertCurrent: openingFence });
-      recovery = await prepareNotesRecovery(database, { binding, access: access.access, authority, clock: access.clock,
-        ...(storeOrigin === undefined ? {} : { storeOrigin }) });
-      if (!ownsOpening(generation)) { throw new Error("Opening scope was closed"); }
-      if (error === "browser.access-denied" && access.access.current().kind !== "allowed") {
-        throw new BrowserFailure("browser.access-denied");
-      }
-    }
-    notes = createNotesClient(database, access.access, {
-      version, ...(recovery === undefined ? {} : { recovery }),
-      ...(multiTab ? { serializeAdmission: (work) => navigator.locks.request("sync-notes-admission:" + filename, work) } : {}),
-    });
+    recovery = await prepareBrowserRecovery({ database, binding, access, authority, openingFence, createdStore });
+    assertPreparedScope(generation, access);
+    notes = createBrowserFeatureClient(database, access.access, { version, recovery, multiTab, filename });
     const noteId = localStorage.getItem(noteKey(account));
-    if (!multiTab) { rememberLease(account, lease); }
+    rememberOpeningLease(account, lease);
     stopStatus = database.registerListener({ statusChanged: notify });
     stopAccess = access.access.subscribe(notify);
     const owned: OpenScope = { account, database, notes, access, recovery, stopStatus,
-      stopAccess: () => { stopAccess?.(); stopSharedAccess?.(); }, stopRecovery: () => { stopRecovery?.(); }, session,
+      stopAccess: () => { stopAccess?.(); stopSharedAccess(); }, stopRecovery: () => { stopRecovery?.(); }, session,
       noteId: noteId !== null && uuid.test(noteId) ? noteId : null,
       credentialGeneration: 0, closing: false, closePromise: undefined, remainingCleanup: undefined,
       uploading: undefined, disconnecting: undefined, resuming: false };
     opened = owned;
     scope = owned;
-    if (multiTab) {
-      stopSharedAccess = watchLeaseInvalidation(account, target, () => {
-        if (scope === owned && !owned.closing) { sealRevokedScope(owned); }
-      });
-      if (!sharedLeaseAllowed(account, target)) { sealRevokedScope(owned); }
-    }
-    if (recovery !== undefined) { stopRecovery = recovery.subscribe(() => { recoveryChanged(owned); }); }
     error = null;
+    stopSharedAccess = observeSharedLease(owned);
+    if (recovery !== undefined) { stopRecovery = recovery.subscribe(() => { recoveryChanged(owned); }); }
     notify();
   } catch (failure) {
     const reportFailure = opening && openingGeneration === generation;
@@ -446,33 +455,7 @@ async function connect(): Promise<NoteRecoveryConnect> {
   }
 }
 
-function registerShell(): Workbox | undefined {
-  if (!("serviceWorker" in navigator)) {
-    error = "browser.assets-unavailable";
-    notify();
-    return undefined;
-  }
-  const worker = new Workbox("/sw.js", { scope: "/", type: "classic" });
-  const offerUpdate = () => { updateAvailable = true; notify(); };
-  worker.addEventListener("installed", (event) => {
-    // Match the upstream prompt registration's external-update handling.
-    if (event.isUpdate === undefined && event.isExternal === true) { offerUpdate(); }
-    else if (event.isUpdate !== true && !updateAvailable) { assetsReady = true; notify(); }
-  });
-  worker.addEventListener("waiting", offerUpdate);
-  worker.addEventListener("controlling", () => {
-    // A first install or another tab's activation cannot discard this editor.
-    if (navigator.serviceWorker.controller === requestedWorker) { globalThis.location.reload(); }
-  });
-  void worker.register({ immediate: true }).then((value) => {
-    registration = value;
-    if (value?.active !== undefined && value.active !== null) { assetsReady = true; notify(); }
-    return value;
-  }).catch(() => { error = "browser.assets-unavailable"; notify(); });
-  return worker;
-}
-
-const workbox = registerShell();
+const shell = createBrowserShell(notify, (issue) => { error = issue; notify(); });
 
 async function restore() {
   try {
@@ -513,31 +496,17 @@ const syncFixture: BrowserFixture = {
       });
     } finally { notify(); }
   },
-  async checkForUpdate() {
-    if (registration === undefined || workbox === undefined) { return fail("browser.update-unavailable"); }
-    await workbox.update();
-  },
-  async applyUpdate() {
-    const waiting = registration?.waiting;
-    if (!updateAvailable || workbox === undefined || waiting === null || waiting === undefined) {
-      return fail("browser.update-unavailable");
-    }
-    await close();
-    if (registration?.waiting !== waiting || waiting.state !== "installed") {
-      return fail("browser.update-unavailable");
-    }
-    requestedWorker = waiting;
-    workbox.messageSkipWaiting();
-  },
+  checkForUpdate: () => shell.checkForUpdate(),
+  applyUpdate: () => shell.applyUpdate(close),
   advanceClock(milliseconds) { current().access.advanceClock(milliseconds); notify(); },
   async enqueue(intent) {
     const owned = current();
     if (!multiTab) { await enqueue(owned.database, intent); return; }
-    await navigator.locks.request("sync-notes-admission:" + "sync-qualification-" + target + "-" + owned.account + "-shared.sqlite",
-      async () => {
-        assertRecoveryCurrent(owned, owned.credentialGeneration);
-        await enqueue(owned.database, intent);
-      });
+    const generation = owned.credentialGeneration;
+    await sharedAdmission(target, owned.account, async () => {
+      assertRecoveryCurrent(owned, generation);
+      await enqueue(owned.database, intent);
+    });
   },
   async notes() { return current().database.getAll("SELECT id, title, revision FROM notes"); },
   async receipts() { return current().database.getAll("SELECT id, status FROM receipts"); },

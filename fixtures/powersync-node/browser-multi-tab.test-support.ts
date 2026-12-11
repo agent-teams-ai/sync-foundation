@@ -91,7 +91,7 @@ export async function browserMultiTabJourney(t: TestContext) {
   const admitted = await Promise.all([send(first, noteId, 1), send(second, noteId, 1)]);
   const one = admitted[0];
   const two = admitted[1];
-  assert.ok(one?.kind === "admitted" && two?.kind === "admitted");
+  assert.ok(one.kind === "admitted" && two.kind === "admitted");
   assert.equal(one.requestId, two.requestId, "both tabs retain one immutable request identity");
   assert.notEqual(one.repeated, two.repeated);
   assert.deepEqual(await save(second, otherNoteId, "other tab original", 0), { kind: "saved", revision: 1 });
