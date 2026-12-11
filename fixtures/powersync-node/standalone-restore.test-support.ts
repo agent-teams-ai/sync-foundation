@@ -205,7 +205,7 @@ export async function standaloneRestoreJourney(scenario: Scenario) {
     } finally { await stop(directory, held); }
     const copy = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:" + String(config.postgresPort) + "/" + name });
     try {
-      assert.equal((await copy.query("SELECT restore_hold FROM sync_reference_identity WHERE id = 1")).rows[0]?.restore_hold, true);
+      assert.equal((await copy.query<{ restore_hold: boolean }>("SELECT restore_hold FROM sync_reference_identity WHERE id = 1")).rows[0]?.restore_hold, true);
     } finally { await copy.end(); }
     return { actualPgDumpRestore: true, ordinaryCliAndUi: true, unknownOriginalHeld: true,
       matchingReceiptOnlyCompleted: true, newerDraftsPreserved: true, coldReopen: true,
