@@ -10,6 +10,8 @@ export interface NotesAuthorityRecoveryProfile {
 }
 
 export interface NotesAuthorityOptions {
+  /** A full-stream reference Target is fixed by its owning application. */
+  readonly targetId?: string;
   /** Omission retains the separately qualified legacy reference behavior. */
   readonly recovery?: NotesAuthorityRecoveryProfile;
 }

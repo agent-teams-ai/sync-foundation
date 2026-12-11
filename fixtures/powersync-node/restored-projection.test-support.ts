@@ -38,7 +38,7 @@ async function startFreshProjectionService(store: RestoredStore, directory: stri
   const config = await readFile(join(import.meta.dirname, "service.yaml"), "utf8");
   const replaced = config.replace("@pg:5432/fixture\n", "@pg:5432/" + store.restoredName + "\n")
     .replace("@pg:5432/powersync_storage\n", "@pg:5432/" + storage + "\n")
-    .replace('["http://127.0.0.1:8080"]', '["' + endpoint + '"]');
+    .replace("audience:\n    - !env PS_ENDPOINT", 'audience: ["' + endpoint + '"]');
   assert.ok(replaced.includes("@pg:5432/" + store.restoredName + "\n") && replaced.includes("@pg:5432/" + storage + "\n"));
   assert.ok(replaced.includes('["' + endpoint + '"]'), "the TEST JWT audience binds the new service");
   const path = join(directory, "service.yaml");

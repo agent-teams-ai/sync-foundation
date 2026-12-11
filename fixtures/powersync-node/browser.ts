@@ -22,6 +22,7 @@ export type { BrowserFixture } from "./browser-contracts.ts";
 declare const syncReferenceBuildVersion: 1 | 2;
 declare const syncReferenceTargetId: string;
 declare const syncReferenceRetentionEnabled: boolean;
+declare const syncReferenceDiagnosticsEnabled: boolean;
 const version = syncReferenceBuildVersion;
 const target = syncReferenceTargetId;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -533,5 +534,5 @@ const syncFixture: BrowserFixture = {
       : "UPDATE notes_recovery_scope SET target_id = 'wrong-target' WHERE id = 'scope'");
   },
 };
-Object.assign(globalThis, { syncFixture });
+if (syncReferenceDiagnosticsEnabled) { Object.assign(globalThis, { syncFixture }); }
 mountBrowserUi(syncFixture, document);

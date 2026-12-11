@@ -53,10 +53,19 @@ Follow the E — embedded profile and the local adoption record in
 [SDK design](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption).
 Do not add generators or Foundation runtime imports when the embedded profile
 does not need them. For standalone completion read the
-[current D11 plan](docs/plans/offline-sdk-boundary-completion-plan.md), the
-[D10 baseline](docs/plans/standalone-process-qualification-plan.md) and its
+[current D12 plan](docs/plans/standalone-developer-experience-plan.md), the
+[D11 baseline](docs/plans/offline-sdk-boundary-completion-plan.md) and the
 [D9 SDK boundary](docs/plans/standalone-sdk-completion-plan.md). Do not infer product
 adoption or add unsupported profiles from a release candidate.
+
+For the first standalone frontend/backend run, follow the canonical
+[offline client quickstart](docs/integration/offline-client-quickstart.md).
+Its exported README is derived from that guide, not a second maintained copy.
+For a new feature, use the [consumer checklist](docs/integration/consumer-readiness.md)
+and [owner/client contracts](docs/integration/offline-client-contracts.md).
+Keep the example's domain/Host source separate from public SDK exports. Update
+the existing source closure and document-origin journey together; never create
+another starter implementation or satisfy a consumer import from fixture internals.
 
 For all SDK work, follow the required organization
 [Universal SDK engineering standard](https://github.com/agent-teams-ai/.github/blob/02f7c7d8b32dd0b1c6d816cc207a2f791bb270f2/docs/universal-sdk-standard.md),
@@ -73,7 +82,7 @@ implementation calls, not compilation alone. No generation command for authored 
 
 Read [ADR-0003](docs/decisions/0003-local-authority-and-sdk-engineering.md) before
 changing Fully Local topology and [D8](docs/plans/offline-sdk-dx-plan.md) for the
-accepted reference profiles retained by D11. Preserve one PostgreSQL command/receipt owner. Distinguish WAN
+accepted reference profiles retained by D12. Preserve one PostgreSQL command/receipt owner. Distinguish WAN
 independence, cached availability and independent client custody; do not infer
 one from another. Do not invent no-op methods to make direct mode resemble an
 unsupported durable authoring profile. Keep decision history and exact E2E evidence.

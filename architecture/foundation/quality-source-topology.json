@@ -30,7 +30,9 @@
     "tools/pack-sdk.ts",
     "tools/module-profile.ts",
     "tools/process.ts",
-    "tools/process.test.ts"
+    "tools/process.test.ts",
+    "tools/prepare-notes-example.ts",
+    "tools/check-notes-example.ts"
   ],
   "derivedFrom": [
     {

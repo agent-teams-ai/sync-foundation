@@ -2,8 +2,9 @@
 
 Status: historical owner-requested research and design, 2026-11-27, followed
 by the materialized [embedded-profile record](#8-universal-sdk-embedded-profile-adoption).
-The [D11 plan](../plans/offline-sdk-boundary-completion-plan.md) owns current
-corrections over the qualified D10 baseline. Illustrative APIs below are not exports.
+The [D12 plan](../plans/standalone-developer-experience-plan.md) owns the current
+standalone developer journey over the qualified D11 baseline. Historical
+research below does not add public exports or supported targets.
 This is a companion to the [initial plan](../plans/initial-implementation-plan.md)
 and [first relational profile](../architecture/first-relational-profile.md).
 No new SDK generator, wire contract, package name, language runtime or
@@ -93,34 +94,13 @@ Azure-specific naming, versioning or retry policy blindly.
 
 ## 4. Sync Foundation SDK: practical public surface
 
-First delivery is a small local embedded SDK, not a new separate
-generated product SDK. The following shape is illustrative for developer
-ergonomics, not names, code, types or registry packages already available.
-
-```ts
-// Application-owned config and credentials, selected engine injected at edge.
-// Names are illustrative; exact API is derived from P1 and P2.
-const sync = createPowerSyncClient({
-  target,
-  database: hostOwnedDatabase, // explicitly borrowed in this example
-  credentials: scopedCredentialProvider,
-  submit: ownerCommandClient.submit,
-});
-try {
-  await sync.start();
-  const admission = await sync.enqueue(intent);
-  // admission means local durable commit, not remote acceptance.
-  // Owner feature supplies the query/read-model mapping.
-  const subscription = sync.watchStatus(onStatus);
-  try {
-    // Observe local pending, owner receipt, and replicated revision.
-  } finally {
-    await subscription.close();
-  }
-} finally {
-  await sync.close(); // releases own subscription/connection, not borrowed DB
-}
-```
+Sync Foundation is a small embedded SDK. Use its actual
+[public entries](../../packages/sync-foundation/README.md#public-entries) and
+the [first-app walkthrough](offline-client-quickstart.md). The earlier
+`createPowerSyncClient` / `start` / `enqueue` sketch was never an exported API.
+Notes draft/read/watch and browser lifecycle methods belong to the reference
+application. A consuming feature supplies its own command, receipt and storage
+semantics around the public settlement and selected engine adapter.
 
 Avoid giving a constructor a bag of all possible engines/services or raw
 SQL credentials. The concrete adapter may own both its database and native
@@ -131,35 +111,24 @@ Keep connection/credential/scope explicit at composition; no hidden global
 singleton or automatic fallback. Use upstream query API in the adapter
 rather than create a lowest-common-denominator SQL DSL.
 
-### Small entry surfaces, independently usable
-
-| Logical public entry | Purpose | First-slice status |
-| --- | --- | --- |
-| Portable contracts/root | Outcome/state shapes, ordinary typed factory only if genuinely shared | P1/P2 |
-| Client / server | Narrow headless facade or actual adapter helpers; no product model | P1/P2 as proven |
-| PowerSync Web / Node | Selected SDK-specific integration, explicit storage and connection ownership | Selected Node/Chromium profile; separate dependencies if needed |
-| Get Modular | Feature group and typed factory/entry authoring | Optional public adapter after real packed conformance |
-| LMU | Compatible finite update integration at actual Host seam | Separately qualified P2, no assumed published package |
-| Testing | Runner-neutral shared laws used by independent Hosts | Development-only entry when real callers exist |
-| Document / attachments / native | Real future optional capabilities and upstream engine integration | Design only, no empty package or public stub |
-
 Start from one feature/module and actual package boundaries; no mandatory
 package per entry. Keep platform-specific imports out of ordinary root and
 browser declaration closure. Public TypeScript types must compile using the
 consumer's supported native toolchain; no private deep import, source alias
 or mandatory React/Electron/GM/LMU dependency for ordinary use.
-Package publication and SDK naming are decided when the packed closure exists.
+Additional adapters/languages require their own contract and installed execution;
+an application example does not create another public SDK entry.
 
 ### Developer onboarding is a deliverable, not a large framework
 
-Provide one short Quickstart per actually qualified profile: install exact
-archive/registry pin; choose direct or sync profile; supply owner projection,
-credential callback and command handler; connect; submit offline change;
-read local/remote status; close and reopen. Show how to integrate in the
-existing frontend feature and backend owner, including independent local
-operation. Expose actionable typed refusal/conflict and actual cleanup
-results. Use the same runnable example as an E2E driver; no duplicate
-documentation-only tests.
+The canonical [quickstart](offline-client-quickstart.md) owns the standalone
+Notes frontend/backend route. Its exported README derives from that source;
+there is no second maintained walkthrough. The app and its browser journey
+must use the same ordinary initialization, seed, launch and close entrypoints.
+The [consumer checklist](consumer-readiness.md) maps a new feature/backend;
+[client contracts](offline-client-contracts.md) own detailed state and recovery
+semantics. Supported profiles and exact execution belong to
+[qualification](qualification.md), not an illustrative API or installation alone.
 
 Record observed setup time, authored integration LOC, what remains
 product-specific, which generated artifacts are excluded, and any repeated
@@ -169,8 +138,9 @@ mechanisms actually repeated. A future external headless sync plugin
 requires the separate EF/LMU complete lifecycle and authoring profile;
 a plain SDK adapter is not an installed plugin.
 The [qualification record](qualification.md#d11-callback-opening-and-setup-boundaries)
-defines automated isolated-consumer timing and its cache/toolchain conditions.
-It is evidence of those commands, not a measurement of human onboarding.
+defines automated isolated SDK-consumer timing and its cache/toolchain conditions.
+That portable installation measurement excludes a complete frontend/backend
+startup. D12 records its separate first-app phases; neither measures human onboarding.
 
 ## 5. Cross-language path without reimplementing the engine
 
@@ -309,7 +279,8 @@ Engineering Foundation into a production dependency or make Sync a service SDK.
   2026-12-02 with verified provenance. That registry version predates the
   `./contracts` subpath and direct-reader changes qualified by this source
   successor. D9 qualified a 0.2.0 candidate with independent npm installation;
-  D10 added shared process tooling and D11 owns the current boundary corrections.
+  D10 added shared process tooling, D11 corrected callback and failed-opening
+  boundaries, and D12 owns the standalone developer journey.
   Registry publication remains an explicit version-matched release action.
   No product adoption is claimed.
 

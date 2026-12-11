@@ -14,7 +14,8 @@ sync_config:
   path: sync-config.yaml
   exit_on_error: true
 client_auth:
-  audience: ["http://127.0.0.1:8080"]
+  audience:
+    - !env PS_ENDPOINT
   jwks:
     keys:
       - kty: oct

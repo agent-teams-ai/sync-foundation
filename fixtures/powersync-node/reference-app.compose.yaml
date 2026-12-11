@@ -1,0 +1,6 @@
+services:
+  pg:
+    volumes:
+      - reference-pg:/var/lib/postgresql
+volumes:
+  reference-pg:

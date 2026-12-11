@@ -4,6 +4,15 @@ This disposable fixture combines the upstream SQLite queue, a PostgreSQL command
 receipt transaction, an HTTP authority and self-hosted PowerSync. It is a test
 Host for the SDK contract, not a production authorization provider.
 
+To run the ordinary frontend/backend outside the SDK workspace, follow the
+[canonical first-app walkthrough](../../docs/integration/offline-client-quickstart.md).
+D12 exports the maintained runtime source closure from this directory; the
+standalone app and qualification share that source, not copied implementations.
+The app's full-stream command/receipt profile has no bounded retention/restore
+admission guarantee. The stronger test profiles below retain their separate scope.
+Edit the owning runtime source here and qualify the exported consumer after a
+change; do not hand-edit a generated export as a second repository implementation.
+
 The existing test routes exercise four independent boundaries:
 
 - `test`: queue reopening, unknown outcome retention, actual `SIGKILL` after

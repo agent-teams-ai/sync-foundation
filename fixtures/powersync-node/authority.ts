@@ -191,11 +191,15 @@ export async function startAuthority(
   pool: Pool, endpoint: string, signingKey: Uint8Array, options: NotesAuthorityOptions = {},
 ): Promise<NotesAuthorityTestHandle> {
   const recovery = createAuthorityRecovery(options.recovery);
+  if (options.targetId !== undefined && recovery !== null && options.targetId !== recovery.targetId) {
+    throw new Error("Authority and recovery must use the same Target");
+  }
+  const targetId = options.targetId ?? recovery?.targetId ?? legacyNotesTarget;
   await initializeAuthorityReceipts(pool);
   const sessions = createSessions();
   const state: AuthorityHttpState = {
-    pool, endpoint, signingKey, sessions, recovery, targetId: recovery?.targetId ?? legacyNotesTarget,
-    attempts: new Map(), loseNextCommit: true,
+    pool, endpoint, signingKey, sessions, recovery, targetId,
+    attempts: new Map(), loseNextCommit: false,
   };
   const server = createServer((req, res) => {
     res.setHeader("Cache-Control", "no-store");

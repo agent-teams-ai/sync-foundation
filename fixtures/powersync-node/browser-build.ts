@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, preview } from "vite";
@@ -14,6 +14,7 @@ export interface BrowserBuildEvidence {
   readonly version: 1 | 2;
   readonly profile: "legacy" | "retention";
   readonly targetId: string;
+  readonly diagnostics: boolean;
   readonly files: Readonly<Record<string, { readonly sha256: string; readonly bytes: number }>>;
   readonly precache: readonly { readonly url: string; readonly revision: string | null }[];
   readonly precacheSha256: string;
@@ -38,10 +39,11 @@ async function buildFiles(directory: string, prefix = ""): Promise<Record<string
 
 /** Workbox owns asset precaching; native PowerSync owns command retries. */
 export async function buildBrowserReference(outDir: string, version: 1 | 2,
-  options: { readonly profile?: "legacy" | "retention"; readonly targetId?: string } = {},
+  options: { readonly profile?: "legacy" | "retention"; readonly targetId?: string; readonly diagnostics?: boolean } = {},
 ): Promise<BrowserBuildEvidence> {
   const profile = options.profile ?? "legacy";
   const targetId = options.targetId ?? "sync-reference-target";
+  const diagnostics = options.diagnostics ?? true;
   let precache: { url: string; revision: string | null }[] = [];
   await build({
     configFile: false,
@@ -52,6 +54,7 @@ export async function buildBrowserReference(outDir: string, version: 1 | 2,
       syncReferenceBuildVersion: String(version),
       syncReferenceTargetId: JSON.stringify(targetId),
       syncReferenceRetentionEnabled: String(profile === "retention"),
+      syncReferenceDiagnosticsEnabled: String(diagnostics),
     },
     worker: { format: "es" },
     build: {
@@ -98,10 +101,15 @@ export async function buildBrowserReference(outDir: string, version: 1 | 2,
   }
   assert.ok(total <= maximumPrecacheBytes, "The complete browser precache fits its finite budget");
   assert.ok(precache.every((entry) => entry.url !== "credentials" && entry.url !== "rename"));
+  // Only a completely qualified build can be started by the ordinary app.
+  const metadata = Buffer.from(JSON.stringify({ version, profile, targetId, diagnostics }) + "\n");
+  await writeFile(join(outDir, "reference-build.json"), metadata);
+  files["reference-build.json"] = { sha256: createHash("sha256").update(metadata).digest("hex"), bytes: metadata.byteLength };
   return {
     version,
     profile,
     targetId,
+    diagnostics,
     files,
     precache,
     precacheSha256: createHash("sha256").update(JSON.stringify(precache)).digest("hex"),
@@ -110,7 +118,7 @@ export async function buildBrowserReference(outDir: string, version: 1 | 2,
 }
 
 /** Serve production assets with the disposable receiver on the same origin. */
-export async function serveBrowserReference(outDir: string, api: string) {
+export async function serveBrowserReference(outDir: string, api: string, options: { readonly port?: number } = {}) {
   const server = await preview({
     configFile: false,
     root: source,
@@ -118,13 +126,18 @@ export async function serveBrowserReference(outDir: string, api: string) {
     logLevel: "warn",
     build: { outDir },
     preview: {
-      host: "127.0.0.1", port: 4173, strictPort: true,
+      host: "127.0.0.1", port: options.port ?? 4173, strictPort: true,
       headers: { "Cache-Control": "no-store" },
       proxy: { "/credentials": api, "/rename": api, "/notes/recovery": api },
     },
   });
+  const address = server.httpServer.address();
+  if (address === null || typeof address === "string") {
+    await server.close();
+    throw new Error("No browser reference address");
+  }
   return {
-    url: "http://127.0.0.1:4173/browser.html",
+    url: "http://127.0.0.1:" + String(address.port) + "/browser.html",
     close: () => server.close(),
   };
 }

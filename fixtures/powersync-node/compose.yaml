@@ -6,7 +6,7 @@ services:
       POSTGRES_DB: fixture
       POSTGRES_USER: fixture
       POSTGRES_PASSWORD: fixture
-    ports: ["127.0.0.1:55432:5432"]
+    ports: ["127.0.0.1:${SYNC_PG_PORT:-55432}:5432"]
     volumes:
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
@@ -20,10 +20,11 @@ services:
     environment:
       POWERSYNC_CONFIG_PATH: /config/service.yaml
       PS_CLIENT_AUTH_KEY: ${PS_CLIENT_AUTH_KEY:?provide a disposable key}
+      PS_ENDPOINT: http://127.0.0.1:${SYNC_PS_PORT:-8080}
     volumes:
       - ./service.yaml:/config/service.yaml:ro
       - ./sync-config.yaml:/config/sync-config.yaml:ro
-    ports: ["127.0.0.1:8080:8080"]
+    ports: ["127.0.0.1:${SYNC_PS_PORT:-8080}:8080"]
     depends_on:
       pg:
         condition: service_healthy
