@@ -178,7 +178,8 @@
           "vite-plugin-pwa",
           "workbox-window",
           "@agent-teams/sync-contracts",
-          "node-or-bun"
+          "node-or-bun",
+          "electron"
         ],
         "builtins": [
           "node:assert/strict",

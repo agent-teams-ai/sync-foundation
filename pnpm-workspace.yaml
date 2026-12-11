@@ -4,6 +4,8 @@ packages:
 allowBuilds:
   better-sqlite3: true
   bun: false
+  # Electron native runtime is a separately hash-verified release artifact in CI.
+  electron: false
 # GHSA-3924-r96c-gp9w and related advisories: pin the ESLint and filelist edges to patched minimatch 11.0.11.
 overrides:
   "eslint@10.3.0>minimatch": 11.0.11

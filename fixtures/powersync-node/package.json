@@ -32,6 +32,7 @@
     "@vite-pwa/assets-generator": "2.0.0",
     "workbox-build": "7.4.1",
     "workbox-window": "7.4.1",
-    "node-or-bun": "0.3.0"
+    "node-or-bun": "0.3.0",
+    "electron": "44.10.1"
   }
 }

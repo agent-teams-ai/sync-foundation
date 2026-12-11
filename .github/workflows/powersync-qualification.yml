@@ -232,6 +232,89 @@ jobs:
           name: sync-portable-desktop-${{ matrix.os }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/portable-consumer/desktop-evidence.json
           if-no-files-found: error
+  packaged-electron:
+    needs: [native-sync]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.11.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.20.0"
+          install: false
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sync-foundation-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/qualified
+      - name: Install the exact independent Notes example
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/qualified"
+          jq -e --arg sha "$EXPECTED_SHA" '.sourceRevision == $sha and .serviceAndChromium == true' "$evidence/installed-hosts.json"
+          jq -er '.archiveSha256 + "  sync-foundation.tgz"' "$evidence/installed-hosts.json" | (cd "$evidence" && sha256sum --check)
+          jq -er '.exampleArchiveSha256 + "  notes-example.tgz"' "$evidence/notes-example.json" | (cd "$evidence" && sha256sum --check)
+          directory="$RUNNER_TEMP/desktop-notes"
+          mkdir "$directory"
+          tar -xzf "$evidence/notes-example.tgz" -C "$directory" --no-same-owner --no-same-permissions
+          cmp "$directory/artifacts/sync-foundation.tgz" "$evidence/sync-foundation.tgz"
+          jq -e --arg sha "$EXPECTED_SHA" '.sourceRevision == $sha and .sourceDirty == false' "$directory/example-manifest.json"
+          printf 'SYNC_EXAMPLE_DIRECTORY=%s\n' "$directory" >> "$GITHUB_ENV"
+          cd "$directory"
+          pnpm install --frozen-lockfile
+      - name: Assemble and verify the actual pinned native Electron application
+        run: |
+          set -euo pipefail
+          pnpm exec stack-toolchain compile --project fixtures/powersync-node/desktop.tsconfig.json
+          root="$RUNNER_TEMP/sync-electron"
+          mkdir "$root"
+          curl --fail --location --silent --show-error --retry 2 https://github.com/electron/electron/releases/download/v44.10.1/electron-v44.10.1-linux-x64.zip -o "$root/runtime.zip"
+          printf '%s  %s\n' '2be868b71b0aa71f30e6b5567a106a35a049385e963183c074aad1975ead5167' "$root/runtime.zip" | sha256sum --check
+          unzip -q "$root/runtime.zip" -d "$root/native"
+          # Chromium requires the official setuid sandbox helper to be installed
+          # correctly on Linux. Configure only the helper from the verified ZIP,
+          # on this disposable runner; do not disable sandboxing or kernel policy.
+          helper="$root/native/chrome-sandbox"
+          [[ -f "$helper" && ! -L "$helper" ]]
+          sudo chown root:root "$helper"
+          sudo chmod 4755 "$helper"
+          [[ "$(stat -c '%u:%g:%a' "$helper")" == 0:0:4755 ]]
+          mv "$root/native/electron" "$root/native/SyncNotes"
+          mkdir "$root/native/resources/app"
+          cp fixtures/powersync-node/dist/desktop/desktop-host.js "$root/native/resources/app/main.js"
+          printf '%s\n' '{"name":"sync-notes-desktop-reference","version":"0.0.0","private":true,"type":"module","main":"main.js"}' > "$root/native/resources/app/package.json"
+          printf 'SYNC_DESKTOP_EXECUTABLE=%s/native/SyncNotes\n' "$root" >> "$GITHUB_ENV"
+      - name: Prepare actual runtime dependencies and run packaged offline journey
+        env:
+          DEBUG: "pw:browser"
+          ELECTRON_ENABLE_LOGGING: "1"
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/electron-evidence
+        run: |
+          set -euo pipefail
+          pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium --with-deps
+          mkdir "$SYNC_QUALIFICATION_OUTPUT"
+          xvfb-run -a pnpm --filter @agent-teams/sync-powersync-qualification exec node --test desktop-notes.test.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sync-packaged-electron-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/electron-evidence/
+          if-no-files-found: error
+      - name: Remove the disposable native sandbox helper privilege
+        if: always()
+        run: |
+          helper="$RUNNER_TEMP/sync-electron/native/chrome-sandbox"
+          if [[ -f "$helper" && ! -L "$helper" ]]; then sudo chmod 0755 "$helper"; fi
   publish:
     if: vars.SYNC_NPM_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ubuntu-24.04
