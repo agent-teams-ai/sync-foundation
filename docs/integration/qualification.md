@@ -276,8 +276,13 @@ the existing stronger retention/restore journeys remain separate required tests.
 
 D12 evidence must bind source revision, SDK/archive identity, native lock and
 exported source inventory to the executed commands and outcomes. Record actual
-automated preparation, installation, build, service readiness, application start
-and first browser outcome phases with cache/image/network/toolchain conditions.
+automated preparation, installation, build and service readiness with
+cache/image/network/toolchain conditions. `applicationStartMs` measures the first
+foreground launch to readiness; `initialBrowserReadyMs` measures Chromium launch
+to the visible initial note and prepared offline shell. `offlineCommitMs` measures
+the subsequent offline edit, cold reopen, reconnect and confirmed owner outcome.
+The overall journey additionally includes refusal and service-restart checks;
+do not present that aggregate as time to the first browser result.
 Keep the earlier `sdkOnlyConsumerSetup` portable-install timing separate. Neither
 measurement is human onboarding time or a cold-machine/production latency claim.
 

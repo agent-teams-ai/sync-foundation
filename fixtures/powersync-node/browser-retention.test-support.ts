@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import type { Pool } from "pg";
 import { chromium } from "playwright";
-import type { BrowserContext, Page } from "playwright";
+import type { BrowserContext, Page, Route } from "playwright";
 import { startAuthority } from "./authority.ts";
 import type { NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
 import { buildBrowserReference, serveBrowserReference } from "./browser-build.ts";
@@ -106,6 +106,36 @@ async function rejectQueryOnce(context: BrowserContext, authority: NotesAuthorit
     authority.setSessionAccess(authority.session, { allowed: false });
     await route.continue(); // The actual owner performs the HTTP403 rejection.
   }, { times: 1 });
+}
+
+/** Forward once to the real owner, then withhold its acknowledgement at the browser boundary. */
+async function resumeWithoutAcknowledgement(page: Page, context: BrowserContext) {
+  const url = new URL("/rename", page.url()).href;
+  const interception = { started: false };
+  const completed = Promise.withResolvers<void>();
+  const failures: unknown[] = [];
+  const handle = async (route: Route) => {
+    interception.started = true;
+    try {
+      const response = await route.fetch({ maxRetries: 0 });
+      assert.equal(response.status(), 200, "the actual owner accepted the original submission");
+      const result: unknown = await response.json();
+      assert.equal(result, "committed", "the actual owner committed before the acknowledgement was withheld");
+    } catch (failure) { failures.push(failure); }
+    try { await route.abort("failed"); } catch (failure) { failures.push(failure); }
+    completed.resolve();
+  };
+  try {
+    await context.route(url, handle, { times: 1 });
+    await press(page, "resume-original");
+    assert.equal(interception.started, true, "Resume dispatched the original command through the browser fault boundary");
+    await completed.promise;
+  } catch (failure) { failures.push(failure); }
+  finally {
+    try { await context.unroute(url, handle); } catch (failure) { failures.push(failure); }
+    if (interception.started) { await completed.promise; }
+  }
+  if (failures.length > 0) { throw new AggregateError(failures, "The browser acknowledgement-loss boundary failed"); }
 }
 
 function regrant(authority: NotesAuthorityTestHandle) {
@@ -279,11 +309,11 @@ async function recordOriginal(browser: CreatedBrowser, authority: NotesAuthority
   assert.ok(requestId !== undefined);
   await save(page, "newer saved draft");
   await page.getByLabel("Title", { exact: true }).fill("newer unsaved editor");
-  authority.loseNextAcknowledgement();
   await page.locator("#resume-original").waitFor({ state: "visible" });
-  await press(page, "resume-original");
+  await resumeWithoutAcknowledgement(page, context);
   await titleIs(page, "newer unsaved editor");
-  assert.equal(await queueBytes(page), original);
+  assert.equal(await queueBytes(page), original,
+    "Post-commit acknowledgement loss retains the original queue; owner attempts: " + String(authority.attempts.get(requestId)));
   assert.equal(authority.attempts.get(requestId), 1);
   assert.deepEqual((await source.query("SELECT title, revision FROM notes WHERE id = $1", [noteId])).rows,
     [{ title: "original bounded submission", revision: 2 }]);

@@ -140,6 +140,21 @@ The final qualification must still prove native exit zero, completed cleanup,
 removed readiness and closed HTTP, followed by retained owner data on restart.
 No failure code is relabeled as a successful stop.
 
+[Run 48838475264](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48838475264)
+at `663af0517056896f02cea7b20418994bfad2da0d` passed the ordinary browser and live
+v1-to-v2 journey, but the bounded-recovery fault did not retain an unknown
+outcome after the raw socket reset. Its original queue assertion failed; the
+new standalone journey was not reached. The recovery driver now forwards one
+unaltered request to the real owner, verifies its actual committed response,
+then withholds that response from the browser. Existing queue-byte, one-attempt,
+owner-effect and receipt-lookup assertions remain unchanged. This qualifies
+explicit reply loss, without claiming a locally observed Chromium retry cause.
+
+The first-app receipt also separates foreground readiness, initial browser/note
+readiness and the later offline commit cycle from the aggregate journey. These
+are measured automation phases with the recorded prerequisites, not human
+onboarding estimates.
+
 ## Delivery record
 
 [PR #24](https://github.com/agent-teams-ai/sync-foundation/pull/24) owns corrected

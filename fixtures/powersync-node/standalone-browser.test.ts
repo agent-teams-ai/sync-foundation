@@ -215,8 +215,10 @@ await test("documented standalone app preserves offline work and server data thr
   const servicesStarted = performance.now();
   await normal(directory, "services:up");
   const servicesStartMs = Math.round(performance.now() - servicesStarted);
+  const applicationStarted = performance.now();
   const first = launch(directory); apps.push(first);
   const initial = await ready(directory, first);
+  const applicationStartMs = Math.round(performance.now() - applicationStarted);
   const lease = await readFile(join(directory, ".local/run.json"));
   const secondStart = await processes.run({ command: process.execPath, args: ["reference-app.cli.ts", "start"],
     cwd: directory, timeoutMs: 30_000, strictUtf8: true });
@@ -225,6 +227,7 @@ await test("documented standalone app preserves offline work and server data thr
   assert.equal(digest(await readFile(join(directory, ".local/run.json"))), digest(lease));
   assert.equal(first.observation.outcome === undefined, true);
 
+  const initialBrowserStarted = performance.now();
   context = await chromium.launchPersistentContext(profile, { headless: true });
   let page = await openPage(context, initial.url, pageErrors, commands);
   await page.getByLabel("Test session").fill(initial.session);
@@ -235,6 +238,8 @@ await test("documented standalone app preserves offline work and server data thr
   await textIs(page, "server-state", "Your first offline note · revision 1");
   await textIs(page, "offline-status", "Ready to reopen offline");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const initialBrowserReadyMs = Math.round(performance.now() - initialBrowserStarted);
+  const offlineCommitStarted = performance.now();
   const title = "Saved offline through the standalone app " + randomUUID();
   await context.setOffline(true);
   await page.getByLabel("Title", { exact: true }).fill(title);
@@ -267,6 +272,7 @@ await test("documented standalone app preserves offline work and server data thr
   assert.equal(new Set(commands).size, 1, "every observed HTTP attempt preserves the same original command");
   const command = commands[0]; assert.ok(command !== undefined);
   assert.equal(record(JSON.parse(command)).requestId, accepted.receipts[0].request_id);
+  const offlineCommitMs = Math.round(performance.now() - offlineCommitStarted);
   await context.close(); context = undefined;
   await stop(directory, first, initial.url);
   await mismatchRefused(directory, originalConfig);
@@ -293,6 +299,7 @@ await test("documented standalone app preserves offline work and server data thr
   const evidence = {
     qualification: "standalone-browser-first-app", sourceRevision: process.env.SYNC_QUALIFICATION_SOURCE_SHA ?? null,
     nodeVersion: process.versions.node, chromiumVersion, setupMs, buildMs, servicesStartMs,
+    applicationStartMs, initialBrowserReadyMs, offlineCommitMs,
     totalMs: Math.round(performance.now() - started), measurements: "automated normal CLI and UI; installed toolchain/cache; not human onboarding",
     entrypointSha256: digest(await readFile(join(directory, "reference-app.cli.ts"))),
     setupPreservedConfiguration: true, secondStartRefused: true, mismatchedBuildTargetRefused: true,
