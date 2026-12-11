@@ -1,11 +1,12 @@
 # Consumer readiness — use the architecture now
 
 Status: integration guidance; not a product ADR or adoption claim.
-[Initial implementation plan](../plans/initial-implementation-plan.md) owns
-the library implementation. Product feature owners remain authoritative.
+[D11](../plans/offline-sdk-boundary-completion-plan.md) owns current library
+corrections; the [initial plan](../plans/initial-implementation-plan.md) retains
+the original design. Product feature owners remain authoritative.
 These requirements are for applicable durable features, not every helper.
 
-## Design now, before the library is published
+## Design feature ownership before adoption
 
 When designing a new owning feature, add a short record to its existing
 architecture/ADR (no new central per-field registry):
@@ -57,9 +58,14 @@ authority; optional client SQLite remains a projection/intent store.
 
 ## Connect the first artifact
 
-The first public package is `@agent-teams/sync-foundation@0.1.0`. Install that
-exact version with a frozen consumer lock and verify its integrity and peer/runtime
-closure. For local development use the existing Foundation local
+The published package is `@agent-teams/sync-foundation@0.1.0`; it predates the
+type-only `./contracts` entry. For the 0.2.0 source successor, follow the
+[SDK-only archive installation](universal-sdk.md#install-the-qualified-sdk-archive-in-a-fresh-project)
+using an exact qualified artifact and frozen consumer lock. That candidate is
+not an npm publication. The [D10 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
+records its tested baseline; a D11 successor needs its own source-bound evidence.
+Verify archive integrity and peer/runtime closure. For local development use
+the existing Foundation local
 link/pack route where supported; validate ordinary isolated install as well.
 Do not point a production dependency at a mutable branch, copy private
 deep-import sources or invent an npm version that has not been published.
@@ -78,7 +84,7 @@ See [first profile](../architecture/first-relational-profile.md) and
 [SDK design](sdk-design.md). Optional document/file
 profiles have distinct contracts; no mandatory extra adapter dependencies.
 
-The published archive's SHA-256 is
+The published 0.1.0 archive's SHA-256 is
 `859380ff69d1111a8fba05b9f0eaa111a86f8b91593bfeed595531c9d7ee6ccc`;
 its signed provenance binds source commit `5d5ec069a49e963d716b91ed40e80b814917070a`.
 Move each actual consumer to an exact published pin via a reviewed migration,

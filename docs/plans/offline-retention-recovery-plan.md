@@ -7,8 +7,11 @@ approved v4 plan `5014b3d6169272ca85ffe495e5f023d80ac15bba`, headless shapes
 `b211f3f915ed80c92c9988a0ec890d19870609cf` before dependent implementation.
 The runtime candidate and native/PG/Chromium journeys are implemented in PR #6;
 runtime qualification passed at `90c6e6df05e8cc643830d69fca2342d91a777fed`.
-Subsequent review fixes require their own exact-head checks; normal merge and
-resulting-main verification remain outstanding.
+Those checks were the pre-delivery observation. D6 subsequently merged as
+`9f018769b88613abe9b4a030765f12013db07b77`; its [resulting-main run](https://github.com/agent-teams-ai/sync-foundation/actions/runs/46729466186)
+passed, as recorded in [ADR-0003](../decisions/0003-local-authority-and-sdk-engineering.md).
+The original contracts and evidence below remain historical; current corrections
+belong to [D11](offline-sdk-boundary-completion-plan.md).
 
 Accepted runtime refinement: `NotesScopeRecoveryView.evaluatedAt` is one current
 Host-clock sample. The same finite notification observes the minimum of the

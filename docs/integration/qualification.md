@@ -19,6 +19,10 @@ This profile qualifies an embedded library and disposable Hosts. Product adoptio
 production operations and [public npm release](https://github.com/agent-teams-ai/sync-foundation/issues/2)
 are separate milestones. Read current exact-head CI results before claiming a
 successful qualification; a committed test is not its execution result.
+The [D11 plan](../plans/offline-sdk-boundary-completion-plan.md) owns current
+boundary corrections. Its baseline is the merged [D10 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
+at `968da43fc0c659e082ea352a8d948a5d96b57c75`. The historical runs below qualify
+their own revisions; a later candidate requires its own execution and artifacts.
 
 ## Runnable routes
 
@@ -30,11 +34,13 @@ Foundation dependency enters the portable package.
 | Command | Boundary exercised |
 | --- | --- |
 | `pnpm check:static` | Tool metadata, dev-only/registry checks, FMS/CMS, source coverage, strict TypeScript, typed lint and full Foundation checks |
+| `pnpm test:process` | Real finite command completion, exact environment, nonzero-exit rejection and binary Git observation without changing the live candidate index |
 | `pnpm test` | Portable settlement ordering, real SQLite queue/reopen, SIGKILL recovery, Notes durable draft/admission/access journeys, independent SQLite Template authoring and finite LMU join |
 | `pnpm test:packed` | Private contract-only archive and public SDK archive; contract-only and SDK-only consumers, unchanged registry graph, strict installed fixture compilation and the native journeys |
 | `pnpm test:packed:services` | The same installed SDK with actual PostgreSQL/PowerSync and Chromium |
 | `pnpm test:release` | Official Changesets status/version on the actual four workspace manifests, independent full candidate readback and an unplanned-export rejection; no publication |
-| `pnpm check` | Complete static/native route, installed PostgreSQL/PowerSync and Chromium journeys, then isolated release-candidate qualification |
+| `pnpm test:release-workflow` | Publication-gate and provenance positive/negative controls; no registry write |
+| `pnpm check` / `pnpm sdk:check` | Build, complete static/process/native gates, installed PostgreSQL/PowerSync and Chromium journeys, Changesets and release-workflow qualification |
 | `pnpm test:replication` / `pnpm test:browser` | Direct fixture diagnostic routes; the full gate runs these against the installed archive |
 | `node tools/check-packed.ts --direct-no-wan` | Installed direct owner journey inside Linux network isolation; requires the exact Unix-socket PostgreSQL and environment prepared by the workflow |
 
@@ -218,6 +224,35 @@ installed private contract package. The separate pnpm installs and service
 Hosts are retained. The public 0.2.0 source candidate is not an npm publication.
 The publication workflow requires both full native and isolated direct jobs,
 all applicable exact-SHA CodeQL analyses and explicit matching version approval.
+
+## D11 callback, opening and setup boundaries
+
+[D11](../plans/offline-sdk-boundary-completion-plan.md) checks the public
+adapter with ordinary options methods, preserving their receiver for submission
+and credential fetching. Portable settlement captures the supplied command value
+once before awaiting submission and passes that same value to receipt persistence.
+It does not clone or freeze the owner's payload. The native queued-command
+journey and independent installed consumers exercise these boundaries.
+
+The browser regression fails opening after acquiring the native database, then
+uses an actual PowerSync closing listener to reject cleanup. The sealed Host
+must retain the database, refuse both opening routes and let explicit close
+retry the remaining cleanup. A new scope may open only after that native database
+is successfully closed. This extends the existing Chromium journey; source
+presence is not evidence that the changed candidate passed it.
+
+`installed-hosts.json.sdkOnlyConsumerSetup` records the automated isolated SDK
+consumer's initial install, frozen offline reinstall, verification/execution and
+total elapsed milliseconds, with npm/Node versions, platform and architecture.
+The first installation uses a fresh directory and the local SDK tarball, omits
+optional peers and permits network access; the package cache is not cleared.
+`npm ci --offline` then reuses the unchanged lock. Strict public root/contracts
+compilation uses the existing workspace Stack installation, followed by dependency
+closure checks and actual portable SQLite execution. These timings exclude
+toolchain installation, service provisioning and archive building. They are
+automation observations under recorded cache conditions, not human onboarding
+time, cold-cache benchmarks or latency guarantees. Source/archive identities in
+the same receipt bind the measurement to its qualified candidate.
 
 ## Private release preparation gate
 

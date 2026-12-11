@@ -1,6 +1,9 @@
 # SDK design — easy consumption and cross-language readiness
 
-Status: proposed, owner-requested research and design, 2026-11-27.
+Status: historical owner-requested research and design, 2026-11-27, followed
+by the materialized [embedded-profile record](#8-universal-sdk-embedded-profile-adoption).
+The [D11 plan](../plans/offline-sdk-boundary-completion-plan.md) owns current
+corrections over the qualified D10 baseline. Illustrative APIs below are not exports.
 This is a companion to the [initial plan](../plans/initial-implementation-plan.md)
 and [first relational profile](../architecture/first-relational-profile.md).
 No new SDK generator, wire contract, package name, language runtime or
@@ -165,6 +168,9 @@ target or eliminating explicit security configuration. Only simplify
 mechanisms actually repeated. A future external headless sync plugin
 requires the separate EF/LMU complete lifecycle and authoring profile;
 a plain SDK adapter is not an installed plugin.
+The [qualification record](qualification.md#d11-callback-opening-and-setup-boundaries)
+defines automated isolated-consumer timing and its cache/toolchain conditions.
+It is evidence of those commands, not a measurement of human onboarding.
 
 ## 5. Cross-language path without reimplementing the engine
 
@@ -271,9 +277,11 @@ Sync Foundation adopts the **E — embedded library** profile from the
 This section is the local owner adoption record; the standard does not turn
 Engineering Foundation into a production dependency or make Sync a service SDK.
 
-- **Public owner:** Sync Foundation owns its portable command-settlement API,
-  typed local/remote outcomes, command identity, durable admission semantics,
-  resource ownership and optional PowerSync/Get Modular adapters.
+- **Public owner:** Sync Foundation owns portable upload ports, ordered
+  submit/receipt-persistence/completion, structural transaction refusals and
+  optional PowerSync/Get Modular adapters. Feature owners define command
+  identity, durable admission, business outcomes and recovery; Hosts own scope,
+  access, acquired storage and lifecycle. Reference clients are not SDK exports.
 - **Applicable shared mechanisms:** the existing exact development graph
   remains Foundation `4.0.3`, FMS `0.4.4`, Stack `0.4.0`. Foundation is
   development-only and supplies the existing package/scaffolding, source,
@@ -289,7 +297,8 @@ Engineering Foundation into a production dependency or make Sync a service SDK.
   source/tooling boundary; `pnpm test:packed` installs the actual packed
   archive into independent Hosts; `pnpm test:packed:services` adds real
   PostgreSQL/PowerSync and Chromium. The full `pnpm check` route includes the
-  native offline, crash/reopen, authorization, conflict and bounded LMU
+  real-process/Git regressions, native offline, crash/reopen, authorization,
+  conflict and bounded LMU
   journeys described in the [qualification guide](qualification.md).
 - **Public package boundary:** the qualified source successor exposes the
   `@agent-teams/sync-foundation` root, type-only `./contracts`, `./powersync` and
@@ -299,8 +308,9 @@ Engineering Foundation into a production dependency or make Sync a service SDK.
 - **Release boundary:** `@agent-teams/sync-foundation@0.1.0` was published on
   2026-12-02 with verified provenance. That registry version predates the
   `./contracts` subpath and direct-reader changes qualified by this source
-  successor. D9 prepares the 0.2.0 candidate with independent npm qualification;
-  registry publication remains an explicit version-matched release action.
+  successor. D9 qualified a 0.2.0 candidate with independent npm installation;
+  D10 added shared process tooling and D11 owns the current boundary corrections.
+  Registry publication remains an explicit version-matched release action.
   No product adoption is claimed.
 
 Existing commands are the explicit profile map: `test:packed` is the

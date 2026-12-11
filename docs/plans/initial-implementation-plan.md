@@ -7,6 +7,9 @@ package, executable journeys and exact evidence boundaries. Production
 admission, benchmarks, npm publication and product adoption remain separate.
 The owner-authorized [offline client contracts follow-through](offline-client-contracts-plan.md)
 owns the next contract, onboarding and usable offline reference-Host delivery.
+These are the initial delivery checkpoints. The [D11 plan](offline-sdk-boundary-completion-plan.md)
+owns current standalone corrections over the delivered D10 baseline; the
+[first release record](../release/first-public-release.md) records later public exposure.
 
 Owner goal: all new Agent Teams products can be designed offline-ready now;
 use one reusable, modular frontend/backend foundation and existing OSS engines.
@@ -422,9 +425,10 @@ Publication is an explicit follow-up milestone tracked in
 After exact packed qualification, check package names/scope and ownership,
 license and public exposure decision,
 provenance/SBOM, registry auth, tarball contents, migration/changelog and fresh
-external install. The repository is currently private; publication requires
-explicit review of what becomes public. Do not publish or expose private
-source today. Move consumers from reviewed local/packed artifacts to exact
+external install. At this initial checkpoint the repository was private;
+public exposure was subsequently reviewed for the recorded 0.1.0 release.
+Later registry publication still requires its explicit release approval.
+Move consumers from reviewed local/packed artifacts to exact
 published pins with an ordinary migration; track completion separately.
 
 The first design checkpoint contained this plan, BOOTSTRAP, agent routes,

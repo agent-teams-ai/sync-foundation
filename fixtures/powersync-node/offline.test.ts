@@ -6,7 +6,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createPowerSyncConnector, createPowerSyncUploader } from "@agent-teams/sync-foundation/powersync";
+import type { PowerSyncConnectorOptions } from "@agent-teams/sync-foundation/powersync";
 import { enqueue, openClient, uploadOne } from "./client.ts";
+import { uploadOptions } from "./notes.ts";
+import type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
 
 await test("native PowerSync persists queued intent across reopen and retains unknown outcomes", async () => {
   const root = await mkdtemp(join(tmpdir(), "sync-native-"));
@@ -29,6 +33,53 @@ await test("native PowerSync persists queued intent across reopen and retains un
     assert.deepEqual(await db.getAll("SELECT id, status FROM receipts"), [
       { id: intent.requestId, status: "committed" },
     ]);
+    assert.equal(await db.getNextCrudTransaction(), null);
+  } finally {
+    await db.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("public PowerSync options methods retain their receiver through credentials and native settlement", async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-option-methods-"));
+  const db = await openClient(join(root, "device.db"));
+  const intent = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "method receiver" };
+  const phases: string[] = [];
+  const notes = uploadOptions(async () => "committed");
+  const options: PowerSyncConnectorOptions<RenameIntent, Outcome> = {
+    table: notes.table,
+    decode(requestId, payload) {
+      assert.equal(this, options);
+      assert.equal(this.table, "command_intents");
+      phases.push("decode");
+      return notes.decode(requestId, payload);
+    },
+    async submit(command) {
+      assert.equal(this, options);
+      assert.equal(this.table, "command_intents");
+      assert.deepEqual(command, intent);
+      phases.push("submit");
+      return "committed";
+    },
+    async persistReceipt(database, command, receipt) {
+      assert.equal(this, options);
+      assert.equal(this.table, "command_intents");
+      phases.push("persist");
+      await notes.persistReceipt(database, command, receipt);
+    },
+    async fetchCredentials() {
+      assert.equal(this, options);
+      assert.equal(this.table, "command_intents");
+      phases.push("credentials");
+      return null;
+    },
+  };
+  try {
+    await enqueue(db, intent);
+    assert.equal(await createPowerSyncConnector(options).fetchCredentials(), null);
+    await createPowerSyncUploader(options)(db);
+    assert.deepEqual(phases, ["credentials", "decode", "submit", "persist"]);
+    assert.deepEqual(await db.getAll("SELECT id, status FROM receipts"), [{ id: intent.requestId, status: "committed" }]);
     assert.equal(await db.getNextCrudTransaction(), null);
   } finally {
     await db.close();

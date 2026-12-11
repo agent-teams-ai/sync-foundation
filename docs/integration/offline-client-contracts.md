@@ -5,16 +5,24 @@ The source contracts and runnable Hosts are in `fixtures/powersync-node`.
 They remain feature-owned reference APIs, not universal Sync package exports or
 an adopted Orchestrator service schema. Current-head qualification and product
 adoption are separate; consult the PR checks before treating a candidate as tested.
+The [D11 plan](../plans/offline-sdk-boundary-completion-plan.md) owns current
+callback and failed-opening corrections over the qualified D10 baseline.
 
 ## 1. Library refusal and owner separation
 
-The existing PowerSync public entry will export a typed refusal for its own
+The PowerSync public entry exports a typed refusal for its own
 unsupported native transaction. Its stable code is
 `sync.command-upload.unsupported-transaction`; reason distinguishes cardinality,
 table, operation and missing payload. Safe detail is limited to structural facts.
 The transaction remains pending, and neither submit nor completion runs.
 It does not classify arbitrary owner exceptions or permit deleting/replacing
 the queued command. The root portable entry need not import PowerSync.
+
+Portable settlement captures the supplied command value once before awaiting
+submission and passes that same value to receipt persistence. The adapter invokes
+submission and credential-fetching methods with their original options receiver.
+Feature owners still define and preserve immutable command semantics; the SDK
+does not clone or freeze their payloads or create a new admission identity.
 
 Feature reasons use their own namespace. A reason carries safe typed parameters
 and allowed actions; presentation text is chosen by the renderer. Reasons are
@@ -199,6 +207,15 @@ remain owned and sealed until an explicit close retry succeeds; successful
 disposers are not repeated. The owning Host separately disconnects the uploader
 and closes its acquired store after its dependent cleanup completes. An uncertain
 network result is retained, never equated to cancellation.
+
+If browser opening fails after acquiring a native database and its cleanup also
+rejects, the Host retains that database in a sealed state. Both `open` and
+`openCached` refuse to open a scope while cleanup is outstanding. Explicit `close`
+retries only the remaining cleanup; successful steps are not repeated, and a new
+scope cannot open until the old native database closes successfully. A failed
+opening is not permission to forget an acquired resource. Opening and cleanup
+failures are both retained; failed fresh establishment does not regain its
+consumed creation provenance.
 
 An explicit owner access port returns allowed with a known expiry or denied,
 and notifies the feature when that decision changes. Notes normalizes known

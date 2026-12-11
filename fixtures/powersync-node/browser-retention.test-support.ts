@@ -10,6 +10,7 @@ import type { BrowserContext, Page } from "playwright";
 import { startAuthority } from "./authority.ts";
 import type { NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
 import { buildBrowserReference, serveBrowserReference } from "./browser-build.ts";
+import { failedOpeningCleanup } from "./browser-opening.test-support.ts";
 import { exported, press, queueBytes } from "./browser-recovery.test-support.ts";
 import type { BrowserGlobal } from "./browser-recovery.test-support.ts";
 import { createPgRestoreFixture } from "./pg-restore.test-support.ts";
@@ -193,6 +194,10 @@ async function custodyControls(resources: Resources, directory: string, url: str
   const blocked = await createdBrowser(resources, directory, url);
   await blockedCachedStorage(blocked);
   await blocked.context.close();
+  const failedCleanup = await createdBrowser(resources, directory, url);
+  await failedOpeningCleanup(failedCleanup.page, authority.session);
+  noReplication(failedCleanup.requests);
+  await failedCleanup.context.close();
   const failed = await createdBrowser(resources, directory, url);
   await rejectQueryOnce(failed.context, authority, "authority");
   await assert.rejects(failed.firstOpen(authority.session));
@@ -429,6 +434,7 @@ export async function browserRetentionJourney(t: TestContext) {
       projectionSetup: "Actual isolated owner rows copied through the public client API; no stream or rebootstrap claim",
       coldProcessRestarts: 2, originalRequestId: requestId,
       completed: ["fresh creation and failed/repeated bootstrap", "missing/corrupt custody after reload", "empty-FIFO deadline notification",
+        "failed opening and native closing refusal retain sealed ownership until explicit cleanup retry; creation provenance stays consumed",
         "read-only Check and one-pass Resume preserve newer editor", "current query403 seals access; old query403 cannot revoke refreshed access",
         "real SQLite hold-write refusal retains sealed DB ownership until successful explicit cleanup retry", "held Connect starts no replication",
         "receipt-only completion without bearer or network", "sticky hold after completion and cold reopening"],
