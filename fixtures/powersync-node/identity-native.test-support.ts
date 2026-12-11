@@ -96,7 +96,7 @@ export async function startIdentityRuntime(t: TestContext) {
       }
       return { human: value.accessToken, workload: value.workloadToken };
     },
-    async suspend(account: AccountReference, revision: bigint) {
+    async suspend(account: Pick<AccountReference, "accountId" | "authorityIncarnation">, revision: bigint) {
       const result = await producerOutput(directory, "account-lifecycle.native.js",
         [account.accountId, account.authorityIncarnation, "suspend", String(revision)]);
       assert.equal(result.committed, true, "Actual Identity lifecycle transition committed");

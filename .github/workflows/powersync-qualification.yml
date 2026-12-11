@@ -232,6 +232,135 @@ jobs:
           name: sync-portable-desktop-${{ matrix.os }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/portable-consumer/desktop-evidence.json
           if-no-files-found: error
+  identity-consumer:
+    needs: [native-sync]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.11.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.20.0"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sync-foundation-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/qualified
+      - name: Bind independent consumer to the qualified archive
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/qualified"
+          jq -e --arg sha "$EXPECTED_SHA" '.sourceRevision == $sha and .serviceAndChromium == true' installed-hosts.json
+          jq -er '.archiveSha256 + "  sync-foundation.tgz"' installed-hosts.json | sha256sum --check
+          printf 'SYNC_IDENTITY_SDK_SHA256=%s\n' "$(jq -er .archiveSha256 installed-hosts.json)" >> "$GITHUB_ENV"
+      - name: Start actual PostgreSQL and PowerSync
+        working-directory: fixtures/powersync-node
+        run: |
+          image="$(node -p 'JSON.parse(require("node:fs").readFileSync("service-pin.json", "utf8")).powersync')"
+          docker pull "$image"
+          printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
+          echo "::add-mask::$key"
+          printf 'PS_CLIENT_AUTH_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up -d
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
+            echo "Waiting for PowerSync ($i/60)"
+            sleep 2
+          done
+          exit 1
+      - name: Check out the exact published Identity producer source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: agent-teams-ai/identity
+          ref: 32fdc1b768f8245f8e38a3e8544671868d205027
+          path: identity-producer
+          persist-credentials: false
+      - name: Build the producer and verify its native test runtime
+        working-directory: identity-producer
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 32fdc1b768f8245f8e38a3e8544671868d205027
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm build
+          node --input-type=module -e 'const {prepareTestRuntime} = await import("./tools/test-runtime.ts"); await prepareTestRuntime()'
+          root="$RUNNER_TEMP/identity-runtime"
+          mkdir -p "$root/java" "$root/keycloak"
+          for name in java keycloak; do
+            url="$(jq -er --arg name "$name" '.[$name].archiveUrl' deploy/keycloak/runtime.json)"
+            digest="$(jq -er --arg name "$name" '.[$name].archiveSha256' deploy/keycloak/runtime.json)"
+            [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+            curl --fail --location --silent --show-error "$url" -o "$root/$name.tgz"
+            printf '%s  %s\n' "$digest" "$root/$name.tgz" | sha256sum --check
+            tar -xzf "$root/$name.tgz" --strip-components=1 -C "$root/$name" --no-same-owner --no-same-permissions
+          done
+          mkdir -p "$root/keycloak/data/import"
+          cp deploy/keycloak/realm-test.json "$root/keycloak/data/import/identity-test-realm.json"
+          printf 'JAVA_HOME=%s/java\nKEYCLOAK_HOME=%s/keycloak\nSYNC_IDENTITY_PRODUCER=%s\n' "$root" "$root" "$PWD" >> "$GITHUB_ENV"
+      - name: Prepare fresh loopback-only Identity databases and disposable inputs
+        working-directory: fixtures/powersync-node
+        run: |
+          set -euo pipefail
+          docker compose exec -T pg psql -U fixture -d fixture -v ON_ERROR_STOP=1 -c 'CREATE DATABASE identity_test'
+          docker compose exec -T pg psql -U fixture -d fixture -v ON_ERROR_STOP=1 -c 'CREATE DATABASE keycloak_test'
+          docker compose exec -T pg psql -U fixture -d identity_test -v ON_ERROR_STOP=1 < ../../identity-producer/packages/identity/src/features/account/adapters/outbound/migrations/0001_accounts.sql
+          for name in IDENTITY_TEST_CLIENT_SECRET IDENTITY_TEST_WORKLOAD_SECRET IDENTITY_TEST_USER_PASSWORD IDENTITY_TEST_SECOND_CLIENT_SECRET IDENTITY_TEST_SECOND_WORKLOAD_SECRET IDENTITY_TEST_TERMINAL_SECRET IDENTITY_TEST_SECOND_TERMINAL_SECRET; do
+            value="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
+          cat >> "$GITHUB_ENV" <<'ENV'
+          IDENTITY_TEST_DATABASE_URL=postgresql://fixture:fixture@127.0.0.1:55432/identity_test
+          IDENTITY_DATABASE_URL=postgresql://fixture:fixture@127.0.0.1:55432/identity_test
+          IDENTITY_TEST_ISSUER=http://127.0.0.1:18080/realms/identity-test
+          IDENTITY_ISSUER=http://127.0.0.1:18080/realms/identity-test
+          IDENTITY_TEST_MODE=true
+          IDENTITY_HOST=127.0.0.1
+          IDENTITY_PORT=18081
+          IDENTITY_AUTHORITY_INCARNATION=keycloak-test-v1
+          IDENTITY_CLIENTS_JSON=[{"kind":"human","clientId":"second-product-test-bff","consumerId":"second-product","providerControlPolicyId":"second-product-ordinary-login","policyVersion":"1"},{"kind":"workload","clientId":"second-product-test-workload","consumerId":"second-product"}]
+          KC_DB=postgres
+          KC_DB_URL=jdbc:postgresql://127.0.0.1:55432/keycloak_test
+          KC_DB_USERNAME=fixture
+          KC_DB_PASSWORD=fixture
+          KC_HTTP_ENABLED=true
+          KC_HTTP_HOST=127.0.0.1
+          KC_HTTP_PORT=18080
+          KC_HOSTNAME=http://127.0.0.1:18080
+          KC_CACHE=local
+          ENV
+      - name: Prepare pinned provider and qualify the exact installed consumer
+        env:
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/identity-evidence
+        run: |
+          set -euo pipefail
+          "$JAVA_HOME/bin/java" -version 2>&1 | grep -F 'version "21.0.13.1"'
+          "$KEYCLOAK_HOME/bin/kc.sh" --version | grep -F 'Keycloak 26.8.2'
+          "$KEYCLOAK_HOME/bin/kc.sh" build --db=postgres
+          pnpm build
+          node tools/check-packed.ts --identity
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sync-identity-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/identity-evidence/
+          if-no-files-found: error
+      - name: Clean only the disposable services
+        if: always()
+        working-directory: fixtures/powersync-node
+        run: |
+          if [ -n "${PS_IMAGE:-}" ] && [ -n "${PS_CLIENT_AUTH_KEY:-}" ]; then
+            docker compose down -v
+          fi
   publish:
     if: vars.SYNC_NPM_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ubuntu-24.04

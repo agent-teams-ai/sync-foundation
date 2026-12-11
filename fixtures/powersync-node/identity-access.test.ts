@@ -145,13 +145,17 @@ await test("actual Identity lease gates installed SDK custody and server admissi
     const revoked = await notes.submitDraft({ noteId, draftRevision: 3 });
     assert.equal(revoked.kind, "admitted");
     const pending = await queueBytes(database);
+    const staged = await notes.read(noteId);
+    assert.equal(staged.kind, "available");
+    assert.ok(staged.value.submission !== null);
+    const expectedRevision = staged.value.submission.expectedRevision;
     const pin = fresh.pin();
     await runtime.suspend({ accountId: pin.accountId, authorityIncarnation: pin.authorityIncarnation }, pin.lastRevision);
     assert.equal(await fresh.refresh(), false);
     assert.equal(fresh.access.current().kind, "denied");
     assert.deepEqual(await notes.read(noteId), { kind: "unavailable", reason: { code: "notes.access-expired" } });
     await assert.rejects(createNoteAuthoritySubmission(owner.api, owner.session)({
-      requestId: revoked.requestId, noteId, expectedRevision: 2, title: "revoked original",
+      requestId: revoked.requestId, noteId, expectedRevision, title: "revoked original",
     }));
     assert.deepEqual(await queueBytes(database), pending);
     assert.equal(owner.attempts.has(revoked.requestId), false, "actual receiver refused before mutation");
