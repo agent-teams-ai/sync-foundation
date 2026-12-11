@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,6 +13,7 @@ import {
   sourceObservation, treeDigest, treeIdentity,
 } from "./release-observation.ts";
 import type { CapturedTree, SourceObservation } from "./release-observation.ts";
+import { runTool } from "./process.ts";
 
 const workspace = resolve(import.meta.dirname, "..");
 assert.equal(process.argv.length, 2, "this qualification has no publication or plan-writing CLI mode");
@@ -40,10 +40,8 @@ async function engineIdentity() {
   return { name: "@changesets/cli", version: "3.1.0", digest: digest(await readFile(cliEntry)) };
 }
 
-function runEngine(candidate: string, environment: NodeJS.ProcessEnv, args: readonly string[]): string {
-  return execFileSync(process.execPath, [cliEntry, ...args], {
-    cwd: candidate, env: environment, encoding: "utf8", maxBuffer: 4 * 1024 * 1024, timeout: 60_000,
-  });
+async function runEngine(candidate: string, environment: NodeJS.ProcessEnv, args: readonly string[]): Promise<string> {
+  return runTool(process.execPath, [cliEntry, ...args], { cwd: candidate, environment, timeoutMs: 60_000 });
 }
 
 function assertSourceIdentity(before: SourceObservation, after: SourceObservation): void {
@@ -128,17 +126,17 @@ async function qualify(root: string) {
   await mkdir(join(candidate, ".changeset"));
   await writeFile(join(candidate, configPath), JSON.stringify(config, null, 2) + "\n", { mode: 0o644 });
   await writeFile(join(candidate, intentPath), intentText, { mode: 0o644 });
-  git(candidate, environment, ["init", "--quiet", "--initial-branch=main"]);
-  git(candidate, environment, ["add", "--all"]);
-  git(candidate, environment, ["commit", "--quiet", "--message", "TEST: private release qualification inputs"]);
-  assert.equal(git(candidate, environment, ["remote"]).trim(), "", "disposable Git has no remote");
-  const temporaryCommit = git(candidate, environment, ["rev-parse", "HEAD"]).trim();
-  const before = committedTree(candidate, environment);
+  await git(candidate, environment, ["init", "--quiet", "--initial-branch=main"]);
+  await git(candidate, environment, ["add", "--all"]);
+  await git(candidate, environment, ["commit", "--quiet", "--message", "TEST: private release qualification inputs"]);
+  assert.equal((await git(candidate, environment, ["remote"])).trim(), "", "disposable Git has no remote");
+  const temporaryCommit = (await git(candidate, environment, ["rev-parse", "HEAD"])).trim();
+  const before = await committedTree(candidate, environment);
   assert.deepEqual(treeIdentity(await candidateTree(candidate)), treeIdentity(before));
   const packages = inventory(before);
   assert.deepEqual(packages, actualPackages, "the actual four source manifests are copied without semantic or byte edits");
   const planPath = join(control, "official-status.json");
-  const statusOutput = runEngine(candidate, environment, ["status", "--output", planPath]);
+  const statusOutput = await runEngine(candidate, environment, ["status", "--output", planPath]);
   assert.deepEqual(treeIdentity(await candidateTree(candidate)), treeIdentity(before), "official status must leave every candidate leaf unchanged");
   const planBytes = await readFile(planPath);
   const releases = officialReleases(planBytes, packages);
@@ -160,8 +158,8 @@ async function qualify(root: string) {
   async function binding(): Promise<InputBinding> {
     const currentSource = await sourceObservation(workspace, environment);
     assertSourceIdentity(source, currentSource);
-    assert.equal(git(candidate, environment, ["rev-parse", "HEAD"]).trim(), temporaryCommit);
-    const original = committedTree(candidate, environment);
+    assert.equal((await git(candidate, environment, ["rev-parse", "HEAD"])).trim(), temporaryCommit);
+    const original = await committedTree(candidate, environment);
     const current = await candidateTree(candidate);
     return {
       source: { repository: "https://github.com/agent-teams-ai/sync-foundation",
@@ -187,9 +185,9 @@ async function qualify(root: string) {
   assert.deepEqual(await readFile(planPath), planBytes);
   assert.deepEqual(treeIdentity(await candidateTree(candidate)), treeIdentity(before));
   // Changesets recomputes from these unchanged inputs through its real CLI.
-  const versionOutput = runEngine(candidate, environment, ["version"]);
+  const versionOutput = await runEngine(candidate, environment, ["version"]);
   const after = await candidateTree(candidate);
-  const observed = observedCandidate(committedTree(candidate, environment), after, await binding(), permissions);
+  const observed = observedCandidate(await committedTree(candidate, environment), after, await binding(), permissions);
   validateChangelogs(before, after, temporaryCommit, nextVersion);
   assert.equal(JSON.stringify(expected, null, 2) + "\n", frozenExpected);
   assert.equal(await readFile(expectedPath, "utf8"), frozenExpected);
@@ -204,7 +202,7 @@ async function qualify(root: string) {
   } };
   await writeFile(join(candidate, sdkPath), JSON.stringify(altered, null, 2) + "\n");
   const tamperedTree = await candidateTree(candidate);
-  const tampered = observedCandidate(committedTree(candidate, environment), tamperedTree, await binding(), permissions);
+  const tampered = observedCandidate(await committedTree(candidate, environment), tamperedTree, await binding(), permissions);
   const negative = checkReleaseCandidate({ schemaVersion: 1, expected, observed: tampered });
   assert.equal(negative.outcome, "rejected");
   assert.ok(negative.diagnostics.some((diagnostic) => diagnostic.code === "manifest.content-changed" && diagnostic.path === sdkPath));
@@ -212,7 +210,7 @@ async function qualify(root: string) {
   assert.equal(await readFile(expectedPath, "utf8"), frozenExpected);
   assert.deepEqual(await readFile(planPath), planBytes);
   assertSourceIdentity(source, await sourceObservation(workspace, environment));
-  assert.equal(git(candidate, environment, ["remote"]).trim(), "");
+  assert.equal((await git(candidate, environment, ["remote"])).trim(), "");
   return {
     schemaVersion: 1, qualification: "release-engine-and-candidate-relation",
     source: { revision: source.head, state: source.status === "" ? "clean" : "local-working-tree",

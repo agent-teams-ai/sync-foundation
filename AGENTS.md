@@ -31,13 +31,30 @@ Record actual results and unsupported targets separately. Use one Draft PR
 for this related delivery; no merge, publication or production deployment
 without its own authorization and gates.
 
+## Development process execution
+
+For new or materially changed maintained JS/TS finite external commands, use
+[`node-or-bun`](https://github.com/agent-teams-ai/node-or-bun) directly or an
+existing qualified runner that delegates to it. Select the Node adapter at the
+existing tooling entrypoint; no runtime autodetection or second generic runner.
+Read the [process contract](https://github.com/agent-teams-ai/node-or-bun/blob/main/docs/process-contract.md)
+and [organization rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution)
+before changing the boundary. Develop reusable gaps at that owner. Record a
+concrete unsupported requirement, lifecycle owner and qualification evidence for
+any specialized exception in the existing plan or review. Keep development
+process tooling outside the public SDK's runtime dependency closure. Do not
+migrate unrelated code.
+The [D10 plan](docs/plans/standalone-process-qualification-plan.md) records this
+adoption's scope, specialized lifecycle owners and required evidence.
+
 ## SDK authoring and local authority
 
 Follow the E — embedded profile and the local adoption record in
 [SDK design](docs/integration/sdk-design.md#8-universal-sdk-embedded-profile-adoption).
 Do not add generators or Foundation runtime imports when the embedded profile
 does not need them. For standalone completion read the
-[D9 plan](docs/plans/standalone-sdk-completion-plan.md). Do not infer product
+[current D10 plan](docs/plans/standalone-process-qualification-plan.md) and its
+[D9 baseline](docs/plans/standalone-sdk-completion-plan.md). Do not infer product
 adoption or add unsupported profiles from a release candidate.
 
 For all SDK work, follow the required organization

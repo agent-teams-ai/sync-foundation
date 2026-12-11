@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import { packSdkArchive } from "./pack-sdk.ts";
+import { runTool } from "./process.ts";
 
 const sdk = "@agent-teams/sync-foundation";
 const contracts = "@agent-teams/sync-contracts";
 interface Archive { readonly name: string; readonly root: string; readonly path: string; readonly bytes: Uint8Array }
 const fixturePath = "fixtures/powersync-node";
 const workspace = resolve(import.meta.dirname, "..");
-const storePath = execFileSync("pnpm", ["store", "path"], { cwd: workspace, encoding: "utf8" }).trim();
+const storePath = (await runTool("pnpm", ["store", "path"], { cwd: workspace })).trim();
 const options = process.argv.slice(2);
 assert.ok(options.length === 0 || (options.length === 1 &&
   (options[0] === "--services" || options[0] === "--direct-no-wan")));
@@ -21,7 +21,7 @@ const directNoWan = options[0] === "--direct-no-wan";
 const sourceRevision = process.env.SYNC_QUALIFICATION_SOURCE_SHA;
 if (sourceRevision !== undefined) {
   assert.match(sourceRevision, /^[0-9a-f]{40}$/u);
-  assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: workspace, encoding: "utf8" }).trim(), sourceRevision);
+  assert.equal((await runTool("git", ["rev-parse", "HEAD"], { cwd: workspace })).trim(), sourceRevision);
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -86,8 +86,8 @@ async function fileDigests(directory: string, prefix = ""): Promise<Record<strin
   return result;
 }
 
-function run(directory: string, args: readonly string[]) {
-  execFileSync("pnpm", args, { cwd: directory, stdio: "inherit" });
+async function run(directory: string, args: readonly string[]) {
+  await runTool("pnpm", args, { cwd: directory, report: true, timeoutMs: 600_000 });
 }
 
 async function runDirectNoWan(fixture: string) {
@@ -97,12 +97,12 @@ async function runDirectNoWan(fixture: string) {
   assert.ok(output !== undefined && isAbsolute(output), "retain the isolated qualification evidence");
   assert.ok(sourceRevision !== undefined, "the isolated journey requires its exact source revision");
   await mkdir(output, { recursive: true });
-  execFileSync("sudo", [
+  await runTool("sudo", [
     "env", "PGHOST=" + socket, "SYNC_QUALIFICATION_NO_WAN=1",
     "SYNC_QUALIFICATION_SOURCE_SHA=" + sourceRevision, "SYNC_QUALIFICATION_OUTPUT=" + output,
     "unshare", "--net", "--", "bash", "-c", 'set -e; ip link set lo up; exec "$@"', "--",
     process.execPath, "--test", "direct-no-wan.test.ts",
-  ], { cwd: fixture, stdio: "inherit" });
+  ], { cwd: fixture, report: true, timeoutMs: 180_000 });
 }
 
 async function installedHosts(root: string, archives: readonly Archive[]) {
@@ -161,10 +161,10 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
   // A frozen source install populates package content, not every registry
   // metadata record needed to replace this one edge. Native pnpm may obtain
   // missing metadata; the next comparison rejects any registry graph change.
-  run(host, ["install", "--store-dir", storePath, "--prefer-offline", "--lockfile-only", "--no-frozen-lockfile", "--ignore-scripts"]);
+  await run(host, ["install", "--store-dir", storePath, "--prefer-offline", "--lockfile-only", "--no-frozen-lockfile", "--ignore-scripts"]);
   preserveRegistryGraph(original, await lockAt(host), archives);
   const frozenLock = await readFile(join(host, "pnpm-lock.yaml"));
-  run(host, ["install", "--store-dir", storePath, "--offline", "--frozen-lockfile"]);
+  await run(host, ["install", "--store-dir", storePath, "--offline", "--frozen-lockfile"]);
   assert.deepEqual(await readFile(join(host, "pnpm-lock.yaml")), frozenLock);
 
   const artifactFiles: Record<string, Record<string, string>> = {};
@@ -177,12 +177,12 @@ async function installedHosts(root: string, archives: readonly Archive[]) {
     assert.deepEqual(await fileDigests(join(installed, "dist")), sourceFiles, "installed public entries must be the exact built artifact");
     artifactFiles[archive.name] = sourceFiles;
   }
-  run(host, ["exec", "stack-toolchain", "doctor"]);
-  run(host, ["exec", "stack-toolchain", "compile", "--project", fixturePath + "/tsconfig.json"]);
-  run(fixture, ["test"]);
+  await run(host, ["exec", "stack-toolchain", "doctor"]);
+  await run(host, ["exec", "stack-toolchain", "compile", "--project", fixturePath + "/tsconfig.json"]);
+  await run(fixture, ["test"]);
   if (services) {
-    run(fixture, ["test:replication"]);
-    run(fixture, ["test:browser"]);
+    await run(fixture, ["test:replication"]);
+    await run(fixture, ["test:browser"]);
   }
   if (directNoWan) {
     await runDirectNoWan(fixture);
@@ -236,7 +236,7 @@ async function contractConsumer(root: string, archive: Archive) {
     name: "contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
     dependencies: { [contracts]: "file:" + archive.path },
   }));
-  run(directory, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
+  await run(directory, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
   await writeFile(join(directory, "consumer.ts"), await guideExample("contracts-consumer", "ts"));
   await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
     compilerOptions: { target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", strict: true,
@@ -244,10 +244,10 @@ async function contractConsumer(root: string, archive: Archive) {
       skipLibCheck: false, noEmit: true, types: [], lib: ["ES2024"] },
     files: ["consumer.ts"],
   }));
-  run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
-  execFileSync(process.execPath, ["consumer.ts"], { cwd: directory, stdio: "inherit" });
+  await run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
+  await runTool(process.execPath, ["consumer.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });
   await cp(join(workspace, fixturePath, "contracts-consumer.assertions.ts"), join(directory, "contracts-consumer.assertions.ts"));
-  execFileSync(process.execPath, ["contracts-consumer.assertions.ts"], { cwd: directory, stdio: "inherit" });
+  await runTool(process.execPath, ["contracts-consumer.assertions.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });
 }
 
 async function sdkContractsConsumer(root: string, archive: Archive) {
@@ -258,9 +258,9 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
     dependencies: { [sdk]: "file:" + archive.path },
   }));
   const npmFlags = ["--ignore-scripts", "--omit=peer", "--no-audit", "--no-fund"];
-  execFileSync("npm", ["install", ...npmFlags, "--save-exact"], { cwd: directory, stdio: "inherit" });
+  await runTool("npm", ["install", ...npmFlags, "--save-exact"], { cwd: directory, report: true, timeoutMs: 180_000 });
   const npmLock = await readFile(join(directory, "package-lock.json"));
-  execFileSync("npm", ["ci", ...npmFlags, "--offline"], { cwd: directory, stdio: "inherit" });
+  await runTool("npm", ["ci", ...npmFlags, "--offline"], { cwd: directory, report: true, timeoutMs: 180_000 });
   assert.deepEqual(await readFile(join(directory, "package-lock.json")), npmLock);
   await writeFile(join(directory, "consumer.ts"), [
     'import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation/contracts";',
@@ -280,18 +280,20 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
       skipLibCheck: false, noEmit: true, types: [], lib: ["ES2024"] },
     files: ["consumer.ts"],
   }));
-  run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
+  await run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
   const installed = await realpath(join(directory, "node_modules", sdk));
   const manifest = record(JSON.parse(await readFile(join(installed, "package.json"), "utf8")));
   for (const section of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
-    assert.equal(record(manifest[section] ?? {})[contracts], undefined,
-      "the public SDK manifest must not reference the private workspace contracts package: " + section);
+    for (const developmentOnly of [contracts, "node-or-bun"]) {
+      assert.equal(record(manifest[section] ?? {})[developmentOnly], undefined,
+        "the public SDK manifest must not reference development-only " + developmentOnly + ": " + section);
+    }
   }
   assert.ok(!(await readdir(join(directory, "node_modules", "@agent-teams"))).includes("sync-contracts"),
     "the installed public consumer must not have the private package");
   assert.deepEqual(await fileDigests(join(installed, "dist")), await fileDigests(join(workspace, archive.root, "dist")));
   await cp(join(workspace, fixturePath, "portable-consumer.ts"), join(directory, "portable-consumer.ts"));
-  execFileSync(process.execPath, ["portable-consumer.ts"], { cwd: directory, stdio: "inherit" });
+  await runTool(process.execPath, ["portable-consumer.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });
 }
 
 const root = await mkdtemp(join(tmpdir(), "sync-packed-"));
@@ -310,7 +312,7 @@ try {
     if (name === sdk) {
       await packSdkArchive(output);
     } else {
-      run(workspace, ["--dir", packageRoot, "pack", "--pack-destination", output]);
+      await run(workspace, ["--dir", packageRoot, "pack", "--pack-destination", output]);
     }
     const path = join(output, filename);
     archives.push({ name, root: packageRoot, path, bytes: await readFile(path) });
@@ -327,12 +329,12 @@ try {
     await cp(archive.path, join(consumer, "artifacts", archive.name === contracts ? "sync-contracts.tgz" : "sync-foundation.tgz"));
   }
   await writeFile(join(consumer, "package.json"), await guideExample("implementation-manifest", "json"));
-  run(consumer, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
+  await run(consumer, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
   const portableLock = await readFile(join(consumer, "pnpm-lock.yaml"));
-  run(consumer, ["install", "--store-dir", storePath, "--offline", "--frozen-lockfile"]);
+  await run(consumer, ["install", "--store-dir", storePath, "--offline", "--frozen-lockfile"]);
   assert.deepEqual(await readFile(join(consumer, "pnpm-lock.yaml")), portableLock);
   await cp(join(workspace, fixturePath, "portable-consumer.ts"), join(consumer, "portable-consumer.ts"));
-  execFileSync(process.execPath, ["portable-consumer.ts"], { cwd: consumer, stdio: "inherit" });
+  await runTool(process.execPath, ["portable-consumer.ts"], { cwd: consumer, report: true });
   await installedHosts(root, archives);
 } finally {
   await rm(root, { recursive: true, force: true });

@@ -193,7 +193,7 @@ async function acceptOriginalsAndSnapshot(journey: RetentionJourney) {
   assert.deepEqual(await r.notes.saveDraft({ noteId: rNote, title: "R newer draft", expectedDraftRevision: 1 }), { kind: "saved", revision: 2 });
 
   // This engine artifact contains R's authentic terminal receipt, but predates Q.
-  const snapshot = setup.snapshot();
+  const snapshot = await setup.snapshot();
   const snapshotSha256 = createHash("sha256").update(snapshot).digest("hex");
 
   const qStore = await createFreshNotesTestStore(binding);
@@ -316,7 +316,7 @@ async function restoreOwnerAndHoldOriginal(journey: RetentionJourney, originals:
   await fresh.close();
   await stopA();
   await setup.stopSource();
-  setup.restore(snapshot);
+  await setup.restore(snapshot);
   time.set(95); // Restore refusal must hold even before Q's original deadline.
   const ownerB = await startAuthority(setup.restored, endpoint, signingKey, {
     recovery: { targetId: binding.targetId, clock: time.clock, policy },

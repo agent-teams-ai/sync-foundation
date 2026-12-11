@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmod, lstat, mkdir, readFile, readdir, readlink, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, readlink, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, sep } from "node:path";
 import type {
   FileChange, FileLeaf, InputBinding, Json, JsonRecord, ManifestSnapshot,
   ObservedCandidate, PermittedChange, PlannedRelease, ReleaseIntent, WorkspacePackage,
 } from "@agent-teams/release-checks";
+import { runTool } from "./process.ts";
 
 export interface CapturedFile {
   readonly bytes: Uint8Array;
@@ -63,8 +64,8 @@ function array(value: Json | undefined): readonly Json[] {
   return value.map((entry: unknown) => jsonValue(entry));
 }
 
-export function git(directory: string, environment: NodeJS.ProcessEnv, args: readonly string[]): string {
-  return execFileSync("git", args, { cwd: directory, env: environment, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+export async function git(directory: string, environment: NodeJS.ProcessEnv, args: readonly string[]): Promise<string> {
+  return runTool("git", args, { cwd: directory, environment, timeoutMs: 60_000 });
 }
 
 /** The official CLI's Git subprocesses receive this same isolated environment. */
@@ -94,7 +95,7 @@ async function captureFile(directory: string, path: string): Promise<CapturedFil
   const absolute = join(directory, path);
   const stat = await lstat(absolute);
   if (stat.isSymbolicLink()) {
-    const bytes = Buffer.from(await readlink(absolute));
+    const bytes = await readlink(absolute, { encoding: "buffer" });
     return { bytes, leaf: { type: "symlink", mode: "120000", digest: digest(bytes) } };
   }
   assert.ok(stat.isFile(), "release observations admit ordinary files or symlinks only: " + path);
@@ -103,10 +104,10 @@ async function captureFile(directory: string, path: string): Promise<CapturedFil
 }
 
 export async function sourceObservation(directory: string, environment: NodeJS.ProcessEnv): Promise<SourceObservation> {
-  const head = git(directory, environment, ["rev-parse", "HEAD"]).trim();
+  const head = (await git(directory, environment, ["rev-parse", "HEAD"])).trim();
   assert.match(head, /^[0-9a-f]{40}$/u);
-  const status = git(directory, environment, ["status", "--porcelain=v1", "--untracked-files=all"]);
-  const paths = [...new Set(git(directory, environment, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean))].toSorted();
+  const status = await git(directory, environment, ["status", "--porcelain=v1", "--untracked-files=all"]);
+  const paths = [...new Set((await git(directory, environment, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"])).split("\0").filter(Boolean))].toSorted();
   const tree = new Map<string, CapturedFile>();
   for (const path of paths) { tree.set(path, await captureFile(directory, path)); }
   return { head, status, tree };
@@ -128,23 +129,39 @@ export async function candidateTree(directory: string, prefix = ""): Promise<Cap
 }
 
 /** Re-read before facts from the unchanged actual temporary Git commit. */
-export function committedTree(directory: string, environment: NodeJS.ProcessEnv): CapturedTree {
-  const result = new Map<string, CapturedFile>();
-  for (const entry of git(directory, environment, ["ls-tree", "-rz", "--full-tree", "HEAD"]).split("\0").filter(Boolean)) {
-    const split = entry.indexOf("\t");
-    assert.ok(split > 0);
-    const header = entry.slice(0, split).split(" ");
-    const path = entry.slice(split + 1);
-    const mode = header[0];
-    assert.equal(header[1], "blob");
-    assert.ok(mode === "100644" || mode === "100755" || mode === "120000");
-    const bytes = execFileSync("git", ["show", "HEAD:" + path], { cwd: directory, env: environment, maxBuffer: 16 * 1024 * 1024 });
-    const leaf: FileLeaf = mode === "120000"
-      ? { type: "symlink", mode, digest: digest(bytes) }
-      : { type: "file", mode, digest: digest(bytes) };
-    result.set(path, { bytes, leaf });
+export async function committedTree(directory: string, environment: NodeJS.ProcessEnv): Promise<CapturedTree> {
+  const commit = (await git(directory, environment, ["rev-parse", "HEAD"])).trim();
+  assert.match(commit, /^[0-9a-f]{40}$/u);
+  const entries = (await git(directory, environment, ["ls-tree", "-rz", "--full-tree", commit])).split("\0").filter(Boolean);
+  const control = await mkdtemp(join(tmpdir(), "sync-committed-tree-"));
+  try {
+    const exported = join(control, "tree");
+    await mkdir(exported);
+    const isolatedIndex = { ...environment, GIT_INDEX_FILE: join(control, "index") };
+    await git(directory, isolatedIndex, ["read-tree", commit]);
+    await git(directory, isolatedIndex, ["-c", "core.autocrlf=false", "--work-tree=" + exported,
+      "checkout-index", "--all", "--prefix=" + exported + sep]);
+    const result = new Map<string, CapturedFile>();
+    for (const entry of entries) {
+      const split = entry.indexOf("\t");
+      assert.ok(split > 0);
+      const header = entry.slice(0, split).split(" ");
+      const path = entry.slice(split + 1);
+      const mode = header[0];
+      assert.equal(header[1], "blob");
+      assert.ok(mode === "100644" || mode === "100755" || mode === "120000");
+      const stat = await lstat(join(exported, path));
+      assert.ok(stat.size <= 16 * 1024 * 1024, "committed leaf exceeds the qualification byte limit");
+      const file = await captureFile(exported, path);
+      assert.equal(file.leaf.mode, mode, "export preserves the actual committed file kind and mode");
+      const blob = createHash("sha1").update("blob " + file.bytes.byteLength + "\0").update(file.bytes).digest("hex");
+      assert.equal(blob, header[2], "exported bytes must match the actual committed Git blob: " + path);
+      result.set(path, file);
+    }
+    return result;
+  } finally {
+    await rm(control, { recursive: true, force: true });
   }
-  return result;
 }
 
 export function treeIdentity(tree: CapturedTree): readonly (readonly [string, FileLeaf])[] {

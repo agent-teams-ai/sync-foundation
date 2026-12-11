@@ -56,3 +56,4 @@ assert.throws(() => import.meta.resolve("@agent-teams/sync-contracts/dist/index.
   { code: "ERR_MODULE_NOT_FOUND" });
 assert.doesNotThrow(() => import.meta.resolve("@agent-teams/sync-foundation/contracts"));
 assert.throws(() => import.meta.resolve("@agent-teams/engineering-foundation"), { code: "ERR_MODULE_NOT_FOUND" });
+assert.throws(() => import.meta.resolve("node-or-bun"), { code: "ERR_MODULE_NOT_FOUND" });

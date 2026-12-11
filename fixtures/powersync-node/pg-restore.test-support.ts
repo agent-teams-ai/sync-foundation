@@ -1,37 +1,73 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Pool } from "pg";
+import { runDocker } from "./docker.test-support.ts";
 
 const connection = "postgresql://fixture:fixture@127.0.0.1:55432/";
+const archiveLimit = 16 * 1024 * 1024;
 
 /** Exercise the pinned compose service's own PG tools, never a host substitute. */
-function pgTool(tool: "pg_dump" | "pg_restore", args: readonly string[], input?: Uint8Array) {
-  return execFileSync("docker", ["compose", "exec", "-T", "pg", tool, ...args], {
-    cwd: import.meta.dirname,
-    ...(input === undefined ? {} : { input }),
-    maxBuffer: 16 * 1024 * 1024,
-    timeout: 60_000,
+async function pgTool(tool: "pg_dump" | "pg_restore", args: readonly string[]) {
+  return (await runDocker(["compose", "exec", "-T", "pg", tool, ...args])).stdout;
+}
+
+async function removeArchive(directory: string, container: string, failure?: { readonly error: unknown }) {
+  const results = await Promise.allSettled([
+    runDocker(["compose", "exec", "-T", "pg", "rm", "-f", "--", container]),
+    rm(directory, { recursive: true, force: true }),
+  ]);
+  const failures: unknown[] = [];
+  for (const result of results) {
+    if (result.status === "rejected") { failures.push(result.reason); }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(failure === undefined ? failures : [failure.error, ...failures],
+      "Owned PG archive cleanup failed", { cause: failure === undefined ? failures[0] : failure.error });
+  }
+}
+
+/** Keep exact custom-format bytes outside the finite process text contract. */
+async function withArchiveFile<T>(action: (local: string, container: string) => Promise<T>): Promise<T> {
+  const directory = await mkdtemp(join(tmpdir(), "sync-pg-archive-"));
+  const local = join(directory, "snapshot.dump");
+  const container = "/tmp/sync-pg-archive-" + randomUUID() + ".dump";
+  let failure: { readonly error: unknown } | undefined;
+  try { return await action(local, container); }
+  catch (error) { failure = { error }; throw error; }
+  finally { await removeArchive(directory, container, failure); }
+}
+
+async function dump(database: string, schemaOnly = false) {
+  return withArchiveFile(async (local, container) => {
+    await pgTool("pg_dump", [
+      "--username=fixture", "--format=custom", "--no-owner", "--no-acl",
+      "--no-publications", "--no-subscriptions", "--dbname=" + database, "--file=" + container,
+      ...(schemaOnly ? ["--schema-only"] : []),
+    ]);
+    await runDocker(["compose", "cp", "pg:" + container, local]);
+    assert.ok((await stat(local)).size <= archiveLimit, "PG archive exceeds the 16 MiB qualification bound");
+    const archive = await readFile(local);
+    assert.ok(archive.byteLength <= archiveLimit, "PG archive exceeds the 16 MiB qualification bound");
+    assert.equal(archive.subarray(0, 5).toString("ascii"), "PGDMP", "a real custom-format engine archive is required");
+    return archive;
   });
 }
 
-function dump(database: string, schemaOnly = false) {
-  const archive = pgTool("pg_dump", [
-    "--username=fixture", "--format=custom", "--no-owner", "--no-acl",
-    "--no-publications", "--no-subscriptions", "--dbname=" + database,
-    ...(schemaOnly ? ["--schema-only"] : []),
-  ]);
-  assert.equal(archive.subarray(0, 5).toString("ascii"), "PGDMP", "a real custom-format engine archive is required");
-  return archive;
-}
-
-function restore(database: string, archive: Uint8Array) {
-  // A fresh owned destination needs no --clean or --create and cannot overwrite
-  // the fixture's shared database. Any restore error fails the journey.
-  pgTool("pg_restore", [
-    "--username=fixture", "--dbname=" + database, "--no-owner", "--no-acl",
-    "--single-transaction", "--exit-on-error",
-  ], archive);
+async function restore(database: string, archive: Uint8Array) {
+  assert.ok(archive.byteLength <= archiveLimit, "PG archive exceeds the 16 MiB qualification bound");
+  await withArchiveFile(async (local, container) => {
+    await writeFile(local, archive, { flag: "wx" });
+    await runDocker(["compose", "cp", local, "pg:" + container]);
+    // A fresh owned destination needs no --clean or --create and cannot overwrite
+    // the fixture's shared database. Any restore error fails the journey.
+    await pgTool("pg_restore", [
+      "--username=fixture", "--dbname=" + database, "--no-owner", "--no-acl",
+      "--single-transaction", "--exit-on-error", container,
+    ]);
+  });
 }
 
 /** Two isolated databases for the actual owner snapshot/restore journey. */
@@ -72,7 +108,7 @@ export async function createPgRestoreFixture() {
     }
     // The actual fixture schema is observed through the engine. Do not maintain
     // another SQL schema or copy table rows to simulate an owner restore.
-    restore(sourceName, dump("fixture", true));
+    await restore(sourceName, await dump("fixture", true));
     const source = new Pool({ connectionString: connection + sourceName });
     const restored = new Pool({ connectionString: connection + restoredName });
     pools.add(source);
@@ -85,11 +121,11 @@ export async function createPgRestoreFixture() {
       restoredName,
       versions: {
         server: version.rows[0]?.server_version,
-        dump: pgTool("pg_dump", ["--version"]).toString("utf8").trim(),
-        restore: pgTool("pg_restore", ["--version"]).toString("utf8").trim(),
+        dump: (await pgTool("pg_dump", ["--version"])).trim(),
+        restore: (await pgTool("pg_restore", ["--version"])).trim(),
       },
       snapshot: () => dump(sourceName),
-      restore: (archive: Uint8Array) => { restore(restoredName, archive); },
+      restore: (archive: Uint8Array) => restore(restoredName, archive),
       stopSource: () => stopPool(source),
       close,
     };

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,6 +7,7 @@ import type { TestContext } from "node:test";
 import { startAuthority } from "./authority.ts";
 import type { NotesAuthorityOptions } from "./authority.composition-contracts.ts";
 import { openClient } from "./client.ts";
+import { runDocker } from "./docker.test-support.ts";
 import { connector } from "./notes.ts";
 import type { createPgRestoreFixture } from "./pg-restore.test-support.ts";
 import { eventually, flowEvidence } from "./replication.test-support.ts";
@@ -18,14 +18,10 @@ type Cleanup = (() => Promise<void>)[];
 const endpoint = "http://127.0.0.1:18080";
 const image = "journeyapps/powersync-service@sha256:4c6c2c4312e7339206dfbc5cc385ae2a6e29e2908fa0b2a2d669f07f3c959635";
 
-function docker(args: readonly string[]) {
-  return execFileSync("docker", args, { cwd: import.meta.dirname, encoding: "utf8", timeout: 60_000 }).trim();
-}
-
-function fixtureNetwork() {
-  const pg = docker(["compose", "ps", "-q", "pg"]);
+async function fixtureNetwork() {
+  const pg = (await runDocker(["compose", "ps", "-q", "pg"])).stdout.trim();
   assert.match(pg, /^[0-9a-f]{12,64}$/u, "one owned running fixture PostgreSQL container");
-  const network = docker(["inspect", "--format", "{{range $name, $value := .NetworkSettings.Networks}}{{$name}}{{end}}", pg]);
+  const network = (await runDocker(["inspect", "--format", "{{range $name, $value := .NetworkSettings.Networks}}{{$name}}{{end}}", pg])).stdout.trim();
   assert.match(network, /^[a-z0-9][a-z0-9_-]*_default$/u, "one fixture compose network");
   return network;
 }
@@ -47,22 +43,27 @@ async function startFreshProjectionService(store: RestoredStore, directory: stri
   assert.ok(replaced.includes('["' + endpoint + '"]'), "the TEST JWT audience binds the new service");
   const path = join(directory, "service.yaml");
   await writeFile(path, replaced);
-  const id = docker(["create", "--pull", "never", "--name", "sync-restore-" + randomUUID(),
-    "--network", fixtureNetwork(), "--publish", "127.0.0.1:18080:8080",
+  const id = (await runDocker(["create", "--pull", "never", "--name", "sync-restore-" + randomUUID(),
+    "--network", await fixtureNetwork(), "--publish", "127.0.0.1:18080:8080",
     "--env", "POWERSYNC_CONFIG_PATH=/config/service.yaml", "--env", "PS_CLIENT_AUTH_KEY",
     "--mount", "type=bind,source=" + path + ",target=/config/service.yaml,readonly",
     "--mount", "type=bind,source=" + join(import.meta.dirname, "sync-config.yaml") + ",target=/config/sync-config.yaml,readonly",
-    image, "start", "-r", "unified"]);
+    image, "start", "-r", "unified"])).stdout.trim();
   assert.match(id, /^[0-9a-f]{64}$/u);
-  cleanup.push(() => { docker(["rm", "-f", id]); return Promise.resolve(); });
-  docker(["start", id]);
+  cleanup.push(async () => { await runDocker(["rm", "-f", id]); });
+  await runDocker(["start", id]);
   try {
     await eventually(async () => {
       try { return (await fetch(endpoint + "/probes/liveness", { signal: AbortSignal.timeout(2_000) })).ok; }
       catch { return false; }
     }, "fresh restored PowerSync liveness");
   } catch (error) {
-    docker(["logs", "--tail", "80", id]);
+    try {
+      const logs = await runDocker(["logs", "--tail", "80", id]);
+      process.stderr.write(logs.stdout + logs.stderr);
+    } catch (diagnosticFailure) {
+      throw new AggregateError([error, diagnosticFailure], "Restored projection liveness and diagnostics failed", { cause: diagnosticFailure });
+    }
     throw error;
   }
 }

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { runTool } from "./process.ts";
 
 const workspace = resolve(import.meta.dirname, "..");
 const sdkRoot = join(workspace, "packages/sync-foundation");
@@ -36,7 +36,7 @@ export async function packSdkArchive(destination: string): Promise<string> {
     for (const name of ["dist", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"]) {
       await cp(join(sdkRoot, name), join(stage, name), { recursive: true });
     }
-    execFileSync("pnpm", ["pack", "--pack-destination", output], { cwd: stage, stdio: "inherit" });
+    await runTool("pnpm", ["pack", "--pack-destination", output], { cwd: stage, report: true, timeoutMs: 120_000 });
     const packageName = String(manifest.name);
     const packageVersion = String(manifest.version);
     assert.equal(packageName, "@agent-teams/sync-foundation");
