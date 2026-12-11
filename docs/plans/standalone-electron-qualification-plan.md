@@ -34,3 +34,5 @@ before advertising the profile.
 
 Initial sizing: ~300 fixture/test LOC + pinned lock/workflow, complexity 8/10,
 reliability target 9/10, confidence 6/10 before actual installed-runtime CI.
+
+The diagnostic run at `e499a4a` refused to start before application code because Chromium required the verified release ZIP’s `chrome-sandbox` helper to be owned by root with mode 4755. The Linux hosted qualification configures only that exact helper on the disposable runner and removes its setuid mode during unconditional cleanup. No `--no-sandbox`, AppArmor relaxation, or global kernel change is permitted. The existing renderer process assertions remain mandatory.

@@ -281,6 +281,14 @@ jobs:
           curl --fail --location --silent --show-error --retry 2 https://github.com/electron/electron/releases/download/v44.10.1/electron-v44.10.1-linux-x64.zip -o "$root/runtime.zip"
           printf '%s  %s\n' '2be868b71b0aa71f30e6b5567a106a35a049385e963183c074aad1975ead5167' "$root/runtime.zip" | sha256sum --check
           unzip -q "$root/runtime.zip" -d "$root/native"
+          # Chromium requires the official setuid sandbox helper to be installed
+          # correctly on Linux. Configure only the helper from the verified ZIP,
+          # on this disposable runner; do not disable sandboxing or kernel policy.
+          helper="$root/native/chrome-sandbox"
+          [[ -f "$helper" && ! -L "$helper" ]]
+          sudo chown root:root "$helper"
+          sudo chmod 4755 "$helper"
+          [[ "$(stat -c '%u:%g:%a' "$helper")" == 0:0:4755 ]]
           mv "$root/native/electron" "$root/native/SyncNotes"
           mkdir "$root/native/resources/app"
           cp fixtures/powersync-node/dist/desktop/desktop-host.js "$root/native/resources/app/main.js"
@@ -302,6 +310,11 @@ jobs:
           name: sync-packaged-electron-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/electron-evidence/
           if-no-files-found: error
+      - name: Remove the disposable native sandbox helper privilege
+        if: always()
+        run: |
+          helper="$RUNNER_TEMP/sync-electron/native/chrome-sandbox"
+          if [[ -f "$helper" && ! -L "$helper" ]]; then sudo chmod 0755 "$helper"; fi
   publish:
     if: vars.SYNC_NPM_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ubuntu-24.04
