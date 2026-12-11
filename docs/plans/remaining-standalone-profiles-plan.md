@@ -1,0 +1,54 @@
+# D13+ — complete the remaining standalone profiles
+
+Owner request 2026-12-11: complete the remaining library work named after D12,
+without changing real product repositories. Baseline: `bcf920df7e3f248789f267f1bc631800f28215b5`
+([D12 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/24#issuecomment-7630351071)).
+Use the existing SDK, PowerSync, Get Modular, LMU, Foundation, Stack and
+node-or-bun boundaries. No new sync engine, database abstraction, global
+business model or competing retry owner.
+
+## Delivery order and falsifiable gates
+
+| Increment | Observable result | Estimated changed LOC | Complexity / reliability target / confidence |
+| --- | --- | ---: | --- |
+| R0 — 0.2.0 | Existing exact-main manual trusted-publish route; registry integrity, signed provenance and clean install. No overwrite or disabling guards. | 0–50 docs | 3 / 9 / 8 |
+| D13 — mixed-feature upload | One native queue and one connector dispatches immutable single-insert transactions to distinct typed Notes/Template owners. Same-ID retry after one owner's lost result leaves the next feature pending; real PG, SQLite, installed SDK and GM composition. Reject duplicate/unknown route and unsupported shape before submission. | 120–260 runtime/fixture + 120–220 tests/docs | 6 / 9 / 8 |
+| D14 — shared browser writer lifetime | Qualify the supported upstream browser multi-tab mode with two actual pages, stable scope, concurrent draft admission, close/crash/reopen, one effect/receipt and no second uploader. Determine whether upstream locking is sufficient before adding a mechanism. | 200–600 | 8 / 9 / 5 |
+| D15 — saved schema and restored authority | Explicit versioned feature migration with real pending old-format data and restart/rollback; qualify ordinary app recovery using its existing bounded-retention and restored-owner contracts. Never infer continuity or automatically replay unknown effects after restore. | 250–700 | 8 / 9 / 6 |
+| D16 — direct client custody | Opt-in durable draft and original-ID/payload custody during Host loss; use one existing owner idempotency/receipt contract, with actual process loss/reopen and reconciliation. No PowerSync/replica dependency in the direct profile; no second queue over PowerSync. | 300–800 | 8 / 9 / 6 |
+| D17 — runtime and Identity profiles | Explicit supported desktop/mobile platform adapters and disposable Identity-backed integration with actual current access/revoke/expiry; run on each advertised target. Production app packaging/operations and product policy stay with their owners. | 500–1,500+ | 9 / 9 / 4 |
+
+Estimates are initial sizing, not actual work or an unconditional support claim.
+Arbitrary user-authored schema migrations cannot be promised by a generic
+library: demonstrate versioned compatible and incompatible migrations with
+retained work. Likewise a restored database with unprovable original outcome
+must hold, not automatically resend. The owner of each product still chooses
+business authorization, retention, operational backup and native packaging.
+
+## D13 boundary and plan critique
+
+- Architecture/DRY: one generic routing mechanism at the existing PowerSync
+  adapter, not a registry service, queue or per-feature independent uploader.
+  Route creation binds typed decoder, submit and durable receipt functions;
+  retain existing portable settlement ordering and refusal identities.
+- Correctness: composition rejects empty/duplicate route sets before reading
+  the queue. Snapshot table bindings at construction. The router reads only the
+  FIFO head, does not scan past a refusal, and permits exactly one PUT per
+  transaction. Failures must retain original bytes and later feature work.
+- Compatibility/DX: preserve existing single-table public APIs and methods'
+  receivers. Reuse the same optional GM connector capability; scope credentials
+  and lifecycle remain with Host. Add a compact example using public imports.
+  Do not advertise multi-feature UI/admission or multi-tab writers merely from
+  uploader qualification.
+- Lifetime: static routing belongs to one fixed Host generation. Preserve the
+  existing D11/D12 live-update/LMU regression; new mixed-profile live replacement
+  is not claimed until its own in-flight test. Queue and database do not belong
+  to a replaceable module generation.
+- Evidence: existing complete `pnpm sdk:check` plus the installed native/service
+  journeys. Verify source-bound archives, review final head, and merge only
+  under the existing governance. Do not publish a new API under a version whose
+  bytes were already published. Preserve R0's exact candidate until release is
+  reconciled.
+
+Do not treat this plan as implementation or approval. Record actual changed
+LOC, limitations, exact checks, and delivery references in the owning PR.
