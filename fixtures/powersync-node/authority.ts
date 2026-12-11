@@ -8,7 +8,7 @@ import type { AuthorityCommandScope, AuthorityRecovery } from "./authority-recov
 import { collectAuthorityReceipts, initializeAuthorityReceipts, renameAtAuthority, resolveAuthorityOutcome } from "./authority-receipts.ts";
 import { NotesRecoveryFailure, recoveryContractFailure } from "./notes-recovery.failure.ts";
 import { parseRecordedNoteRename, recoveryRecord } from "./notes-recovery.validation.ts";
-import type { NotesAuthorityOptions, NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
+import type { NotesAuthorityAccessGate, NotesAuthorityOptions, NotesAuthorityTestHandle } from "./authority.composition-contracts.ts";
 import type { RecordedNoteRename } from "./notes-recovery.contracts.ts";
 
 interface SessionAccess {
@@ -22,7 +22,7 @@ class AuthorityAccessDenied extends Error {
   constructor(status: 401 | 403) { super("Reference access is unavailable"); this.status = status; }
 }
 
-function createSessions() {
+function createSessions(gate: NotesAuthorityAccessGate | undefined) {
   const listeners = new Map<string, Set<() => void>>();
   const changed = (identity: string) => { for (const listener of listeners.get(identity) ?? []) { listener(); } };
   const session = randomUUID();
@@ -31,13 +31,21 @@ function createSessions() {
     [session, { actor: "fixture-owner", allowed: true, expiresAt: Date.now() + 30 * 60_000 }],
     [otherSession, { actor: "fixture-other", allowed: true, expiresAt: Date.now() + 30 * 60_000 }],
   ]);
+  const effective = (access: SessionAccess): SessionAccess => {
+    if (gate === undefined) { return access; }
+    const current = gate.access.current();
+    return access.actor === gate.actorId && current.kind === "allowed"
+      ? { ...access, expiresAt: Math.min(access.expiresAt, current.expiresAt) }
+      : { ...access, allowed: false };
+  };
   return {
     session, otherSession,
     require(identity: string): SessionAccess {
       const access = sessions.get(identity);
       if (access === undefined) { throw new AuthorityAccessDenied(401); }
-      if (!access.allowed || access.expiresAt <= Date.now()) { throw new AuthorityAccessDenied(403); }
-      return access;
+      const current = effective(access);
+      if (!current.allowed || current.expiresAt <= Date.now()) { throw new AuthorityAccessDenied(403); }
+      return current;
     },
     setSessionAccess(identity: string, access: { readonly allowed: boolean; readonly expiresAt?: number }): void {
       const previous = sessions.get(identity);
@@ -60,15 +68,17 @@ function createSessions() {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const emit = () => {
         clearTimeout(timer);
-        const access = sessions.get(identity);
+        const stored = sessions.get(identity);
+        const access = stored === undefined ? undefined : effective(stored);
         if (access?.allowed === true && access.expiresAt > Date.now()) {
           timer = setTimeout(emit, Math.min(access.expiresAt - Date.now(), 2_147_483_647));
         }
         listener();
       };
       entries.add(emit);
+      const unsubscribe = gate?.access.subscribe(emit);
       emit();
-      return () => { clearTimeout(timer); entries.delete(emit); if (entries.size === 0) { listeners.delete(identity); } };
+      return () => { unsubscribe?.(); clearTimeout(timer); entries.delete(emit); if (entries.size === 0) { listeners.delete(identity); } };
     },
     close(): void {
       for (const [identity, access] of sessions) { sessions.set(identity, { ...access, allowed: false }); changed(identity); }
@@ -196,7 +206,7 @@ export async function startAuthority(
   }
   const targetId = options.targetId ?? recovery?.targetId ?? legacyNotesTarget;
   await initializeAuthorityReceipts(pool);
-  const sessions = createSessions();
+  const sessions = createSessions(options.accessGate);
   const state: AuthorityHttpState = {
     pool, endpoint, signingKey, sessions, recovery, targetId,
     attempts: new Map(), loseNextCommit: false,

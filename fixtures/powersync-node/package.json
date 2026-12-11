@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test offline.test.ts notes-client.test.ts template.test.ts lmu.test.ts recovery.test.ts authority-recovery.test.ts notes-recovery.test.ts",
     "test:replication": "node --test replication.test.ts retention-restore.test.ts reference-flows.test.ts direct-read-watch.test.ts mixed-queue.test.ts direct-custody.test.ts saved-schema-rollback.test.ts",
-    "test:browser": "node --test browser.test.ts"
+    "test:browser": "node --test browser.test.ts",
+    "test:identity": "node --test identity-access.test.ts"
   },
   "dependencies": {
     "@agent-teams/sync-foundation": "workspace:*",
@@ -32,6 +33,10 @@
     "@vite-pwa/assets-generator": "2.0.0",
     "workbox-build": "7.4.1",
     "workbox-window": "7.4.1",
-    "node-or-bun": "0.3.0"
+    "node-or-bun": "0.3.0",
+    "@agent-teams/identity-contracts": "0.1.0",
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-node": "2.3.0"
   }
 }

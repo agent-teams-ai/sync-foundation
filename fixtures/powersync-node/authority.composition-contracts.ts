@@ -1,6 +1,7 @@
 import type { RequestListener } from "node:http";
 import type { Pool } from "pg";
 import type { NoteRecoveryInstant, NotesRecoveryTestPolicy } from "./notes-recovery.contracts.ts";
+import type { NotesAccess } from "./notes-client.contracts.ts";
 import type { NotesDirectReadAccess } from "./notes-direct-read.contracts.ts";
 
 /** TEST owner profile only; application command/retention time is explicitly supplied. */
@@ -10,7 +11,14 @@ export interface NotesAuthorityRecoveryProfile {
   readonly policy: NotesRecoveryTestPolicy;
 }
 
+/** Optional fixed principal gate for the independent Identity reference. */
+export interface NotesAuthorityAccessGate {
+  readonly actorId: "fixture-owner" | "fixture-other";
+  readonly access: NotesAccess;
+}
+
 export interface NotesAuthorityOptions {
+  readonly accessGate?: NotesAuthorityAccessGate;
   /** A full-stream reference Target is fixed by its owning application. */
   readonly targetId?: string;
   /** Omission retains the separately qualified legacy reference behavior. */
