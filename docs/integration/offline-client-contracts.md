@@ -5,8 +5,12 @@ The source contracts and runnable Hosts are in `fixtures/powersync-node`.
 They remain feature-owned reference APIs, not universal Sync package exports or
 an adopted Orchestrator service schema. Current-head qualification and product
 adoption are separate; consult the PR checks before treating a candidate as tested.
-The [D11 plan](../plans/offline-sdk-boundary-completion-plan.md) owns current
-callback and failed-opening corrections over the qualified D10 baseline.
+The [D12 plan](../plans/standalone-developer-experience-plan.md) owns the current
+first-app route over the qualified D11 baseline. The canonical
+[quickstart](offline-client-quickstart.md) runs the ordinary full-stream Notes
+profile against a stable owner. Bounded retention/restore, creator provenance
+and explicit recovery below describe a separate reference profile; they are not
+implicitly enabled by launching that first app.
 
 ## 1. Library refusal and owner separation
 
@@ -245,6 +249,70 @@ This does not physically erase text already shown or defend against a malicious
 Host/device owner. The receiver independently reauthorizes each remote attempt.
 Unknown remote revocation while offline follows the explicit cached-access
 horizon, not an impossible instantaneous notification.
+
+### Advanced reference: original-outcome recovery
+
+The [D6 profile](../plans/offline-retention-recovery-plan.md) adds finite original
+command validity and conservative owner restart/restore handling to the Notes
+reference. This composition recipe belongs to that reference feature and Host,
+not the public Sync SDK or the ordinary first-app route. Its relative imports
+refer to the maintained files in `fixtures/powersync-node`:
+
+```ts
+import { prepareNotesRecovery } from "./notes-recovery.ts";
+import { createNotesAuthorityRecovery } from "./notes-recovery.transport.ts";
+import { createNotesClient } from "./notes-client.ts";
+import { connector } from "./notes.ts";
+
+await database.init();
+const recovery = await prepareNotesRecovery(database, {
+  binding, access, clock,
+  authority: createNotesAuthorityRecovery(api, binding, () => ({
+    session, assertCurrent, onAccessDenied,
+  })),
+});
+const notes = createNotesClient(database, access, { version: 2, recovery });
+const backend = connector(api, () => session, onAccessDenied, {
+  prepared: recovery, assertCurrent,
+});
+```
+
+The Host supplies fixed Target/actor binding, current access, one shared clock
+with a cancellable finite deadline notification, and captured generation guards.
+Capture credentials and `onAccessDenied` per request; late responses cannot
+revoke a replacement generation. Preparation does not connect the native engine.
+Share this prepared context with client, connector and Host observation/cleanup.
+
+Ordinary preparation is **existing-custody only**. Missing/corrupt custody stays
+held even when the owner currently admits new commands. Only a qualified actual
+fresh-store creation path supplies one-shot `storeOrigin`: native
+`createFreshNotesTestStore(binding)` owns its new directory and first open; the
+browser harness owns a genuinely new persistent profile and supplies the factory
+only to its first opening. Reopen, reload, update and offline relaunch do not
+repeat bootstrap. This is a TEST creation contract, not a browser installation
+detector or permission to resume an unknown historical effect. The standalone
+first-app route does not inject or infer this provenance.
+
+| Current fact | Permitted reference action |
+| --- | --- |
+| Consistent unheld saved window before D | Cold offline admission retains that exact incarnation/D under allowed cached access; the receiver rechecks before a new effect. |
+| Pending original command | Check original result is read-only; it does not save the editor, upload or complete the queue. |
+| Eligible exact original or fully bound terminal receipt | Explicit Resume selects that head for one owned uploader pass and preserves newer saved/dirty input. |
+| Fully bound local receipt, no bearer after restart | Resume may complete the original head without owner/network queries under still-permitted cached access. |
+| New incarnation, expired/unconfirmed history, missing custody or unsupported legacy evidence | Preserve original bytes/identity; retain permitted read/draft/export and owner inspection while new admission stays held. |
+| Current access denied | Protected read/export and authoring stop; saved work remains bound to its original account/Target. |
+
+An expired result or absent restored receipt does not prove the command never
+committed. A later owner window cannot change an original command's D,
+incarnation or request ID. A positive receipt binds every original semantic
+field, actor and Target; it may remain useful after owner retention expires.
+Completing a queue head does not clear a scope-wide hold or establish historical
+projection continuity, even after an empty FIFO and reopen.
+
+Close seals new calls. If a known hold cannot be durably written, close stays
+retryable and retains database ownership until explicit retry persists it. The
+same retry path handles failed native closure. Close never waits for remote
+queue drain or invents a new recovery identity.
 
 ## 5. First falsifying cases and UX
 

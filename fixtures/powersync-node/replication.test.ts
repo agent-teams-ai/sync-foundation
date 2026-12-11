@@ -15,6 +15,7 @@ await test("offline device reopens, retries lost commit acknowledgement and conv
   const pool = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture" });
   const root = await mkdtemp(join(tmpdir(), "sync-service-"));
   const authority = await startAuthority(pool, "http://127.0.0.1:8080", Buffer.from(key, "base64url"));
+  authority.loseNextAcknowledgement();
   let a = await openClient(join(root, "a.db"));
   const b = await openClient(join(root, "b.db"));
   const noteId = randomUUID();

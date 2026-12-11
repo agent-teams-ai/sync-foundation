@@ -410,6 +410,7 @@ await test("production Chromium app preserves offline work across process restar
     const pool = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture" });
     resources.cleanup.push(() => pool.end());
     const authority = await startAuthority(pool, "http://127.0.0.1:8080", Buffer.from(key, "base64url"));
+    authority.loseNextAcknowledgement();
     resources.cleanup.push(() => authority.close());
     const v1 = join(directory, "v1");
     const v2 = join(directory, "v2");
@@ -417,7 +418,7 @@ await test("production Chromium app preserves offline work across process restar
     assert.notEqual(builds[0]?.precacheSha256, builds[1]?.precacheSha256);
     const served = join(directory, "served");
     await cp(v1, served, { recursive: true });
-    const server = await serveBrowserReference(served, authority.api);
+    const server = await serveBrowserReference(served, authority.handleRequest);
     resources.cleanup.push(() => server.close());
     const profile = join(directory, "owner-profile");
     const owner = await launch(resources, profile, false);

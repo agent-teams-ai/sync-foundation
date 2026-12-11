@@ -13,6 +13,13 @@ exclusive uploader handoff and LMU live replacement require separate lifecycle
 qualification. A package release does not establish production admission.
 The root entry requires neither PowerSync nor Get Modular.
 
+For an independently runnable Notes frontend/backend, use the repository's
+[canonical first-app walkthrough](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/integration/offline-client-quickstart.md).
+The exported application owns its schema, HTTP authority, UI, credentials and
+storage lifecycle; those reference factories are not SDK exports. The first-app
+profile covers ordinary offline command delivery against a stable owner, not
+bounded receipt retention or database-restore continuity.
+
 Settlement captures the supplied command value once and passes that same value
 to submission and receipt persistence. The caller retains ownership of its
 contents and scope. PowerSync options supplied as ordinary methods receive the
@@ -75,11 +82,11 @@ the note and independent template Hosts use the actual adapter exports.
 `pnpm test:packed:services` adds the PostgreSQL/PowerSync and Chromium journeys
 with the documented disposable service fixture.
 
-The complete fixture and lifecycle guide lives in
-`docs/integration/qualification.md` of the source repository. The adjacent
-`offline-client-quickstart.md` and `offline-client-contracts.md` explain the
-feature-owned Notes/Template authoring APIs, scope and user-visible states;
-those reference factories are not universal SDK package exports. Successful hosted
+The [qualification guide](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/integration/qualification.md)
+owns maintainer commands and exact execution evidence. The
+[client contracts](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/integration/offline-client-contracts.md)
+explain feature-owned Notes/Template APIs, scope and user-visible states.
+Successful hosted
 qualification retains the tarball with source/lock/input identities and
 installed-file hashes. Select that exact artifact and qualified profile when
 adopting the candidate; publication and product integration have their own gates.

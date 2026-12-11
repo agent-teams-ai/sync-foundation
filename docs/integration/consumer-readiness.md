@@ -1,10 +1,12 @@
 # Consumer readiness — use the architecture now
 
 Status: integration guidance; not a product ADR or adoption claim.
-[D11](../plans/offline-sdk-boundary-completion-plan.md) owns current library
-corrections; the [initial plan](../plans/initial-implementation-plan.md) retains
+[D12](../plans/standalone-developer-experience-plan.md) owns the current standalone
+developer route; the [initial plan](../plans/initial-implementation-plan.md) retains
 the original design. Product feature owners remain authoritative.
 These requirements are for applicable durable features, not every helper.
+Start with the [runnable frontend/backend walkthrough](offline-client-quickstart.md),
+then use the checklist below when substituting your own feature and authority.
 
 ## Design feature ownership before adoption
 
@@ -40,6 +42,24 @@ adoption. Select an exact published version or a separately qualified retained
 archive. Do not implement an independent generic sync engine, modify accepted ADRs
 or block unrelated development while an additional profile is being qualified.
 
+## Feature and backend integration checklist
+
+| Boundary | Concrete work owned by the application |
+| --- | --- |
+| Command admission | Define immutable request identity, semantic payload, scope and saved-draft revision. Durably retain the original before sending; a retry reuses it. |
+| Receiver and receipt | Authorize the captured principal/Target, validate the command, and commit its effect and terminal receipt in one owned transaction. Same ID/same payload resolves its original result; changed payload refuses. |
+| Client adapter | Use public `createPowerSyncConnector`/uploader options: table, decoder, owner submission, durable receipt persistence and scoped credential method. The SDK supplies ordering, not the feature schema or business outcome. |
+| Queue composition | Keep one native upload owner per database. The current adapter admits one allowlisted table and one insert per transaction. Two independent table-specific uploaders do not compose a mixed FIFO; design and qualify an explicit owner dispatch before claiming that profile. |
+| Reads and UI | Map your authorized projection and draft contract to local-save, pending/unknown, accepted and observed states. A queue becoming empty does not establish a fresh projection. |
+| Host and storage | Capture scope once, distinguish acquired/borrowed handles, fence stale callbacks and retain failed cleanup. Specify creation, reopen and schema upgrade separately from restore; never erase pending work to recover from an error. |
+| Backend persistence | Use the owning application's accepted ORM/transaction adapter. New ordinary TypeScript/PostgreSQL persistence follows the [MikroORM standard](https://github.com/agent-teams-ai/.github/blob/196356a0f1f1d7fddcede5afcbb9d6fa4ee2c7c8/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions); the disposable reference's raw SQL is not a new product default. |
+| Changed-feature qualification | Run the same public-package route with your actual success/refusal, lost-response, offline reopen, access and cleanup boundaries. Keep domain changes, integration wiring and test scaffolding distinct in the source inventory. |
+
+The example demonstrates one Notes feature against a stable owner. Its first-app
+route does not implement bounded retention/restore admission or a multi-feature
+queue. The [contract reference](offline-client-contracts.md) describes the stronger
+qualified reference profiles without turning their feature factories into SDK exports.
+
 ## Intended first adoption map
 
 | Consumer | Seam now | First optional connection / restriction |
@@ -63,10 +83,11 @@ type-only `./contracts` entry. For the 0.2.0 source successor, follow the
 [SDK-only archive installation](universal-sdk.md#install-the-qualified-sdk-archive-in-a-fresh-project)
 using an exact qualified artifact and frozen consumer lock. That candidate is
 not an npm publication. The [D10 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
-records its tested baseline; a D11 successor needs its own source-bound evidence.
+records its historical baseline; [D11](https://github.com/agent-teams-ai/sync-foundation/pull/23#issuecomment-7626396038)
+records the delivered boundary corrections. D12 needs its own source-bound evidence.
 Verify archive integrity and peer/runtime closure. For local development use
-the existing Foundation local
-link/pack route where supported; validate ordinary isolated install as well.
+the existing Foundation local link/pack route where supported; validate ordinary
+isolated install as well.
 Do not point a production dependency at a mutable branch, copy private
 deep-import sources or invent an npm version that has not been published.
 Use the consumer's actual composition adapter and existing SDK/API; prove

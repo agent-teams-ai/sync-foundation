@@ -19,9 +19,9 @@ This profile qualifies an embedded library and disposable Hosts. Product adoptio
 production operations and [public npm release](https://github.com/agent-teams-ai/sync-foundation/issues/2)
 are separate milestones. Read current exact-head CI results before claiming a
 successful qualification; a committed test is not its execution result.
-The [D11 plan](../plans/offline-sdk-boundary-completion-plan.md) owns current
-boundary corrections. Its baseline is the merged [D10 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
-at `968da43fc0c659e082ea352a8d948a5d96b57c75`. The historical runs below qualify
+The [D12 plan](../plans/standalone-developer-experience-plan.md) owns the current
+standalone developer journey. Its baseline is the merged [D11 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/23#issuecomment-7626396038)
+at `b573e072e989b25713e0200ce698c70b60406467`. The historical runs below qualify
 their own revisions; a later candidate requires its own execution and artifacts.
 
 ## Runnable routes
@@ -253,6 +253,51 @@ toolchain installation, service provisioning and archive building. They are
 automation observations under recorded cache conditions, not human onboarding
 time, cold-cache benchmarks or latency guarantees. Source/archive identities in
 the same receipt bind the measurement to its qualified candidate.
+
+## D12 standalone frontend/backend journey
+
+The canonical [first-app walkthrough](offline-client-quickstart.md) is the
+document-origin consumer route. Its exported README derives from that guide;
+its local AGENTS file maps application owners and consumer commands. The export
+must contain the observed runtime source closure, exact public SDK archive,
+native lock and required patches. Typechecking/building/running must work in the
+new directory without private contracts, workspace links, SDK source imports or
+an implicit workspace compiler. The app and browser journey use the same normal
+setup, idempotent seed, foreground start and cleanup entrypoints.
+
+Acceptance requires the normal UI to open the printed owner/session/note,
+save and admit an offline edit, survive whole-process browser restart on the
+same persistent profile, then reconnect and observe the original command's
+receipt and owner effect. The test must not bootstrap through private browser
+helpers, inject creator provenance or seed the first note itself. Normal app
+restart must retain existing edits/receipts; service stop preserves its volume.
+This first-app profile is the stable full-stream command/receipt reference;
+the existing stronger retention/restore journeys remain separate required tests.
+
+D12 evidence must bind source revision, SDK/archive identity, native lock and
+exported source inventory to the executed commands and outcomes. Record actual
+automated preparation, installation, build and service readiness with
+cache/image/network/toolchain conditions. `applicationStartMs` measures the first
+foreground launch to readiness; `initialBrowserReadyMs` measures Chromium launch
+to the visible initial note and prepared offline shell. `offlineCommitMs` measures
+the subsequent offline edit, cold reopen, reconnect and confirmed owner outcome.
+The overall journey additionally includes refusal and service-restart checks;
+do not present that aggregate as time to the first browser result.
+Keep the earlier `sdkOnlyConsumerSetup` portable-install timing separate. Neither
+measurement is human onboarding time or a cold-machine/production latency claim.
+
+For maintainability, report application/domain code, Host/UI, SDK wiring,
+tooling/config and tests separately using an explicit file inventory. Distinguish
+whole source footprint, changed/moved lines and generated export copies. An
+existing Notes implementation is not a measured cost for a new feature.
+
+Read [PR #24](https://github.com/agent-teams-ai/sync-foundation/pull/24)'s final
+delivery comment, completed checks and retained `notes-example.tgz`,
+`notes-example.json` and `standalone-browser.json` for the actual D12 source,
+normal-command outcomes and measured phases. The
+[owning plan](../plans/standalone-developer-experience-plan.md) records scope and
+historical failed checkpoints. Earlier D11 results qualify their own source;
+neither this acceptance description nor an artifact's mere existence is a PASS.
 
 ## Private release preparation gate
 

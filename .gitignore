@@ -2,6 +2,7 @@ node_modules/
 .qualification/
 dist/
 .cache/
+.local/
 *.db
 *.db-shm
 *.db-wal

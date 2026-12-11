@@ -20,8 +20,11 @@ standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk
 recognizes this E profile. Central #503 is historical and closed without merge.
 This local adoption does not claim organization-wide deployment. See the
 [D9 plan](../plans/standalone-sdk-completion-plan.md) for the accepted distribution
-baseline and [D10](../plans/standalone-process-qualification-plan.md) for current
-tooling adoption, contract-boundary reconciliation and exact qualification evidence.
+baseline, [D10](../plans/standalone-process-qualification-plan.md) for tooling
+adoption, and [D12](../plans/standalone-developer-experience-plan.md) for the current
+standalone developer journey. Start an application with the canonical
+[first-app walkthrough](offline-client-quickstart.md); this page owns SDK authoring
+and package qualification rather than a second application launch procedure.
 The development-only `node-or-bun@0.3.0` executor and explicit Node adapter own
 finite tooling commands; this adds no public SDK runtime dependency.
 
@@ -41,6 +44,9 @@ Follow [qualification](qualification.md) to start those services
 and browsers. A machine without them cannot claim the complete gate passed.
 For a focused edit, `pnpm check:static` and `pnpm test` remain useful. They do not
 replace the complete gate. CI calls the same repository entry.
+The [D12 first-app route](offline-client-quickstart.md) adds an ordinary standalone
+frontend/backend consumer; its commands belong to that guide and its exact
+execution belongs to qualification. It does not replace the stronger SDK journeys.
 
 `sdk:pack` builds the public SDK archive and the separate private contract qualification archive into `.qualification/packages`.
 There is no generation command: these are authored TypeScript APIs, compiled with
@@ -105,6 +111,9 @@ portable execution, strict root/contracts compilation and the SDK-only
 runtime dependency closure.
 
 ## An independently installed contract consumer
+
+This is an internal qualification route. Public application authors use the SDK's
+`./contracts` entry and do not install this private package.
 
 This complete example is extracted from this document, strictly compiled and run
 in a fresh installation containing only the private contract qualification archive. It demonstrates

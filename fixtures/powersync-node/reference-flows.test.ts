@@ -17,6 +17,7 @@ async function saveOffline(device: ServiceDevice, noteId: string, title: string)
 await test("independent offline editors converge with one conflict and one committed lost-ACK effect", { timeout: 300_000 }, async (t) => {
   const fixture = await serviceFixture(t);
   const { pool, authority, transport } = fixture;
+  authority.loseNextAcknowledgement();
   const noteId = randomUUID();
   await pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'shared original', 1)", [noteId]);
   const a = await fixture.device("editor-a");
@@ -60,6 +61,7 @@ await test("independent offline editors converge with one conflict and one commi
 
 await test("bounded offline burst survives cold reopen and drains with no ninth owner effect", { timeout: 300_000 }, async (t) => {
   const { pool, authority, transport, device } = await serviceFixture(t);
+  authority.loseNextAcknowledgement();
   const original = Array.from({ length: 9 }, (_, index) => ({
     requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "offline burst " + String(index),
   }));

@@ -182,6 +182,7 @@ async function acceptOriginalsAndSnapshot(journey: RetentionJourney) {
   const rAdmission = admitted(await r.notes.submitDraft({ noteId: rNote, draftRevision: 1 }));
   const rSelection = { noteId: rNote, requestId: rAdmission.requestId };
   const rOriginal = await original(r.database);
+  ownerA.loseNextAcknowledgement();
   await assert.rejects(r.upload(rSelection), (error: unknown) =>
     error instanceof NotesRecoveryFailure && error.outcome.kind === "unknown"); // Actual post-commit response loss.
   assert.deepEqual(await noteRow(setup.source, rNote), [{ title: "R accepted", revision: 2 }]);

@@ -16,15 +16,15 @@ into independent note and template Hosts, then exercises native SQLite,
 PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
 replacement. See the [qualification guide](docs/integration/qualification.md)
 for actual commands, evidence and limits; source presence is not a passing run.
-The [D11 plan](docs/plans/offline-sdk-boundary-completion-plan.md) owns current
-callback, failed-opening and setup-evidence corrections. The merged
-[D10 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
+The [D12 plan](docs/plans/standalone-developer-experience-plan.md) owns the
+standalone frontend/backend walkthrough and developer/agent integration path.
+The merged [D11 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/23#issuecomment-7626396038)
 is its qualified baseline; later changes require their own exact-source evidence.
 
 The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
 by the native gates. The central bootstrap caller is pinned to an accepted
 immutable checker revision; the [qualification guide](docs/integration/qualification.md)
-and source-bound [D10 checks](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
+and source-bound [D11 checks](https://github.com/agent-teams-ai/sync-foundation/pull/23#issuecomment-7626396038)
 distinguish configuration recognition from actual execution. The 0.1.0 npm
 release is recorded separately; product adoption and subsequent releases retain
 their own gates. Fully Local products retain their independent authority.
@@ -33,11 +33,12 @@ their own gates. Fully Local products retain their independent authority.
 
 | Purpose | Document |
 | --- | --- |
+| Run the standalone Notes frontend and backend | [Canonical first-app walkthrough](docs/integration/offline-client-quickstart.md) |
 | Build or extend an SDK using the required shared route | [Universal SDK adoption](docs/integration/universal-sdk.md) |
 | Run development commands through the shared process mechanism | [node-or-bun guidance](AGENTS.md#development-process-execution) |
 | Fully Local decision and its history | [ADR-0003](docs/decisions/0003-local-authority-and-sdk-engineering.md) |
-| Connect a feature and present offline states | [Offline client quickstart](docs/integration/offline-client-quickstart.md) |
-| Durable authoring contracts and current delivery | [Client contracts](docs/integration/offline-client-contracts.md) and [delivery plan](docs/plans/offline-client-contracts-plan.md) |
+| Wire a new feature/backend and preserve ownership | [Consumer integration checklist](docs/integration/consumer-readiness.md) |
+| Understand durable authoring, visible states and recovery | [Client contracts](docs/integration/offline-client-contracts.md) |
 | Design and implementation order | [Initial implementation plan](docs/plans/initial-implementation-plan.md) |
 | First component and PowerSync implementation sequence | [First relational profile](docs/architecture/first-relational-profile.md) |
 | SDK, public exports, developer experience and multi-language tooling | [SDK design](docs/integration/sdk-design.md) |
@@ -45,7 +46,7 @@ their own gates. Fully Local products retain their independent authority.
 | Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
 | Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
 | Runnable SDK qualification, exact packed artifacts and supported scope | [Qualification guide](docs/integration/qualification.md) |
-| Standalone SDK boundary completion, no product adoption | [Current D11 plan](docs/plans/offline-sdk-boundary-completion-plan.md) and [D10 baseline](docs/plans/standalone-process-qualification-plan.md) |
+| Current standalone developer experience work | [D12 plan](docs/plans/standalone-developer-experience-plan.md) and [D11 baseline](docs/plans/offline-sdk-boundary-completion-plan.md) |
 | Agent instructions | [AGENTS](AGENTS.md) |
 
 The broader ecosystem design and engine comparison are in

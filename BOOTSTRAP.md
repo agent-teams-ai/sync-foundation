@@ -1,7 +1,8 @@
 # Sync Foundation bootstrap
 
-Status: implemented private TEST candidate; the bootstrap caller is pinned to an
-accepted immutable central checker. The owner selected this repository as the
+Status: implemented SDK with a published 0.1.0 baseline and separately qualified
+reference Hosts; the bootstrap caller is pinned to an accepted immutable central
+checker. The owner selected this repository as the
 independent synchronization library. Intended classification: organization-owned
 production library, Foundation consumer, not a governance/controller producer.
 Native tools, the adopted FMS/CMS profile and executable quality gates are
@@ -9,8 +10,11 @@ materialized. Central registration, managed Docs admission, remote required-chec
 enforcement and package release are separate claims. The
 [qualification guide](docs/integration/qualification.md) records the current
 installed SDK and bounded LMU fixture route.
-The [D10 plan](docs/plans/standalone-process-qualification-plan.md) owns current
-standalone process/package work, lifecycle exceptions and required evidence.
+The [D12 plan](docs/plans/standalone-developer-experience-plan.md) owns current
+standalone developer experience work. The [D10 plan](docs/plans/standalone-process-qualification-plan.md)
+retains process-tool adoption and lifecycle exceptions. Application authors start
+with the [canonical first-app walkthrough](docs/integration/offline-client-quickstart.md);
+this bootstrap document is the SDK maintainer's architecture/admission route.
 
 ## 1. Read the shared owners
 

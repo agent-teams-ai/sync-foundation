@@ -210,6 +210,7 @@ export async function directOwnerRecoveryJourney(config: PoolConfig, t: TestCont
     try {
       old.reader.watch(noteId, (value) => { oldEvents.push(value); });
       await eventually(async () => oldEvents.at(-1)?.kind === "available", "first direct snapshot");
+      first.loseNextAcknowledgement();
       await assert.rejects(() => ownerPost(first, "/rename", command), TypeError);
       await eventually(async () => oldEvents.some((value) =>
         value.kind === "available" && value.projection?.revision === 2), "lost ACK owner commit");
@@ -235,6 +236,7 @@ export async function directOwnerRecoveryJourney(config: PoolConfig, t: TestCont
       assert.deepEqual(outcome.receipt.original, { format: "legacy", command });
       assert.deepEqual(outcome.receipt.result, { status: "committed", acceptedRevision: 2 });
       // The fresh fixture deliberately loses its first committed response too.
+      current.loseNextAcknowledgement();
       await assert.rejects(() => ownerPost(current, "/rename", command), TypeError);
       assert.equal(await ownerPost(current, "/rename", command), "committed");
       assert.deepEqual((await pool.query(
