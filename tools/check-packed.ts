@@ -106,6 +106,22 @@ async function runDirectNoWan(fixture: string) {
   ], { cwd: fixture, report: true, timeoutMs: 180_000 });
 }
 
+async function qualifyInstalledHost(fixture: string, archiveBytes: Uint8Array) {
+  if (identity) {
+    const expected = process.env.SYNC_IDENTITY_SDK_SHA256;
+    assert.ok(expected !== undefined && /^[0-9a-f]{64}$/u.test(expected));
+    assert.equal(digest(archiveBytes), expected, "Identity consumer must use the exact qualified SDK archive");
+    await run(fixture, ["test:identity"]);
+  } else { await run(fixture, ["test"]); }
+  if (services) {
+    await run(fixture, ["test:replication"]);
+    await run(fixture, ["test:browser"]);
+  }
+  if (directNoWan) {
+    await runDirectNoWan(fixture);
+  }
+}
+
 async function installedHosts(root: string, archives: readonly Archive[],
   sdkOnlyConsumerSetup: Awaited<ReturnType<typeof sdkContractsConsumer>>) {
   const implementation = archives.find((archive) => archive.name === sdk);
@@ -181,19 +197,7 @@ async function installedHosts(root: string, archives: readonly Archive[],
   }
   await run(host, ["exec", "stack-toolchain", "doctor"]);
   await run(host, ["exec", "stack-toolchain", "compile", "--project", fixturePath + "/tsconfig.json"]);
-  if (identity) {
-    const expected = process.env.SYNC_IDENTITY_SDK_SHA256;
-    assert.ok(expected !== undefined && /^[0-9a-f]{64}$/u.test(expected));
-    assert.equal(digest(archiveBytes), expected, "Identity consumer must use the exact qualified SDK archive");
-    await run(fixture, ["test:identity"]);
-  } else { await run(fixture, ["test"]); }
-  if (services) {
-    await run(fixture, ["test:replication"]);
-    await run(fixture, ["test:browser"]);
-  }
-  if (directNoWan) {
-    await runDirectNoWan(fixture);
-  }
+  await qualifyInstalledHost(fixture, archiveBytes);
   for (const archive of archives) { assert.deepEqual(await readFile(archive.path), archive.bytes); }
   const evidence = {
     qualification: "installed-independent-hosts",

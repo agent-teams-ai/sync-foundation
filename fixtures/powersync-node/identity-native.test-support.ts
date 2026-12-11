@@ -81,11 +81,14 @@ export async function startIdentityRuntime(t: TestContext) {
   assert.equal(required("IDENTITY_DATABASE_URL"), required("IDENTITY_TEST_DATABASE_URL"));
   assert.equal(required("IDENTITY_TEST_MODE"), "true");
   const provider = launch(keycloak, join(keycloak, "bin/kc.sh"), ["start", "--optimized", "--import-realm"], "Keycloak");
-  t.after(() => provider.close());
-  await ready(issuer + "/.well-known/openid-configuration", provider.assertRunning, (value) => value.issuer === issuer);
-  const service = launch(directory, process.execPath, ["apps/server/dist/main.js"], "Identity");
-  t.after(() => service.close());
-  await ready(url + "/health/ready", service.assertRunning, (value) => value.ready === true);
+  let service: ReturnType<typeof launch> | undefined;
+  t.after(async () => {
+    try { await service?.close(); } finally { await provider.close(); }
+  });
+  await ready(issuer + "/.well-known/openid-configuration", () => { provider.assertRunning(); }, (value) => value.issuer === issuer);
+  const running = launch(directory, process.execPath, ["apps/server/dist/main.js"], "Identity");
+  service = running;
+  await ready(url + "/health/ready", () => { running.assertRunning(); }, (value) => value.ready === true);
 
   return {
     url,

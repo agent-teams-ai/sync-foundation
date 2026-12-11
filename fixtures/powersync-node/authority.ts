@@ -131,11 +131,13 @@ function commandScope(state: AuthorityHttpState, req: IncomingMessage): Authorit
 }
 
 async function credentials(state: AuthorityHttpState, scope: AuthorityCommandScope, req: IncomingMessage, res: ServerResponse) {
-  const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256", kid: "fixture-key" })
-    .setSubject(scope.actor).setAudience(state.endpoint).setIssuedAt().setExpirationTime("5m").sign(state.signingKey);
-  scope.assertAccess();
   const authorization = req.headers.authorization;
   const identity = authorization?.startsWith("Bearer ") === true ? authorization.slice(7) : "";
+  const admitted = state.sessions.require(identity);
+  const expiry = Math.floor(Math.min(Date.now() + 300_000, admitted.expiresAt) / 1000);
+  const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256", kid: "fixture-key" })
+    .setSubject(scope.actor).setAudience(state.endpoint).setIssuedAt().setExpirationTime(expiry).sign(state.signingKey);
+  scope.assertAccess();
   const current = state.sessions.require(identity);
   json(res, { endpoint: state.endpoint, token, actor: scope.actor, target: scope.targetId, expiresAt: current.expiresAt });
 }
