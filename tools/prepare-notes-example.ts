@@ -76,6 +76,7 @@ async function runtimeSources(): Promise<readonly string[]> {
 }
 
 function verifyLockedGraph(before: Record<string, unknown>, after: Record<string, unknown>, archive: Uint8Array) {
+  const optionalContextChanges: { snapshot: string; before: boolean | null; after: boolean | null }[] = [];
   for (const key of Object.keys(before).filter((name) => !["importers", "packages", "snapshots"].includes(name))) {
     assert.deepEqual(after[key], before[key], "Selected native lock policy must remain unchanged: " + key);
   }
@@ -85,8 +86,21 @@ function verifyLockedGraph(before: Record<string, unknown>, after: Record<string
     const additions = Object.keys(installed).filter((name) => name.startsWith(sdk + "@file:"));
     assert.equal(additions.length, 1, "Only the exact public SDK file edge is added");
     for (const [name, edge] of Object.entries(installed)) {
-      if (!additions.includes(name)) {
-        assert.deepEqual(edge, original[name], "Existing registry version/integrity/dependencies must not drift: " + name);
+      if (additions.includes(name)) { continue; }
+      if (section === "snapshots") {
+        // pnpm recomputes optional reachability for the smaller consumer root.
+        // Compare every actual dependency/peer edge; report this context flag
+        // separately instead of mistaking it for an artifact/version change.
+        const { optional: priorOptional, ...prior } = record(original[name]);
+        const { optional: nextOptional, ...next } = record(edge);
+        assert.ok(priorOptional === undefined || typeof priorOptional === "boolean");
+        assert.ok(nextOptional === undefined || typeof nextOptional === "boolean");
+        assert.deepEqual(next, prior, "Existing snapshot dependency/peer edges must not drift: " + name);
+        if (priorOptional !== nextOptional) {
+          optionalContextChanges.push({ snapshot: name, before: priorOptional ?? null, after: nextOptional ?? null });
+        }
+      } else {
+        assert.deepEqual(edge, original[name], "Existing registry version/integrity/metadata must not drift: " + name);
       }
     }
     if (section === "packages") {
@@ -97,6 +111,7 @@ function verifyLockedGraph(before: Record<string, unknown>, after: Record<string
     }
   }
   assert.deepEqual(Object.keys(record(after.importers)), ["."]);
+  return optionalContextChanges;
 }
 
 /** Materialize one reviewed reference application; Foundation stays in this authoring tool. */
@@ -194,12 +209,12 @@ export async function prepareNotesExample(destination: string, qualifiedArchive?
       { cwd: directory, report: true, timeoutMs: 180_000 });
     const frozenLock = await readFile(join(directory, "pnpm-lock.yaml"));
     const parsedFrozen: unknown = parse(frozenLock.toString("utf8"));
-    verifyLockedGraph(nativeLock, record(parsedFrozen), archive);
+    const optionalContextChanges = verifyLockedGraph(nativeLock, record(parsedFrozen), archive);
     const evidence = {
       qualification: "standalone-notes-example-inputs", sourceRevision, baseRevision, sourceDirty,
       profile: "single-feature-full-stream", archiveSha256: digest(archive), archiveBytes: archive.byteLength,
       sourceLockSha256: digest(originalLockBytes), installedLockSha256: digest(frozenLock),
-      inputs, patchInputs, guideSha256: digest(guide), nodeVersion: process.versions.node,
+      inputs, patchInputs, optionalContextChanges, guideSha256: digest(guide), nodeVersion: process.versions.node,
       preparationMs: Math.round(performance.now() - start),
     };
     await writeFile(join(directory, "example-manifest.json"), JSON.stringify(evidence, null, 2) + "\n");
