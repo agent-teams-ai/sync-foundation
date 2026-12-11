@@ -157,3 +157,25 @@ publication, production IAM, or arbitrary migration support. The next
 increment exposes the shared mode in the normal standalone CLI/UI and adds
 cross-platform portable SDK installation evidence without rebuilding the
 published candidate on other platforms.
+
+## Ordinary restored-owner route (D15 successor)
+
+The prior actual pg_dump/pg_restore fixture qualified bounded original identity
+and held recovery; the ordinary example previously assumed stable owner data.
+The optional recovery-only launch now selects a separately restored database
+with the same existing Target, refuses missing binding and seed identities,
+sets a persistent owner hold, and never activates the owner or returns a
+credential for the original PowerSync service. Its normal service command
+starts only PostgreSQL and stops the old scoped PowerSync service.
+The maintained browser uses the existing single-tab OPFS store and existing
+recovery composition, with explicit held-only binding for matching positive
+receipts from legacy work even when no prior bounded window exists. No missing
+metadata can establish new admission. A mismatched or unknown original remains
+held. The separate shared-tab database is not migrated by this mode.
+The standalone journey must restore an actual native custom-format archive to
+a fresh database, execute the documented CLI/UI after a prompted shell update,
+verify both a missing original and a positive lost-response receipt, retain
+newer drafts after cold reopen, and demonstrate no mutations or replication
+against the restored owner. Actual backup selection, fresh authority admission,
+replication rebootstrap, and operational data repair remain operator-owned.
+No complete recovery qualification is claimed until exact-head CI passes.

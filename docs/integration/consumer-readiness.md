@@ -56,10 +56,11 @@ or block unrelated development while an additional profile is being qualified.
 | Backend persistence | Use the owning application's accepted ORM/transaction adapter. New ordinary TypeScript/PostgreSQL persistence follows the [MikroORM standard](https://github.com/agent-teams-ai/.github/blob/196356a0f1f1d7fddcede5afcbb9d6fa4ee2c7c8/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions); the disposable reference's raw SQL is not a new product default. |
 | Changed-feature qualification | Run the same public-package route with your actual success/refusal, lost-response, offline reopen, access and cleanup boundaries. Keep domain changes, integration wiring and test scaffolding distinct in the source inventory. |
 
-The example demonstrates one Notes feature against a stable owner. Its first-app
-route does not implement bounded retention/restore admission or a multi-feature
-queue. The [contract reference](offline-client-contracts.md) describes the stronger
-qualified reference profiles without turning their feature factories into SDK exports.
+The example demonstrates one Notes feature against a stable owner by default.
+Optional shared-tab and explicitly held restore-only routes are described in the
+[quickstart](offline-client-quickstart.md). The installed mixed-owner E2E is a
+headless composition, not a mixed-feature UI. The [contract reference](offline-client-contracts.md)
+describes the stronger profiles without turning their feature factories into SDK exports.
 
 ## Intended first adoption map
 

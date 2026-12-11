@@ -45,9 +45,9 @@ async function displayOutcome(
     // Missing continuity custody does not establish a fresh scope. Only the
     // explicit held restore profile may use its independently fixed binding
     // to display a matching positive receipt.
-    const binding = custody === null ? recoveryOnlyBinding : {
+    const binding = recoveryOnlyBinding ?? (custody === null ? undefined : {
       targetId: recoveryString(custody.target_id), actorId: recoveryString(custody.actor_id),
-    };
+    });
     if (binding === undefined) { throw recoveryContractFailure(); }
     assertReceiptBinding(outcome.receipt, original, binding);
     if (outcome.receipt.result.status !== submission.state) { throw recoveryContractFailure(); }

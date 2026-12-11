@@ -108,7 +108,7 @@ export async function ownerSnapshot(config: ReferenceAppConfig, noteId: string, 
     const note = (await pool.query<{ title: string; revision: number }>(
       "SELECT title, revision FROM notes WHERE id = $1 AND owner_id = 'fixture-owner'", [noteId])).rows;
     const receipts = (await pool.query<{ request_id: string; status: string }>(
-      "SELECT request_id, status FROM command_receipts WHERE actor = 'fixture-owner' AND target_id = $1", [config.targetId])).rows;
+      "SELECT request_id, status FROM command_receipts WHERE actor = 'fixture-owner' AND target_id = $1 ORDER BY request_id", [config.targetId])).rows;
     return { note, receipts };
   } finally { await pool.end(); }
 }

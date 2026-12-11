@@ -25,18 +25,14 @@ interface RetainedEditor {
   readonly draftText: string;
 }
 
-async function onlineEditor(scenario: Scenario, context: BrowserContext, running: ReadyApp, title: string, revision: number) {
+async function onlineEditor(scenario: Scenario, context: BrowserContext, running: ReadyApp, row: { title: string; revision: number }, fresh: boolean) {
   const page = await openPage(context, running.url, scenario.errors, []);
   await page.getByLabel("Test session").fill(running.session);
-  if ((await page.locator("#connection-status").innerText()).startsWith("No ")) {
-    await press(page, "open-account");
-  } else if (await page.locator("#connect").isDisabled()) {
-    await press(page, "open-account");
-  }
+  if (fresh) { await press(page, "open-account"); }
   await press(page, "connect");
   await page.getByLabel("Note ID").fill(running.noteId);
   await press(page, "select-note");
-  await textIs(page, "server-state", title + " · revision " + String(revision));
+  await textIs(page, "server-state", row.title + " · revision " + String(row.revision));
   await textIs(page, "offline-status", "Ready to reopen offline");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   return page;
@@ -68,8 +64,8 @@ async function commitWithoutAck(context: BrowserContext, page: Page, session: st
       const response = await route.fetch({ maxRetries: 0 });
       assert.equal(response.status(), 200);
       assert.equal(await response.json(), "committed");
-      await context.setOffline(true);
       await route.abort("failed");
+      await context.setOffline(true);
       witnessed.resolve(String(body.requestId));
     } catch (error) {
       witnessed.reject(error);
@@ -96,13 +92,13 @@ async function stageEditors(scenario: Scenario, running: ReadyApp) {
   let knownId: string;
   const first = await chromium.launchPersistentContext(unknownProfile, { headless: true });
   try {
-    const page = await onlineEditor(scenario, first, running, row.title, row.revision);
+    const page = await onlineEditor(scenario, first, running, row, false);
     unknown = await queueEditor(first, page, unknownProfile);
     assert.deepEqual(await ownerSnapshot(scenario.config, running.noteId), before);
   } finally { await first.close(); }
   const second = await chromium.launchPersistentContext(knownProfile, { headless: true });
   try {
-    const page = await onlineEditor(scenario, second, running, row.title, row.revision);
+    const page = await onlineEditor(scenario, second, running, row, true);
     known = await queueEditor(second, page, knownProfile);
     knownId = await commitWithoutAck(second, page, running.session, known);
   } finally { await second.close(); }
@@ -136,6 +132,9 @@ async function reconcileEditor(scenario: Scenario, running: ReadyApp, editor: Re
   watch(context);
   try {
     const page = await openPage(context, running.url, scenario.errors, []);
+    await textIs(page, "saved-draft", editor.draftText);
+    await textIs(page, "offline-status", "Ready to reopen offline");
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await updateRecoveryShell(page);
     await textIs(page, "saved-draft", editor.draftText);
     await textIs(page, "submission-status", "Pending or awaiting confirmation · original text: " + editor.pendingTitle);
@@ -181,7 +180,8 @@ export async function standaloneRestoreJourney(scenario: Scenario) {
   const scopedDocker = (args: readonly string[]) => docker(directory, config, [...referenceComposeArgs(config), ...args.slice(1)]);
   // Pause the old replication service; the independently restored owner must
   // never imply that this service's old projection cursor is valid.
-  await scopedDocker(["compose", "stop", "powersync"]);
+  await normal(directory, "services:up", ["--recovery-only"]);
+  assert.equal((await scopedDocker(["compose", "ps", "--status", "running", "--quiet", "powersync"])).trim(), "");
   const name = "reference_restore_" + randomUUID().replaceAll("-", "");
   assert.match(name, /^reference_restore_[0-9a-f]{32}$/u);
   const admin = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:" + String(config.postgresPort) + "/fixture" });
