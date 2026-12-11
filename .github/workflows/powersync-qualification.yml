@@ -288,6 +288,8 @@ jobs:
           printf 'SYNC_DESKTOP_EXECUTABLE=%s/native/SyncNotes\n' "$root" >> "$GITHUB_ENV"
       - name: Prepare actual runtime dependencies and run packaged offline journey
         env:
+          DEBUG: "pw:browser"
+          ELECTRON_ENABLE_LOGGING: "1"
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/electron-evidence
         run: |

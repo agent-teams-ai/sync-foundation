@@ -60,7 +60,9 @@ try {
   if (!app.requestSingleInstanceLock()) { throw new Error("Desktop profile is already open"); }
   app.on("window-all-closed", () => { app.quit(); });
   await start(input);
-} catch {
-  process.stderr.write("Sync desktop startup refused or failed\n");
+} catch (failure) {
+  // This disposable Host has no bearer or credentials in its startup config.
+  const message = failure instanceof Error ? failure.message : "Unknown startup error";
+  process.stderr.write("Sync desktop startup refused or failed: " + message + "\n");
   app.exit(1);
 }
