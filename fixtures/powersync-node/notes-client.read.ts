@@ -61,8 +61,9 @@ function noteView(
 
 export async function readNote(
   database: CommonPowerSyncDatabase, version: 1 | 2, inputId: string, guard: () => NoteReason | null,
-  recovery?: NotesRecoveryFeature,
+  options: { readonly recovery?: NotesRecoveryFeature; readonly otherCommandTables?: readonly string[] } = {},
 ): Promise<NoteRead> {
+  const { recovery, otherCommandTables } = options;
   const denied = guard();
   if (denied !== null) { return { kind: "unavailable", reason: denied }; }
   if (!isNoteId(inputId)) { return { kind: "unavailable", reason: { code: "notes.invalid-input" } }; }
@@ -73,10 +74,12 @@ export async function readNote(
       draft: await readDraft(tx, noteId, version),
       submission: await readSubmission(tx, noteId),
     }));
-    const queue = await inspectNoteQueue(database, noteId, recovery !== undefined);
+    const queue = await inspectNoteQueue(database, noteId, recovery !== undefined, otherCommandTables);
     const scopeRecovery = recovery?.current() ?? null;
     const commandRecovery = scopeRecovery !== null && value.submission !== null
-      ? await noteCommandRecovery(database, noteId, value.submission, scopeRecovery, queue.pending) : null;
+      ? await noteCommandRecovery(database, noteId, value.submission, {
+        scope: scopeRecovery, recoveryOnlyBinding: recovery?.recoveryOnlyBinding,
+      }, queue.pending) : null;
     const afterRead = guard();
     return afterRead === null
       ? fenceNoteRecovery({ kind: "available", value: noteView(noteId, { ...value, scopeRecovery, commandRecovery }, queue, version) }, recovery?.current())

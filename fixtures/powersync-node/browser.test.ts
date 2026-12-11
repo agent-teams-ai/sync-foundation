@@ -14,6 +14,7 @@ import type { BrowserContext, Page } from "playwright";
 import { closeRecoveryJourney, exported, press, queueBytes } from "./browser-recovery.test-support.ts";
 import type { BrowserGlobal, QueuedCommand } from "./browser-recovery.test-support.ts";
 import { browserRetentionJourney } from "./browser-retention.test-support.ts";
+import { browserMultiTabJourney } from "./browser-multi-tab.test-support.ts";
 
 interface BrowserScenario extends BrowserResources {
   readonly pool: Pool;
@@ -462,3 +463,6 @@ await test("production Chromium app preserves offline work across process restar
 
 await test("bounded recovery Host preserves original work and explicit recovery UX without claiming restored replication",
   { timeout: 600_000 }, browserRetentionJourney);
+
+await test("two tabs share durable admission, native retry and provider lifetime",
+  { timeout: 600_000 }, browserMultiTabJourney);

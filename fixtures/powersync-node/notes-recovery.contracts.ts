@@ -176,7 +176,10 @@ export interface NotesOutcomeRecovery {
 }
 
 /** Consumed by existing NotesClient's optional explicit recovery binding. */
-export type NotesRecoveryFeature = NotesRecoveryScope & NotesOutcomeRecovery;
+export type NotesRecoveryFeature = NotesRecoveryScope & NotesOutcomeRecovery & {
+  /** Only the explicit recovery-only Host supplies this fixed receipt binding. */
+  readonly recoveryOnlyBinding?: { readonly targetId: string; readonly actorId: string };
+};
 
 export type NoteRecoveryResume =
   | { readonly kind: "completed"; readonly receipt: NoteRetainedOutcome }

@@ -81,9 +81,10 @@ export class NotesRecoveryContext {
         ? origin.beginEstablishment(this.database, this.options.binding) : null;
       const row = await this.database.getOptional<ScopeRow>("SELECT * FROM notes_recovery_scope WHERE id = 'scope'");
       if (firstOpen !== null) {
-        if (row !== null) { throw recoveryContractFailure(); }
+        if (row !== null || this.options.recoveryOnly === true) { throw recoveryContractFailure(); }
         await this.establish(firstOpen);
       } else { this.record = row === null ? null : this.parseRow(row); }
+      if (this.options.recoveryOnly === true && this.record !== null) { await this.holdContinuity(); }
     } catch (error) {
       this.failure = error instanceof NotesRecoveryFailure ? error.outcome
         : { kind: "unavailable", reason: { code: "notes.recovery-storage-unavailable" } };
@@ -131,7 +132,7 @@ export class NotesRecoveryContext {
     if (this.closed) { return { code: "notes.scope-closed" }; }
     if (this.options.access.current().kind !== "allowed") { return { code: "notes.access-expired" }; }
     if (this.fault !== null) { return this.fault; }
-    if (this.record === null || this.record.held) { return { code: "notes.continuity-unconfirmed" }; }
+    if (this.options.recoveryOnly === true || this.record === null || this.record.held) { return { code: "notes.continuity-unconfirmed" }; }
     if (evaluatedAt >= this.record.validUntil) {
       return { code: "notes.command-validity-expired", validUntil: this.record.validUntil };
     }
@@ -142,7 +143,7 @@ export class NotesRecoveryContext {
     const evaluatedAt = checkedNow(this.options.clock.now);
     const reason = this.restriction(evaluatedAt);
     const record = this.record;
-    const qualified = record !== null && !record.held && this.fault === null;
+    const qualified = this.options.recoveryOnly !== true && record !== null && !record.held && this.fault === null;
     const authority: NotesScopeRecoveryView["authority"] = qualified
       ? { kind: this.verified ? "verified-current" : "last-known", incarnation: record.incarnation, checkedAt: record.checkedAt }
       : { kind: "unconfirmed" };
@@ -260,7 +261,7 @@ export class NotesRecoveryContext {
 
   private async observeAuthority(value: Extract<NoteAuthorityRead, { kind: "available" }>, generation: number): Promise<void> {
     const previous = this.record;
-    if (previous === null || this.fault !== null) { return; }
+    if (this.options.recoveryOnly === true || previous === null || this.fault !== null) { return; }
     if (value.admission.kind === "closed" || value.incarnation !== previous.incarnation) {
       await this.holdContinuity();
       return;

@@ -9,6 +9,7 @@ export const prepareNotesRecovery: PrepareNotesRecovery = async (database, optio
   const context = new NotesRecoveryContext(database, options);
   await context.hydrate();
   return {
+    ...(options.recoveryOnly === true ? { recoveryOnlyBinding: Object.freeze({ ...options.binding }) } : {}),
     current: () => context.current(),
     subscribe: (changed) => context.subscribe(changed),
     async refreshAuthority() {

@@ -22,8 +22,8 @@ package install is not proof of offline persistence, reconnect or cleanup.
 | Command/schema and public SDK options | `notes.ts`, `notes-command.contracts.ts` |
 | Draft/admission/read/watch behavior | `notes-client.ts` and its feature-owned modules |
 | Authority and atomic effect/receipt | `authority.ts`, `authority-receipts.ts` |
-| Browser storage/scope and rendering | `browser.ts`, `browser-ui.ts` |
-| Offline shell/worker/WASM build | `browser-build.ts`, `browser.html` |
+| Browser storage/scope and rendering | `browser.ts`, `browser-store.ts`, `browser-ui.ts` |
+| Offline shell/worker/WASM build | `browser-shell.ts`, `browser-build.ts`, `browser.html` |
 
 Keep application/feature behavior separate from Host resource acquisition and
 transport adapters. Import only declared public Sync SDK entries. There is no
@@ -45,9 +45,15 @@ two table-specific uploaders are not a mixed-feature queue implementation.
 Preserve `.local` configuration, its matching PostgreSQL volume and browser
 profile/origin. Setup is idempotent; ordinary stop keeps data. Do not delete or
 regenerate these as error recovery. Sessions are local ephemeral inputs and do
-not belong in commits or evidence. The profile has no bounded retention/restore,
-production Identity or multiple-tab guarantee; missing metadata is not proof of
-fresh recovery custody.
+not belong in commits or evidence. The default profile assumes a stable owner. The optional fixed-version
+multi-tab profile shares one native FIFO and has its own local store. If an
+owner was restored from backup, follow README's explicit recovery-only route
+on a separate database bound to the original Target. It never activates
+admission or uses the old replication service. Unknown originals remain held;
+matching positive receipts may be completed through the same settlement.
+Never substitute normal startup for a restore or infer fresh custody from
+missing metadata. These are disposable demo profiles, not production Identity
+or native app packaging.
 
 ## Maintenance and upgrades
 

@@ -3,7 +3,7 @@ import { assertReceiptBinding, parseRecoveryJson, readRecoveryRow, storedRecover
 import { noteLookupFailure } from "./notes-recovery.lookup.ts";
 import { parseRecordedNoteRename, recoveryString } from "./notes-recovery.validation.ts";
 import type { NotesReader, SubmissionRecord } from "./notes-client.storage.ts";
-import type { NoteRecoveryView, NotesScopeRecoveryView, RecordedNoteRename } from "./notes-recovery.contracts.ts";
+import type { NoteRecoveryView, NotesRecoveryFeature, NotesScopeRecoveryView, RecordedNoteRename } from "./notes-recovery.contracts.ts";
 import type { NoteRead } from "./notes-client.contracts.ts";
 
 function commandDispatch(original: RecordedNoteRename, scope: NotesScopeRecoveryView,
@@ -24,9 +24,15 @@ function commandDispatch(original: RecordedNoteRename, scope: NotesScopeRecovery
   return { kind: "original-command-eligible" };
 }
 
+interface RecoveryRead {
+  readonly scope: NotesScopeRecoveryView;
+  readonly recoveryOnlyBinding: NotesRecoveryFeature["recoveryOnlyBinding"];
+}
+
 async function displayOutcome(
-  reader: NotesReader, original: RecordedNoteRename, submission: SubmissionRecord, scope: NotesScopeRecoveryView,
+  reader: NotesReader, original: RecordedNoteRename, submission: SubmissionRecord, input: RecoveryRead,
 ): Promise<NoteRecoveryView["outcome"]> {
+  const { scope, recoveryOnlyBinding } = input;
   try {
     const outcome = await storedRecoveryLookup(reader, submission.requestId) ?? { kind: "not-checked" as const };
     if (outcome.kind !== "settled") { return outcome; }
@@ -36,10 +42,14 @@ async function displayOutcome(
     }
     const custody = await reader.getOptional<{ target_id: unknown; actor_id: unknown }>(
       "SELECT target_id, actor_id FROM notes_recovery_scope WHERE id = 'scope'");
-    if (custody === null) { throw recoveryContractFailure(); }
-    assertReceiptBinding(outcome.receipt, original, {
+    // Missing continuity custody does not establish a fresh scope. Only the
+    // explicit held restore profile may use its independently fixed binding
+    // to display a matching positive receipt.
+    const binding = recoveryOnlyBinding ?? (custody === null ? undefined : {
       targetId: recoveryString(custody.target_id), actorId: recoveryString(custody.actor_id),
     });
+    if (binding === undefined) { throw recoveryContractFailure(); }
+    assertReceiptBinding(outcome.receipt, original, binding);
     if (outcome.receipt.result.status !== submission.state) { throw recoveryContractFailure(); }
     return outcome;
   } catch (error) { return noteLookupFailure(error); }
@@ -48,8 +58,9 @@ async function displayOutcome(
 /** Recovery facts are derived from the existing receipt/admission custody. */
 export async function noteCommandRecovery(
   reader: NotesReader, noteId: string, submission: SubmissionRecord,
-  scope: NotesScopeRecoveryView, pending: boolean,
+  input: RecoveryRead, pending: boolean,
 ): Promise<NoteRecoveryView> {
+  const { scope } = input;
   const row = await readRecoveryRow(reader, submission.requestId);
   const original: RecordedNoteRename = row !== null && row.recovery_command !== null
     ? parseRecordedNoteRename(parseRecoveryJson(row.recovery_command))
@@ -59,7 +70,7 @@ export async function noteCommandRecovery(
       original.command.title !== submission.title || original.command.expectedRevision !== submission.expectedRevision) {
     throw recoveryContractFailure();
   }
-  const outcome = await displayOutcome(reader, original, submission, scope);
+  const outcome = await displayOutcome(reader, original, submission, input);
   const dispatch = commandDispatch(original, scope, outcome);
   return {
     requestId: submission.requestId,

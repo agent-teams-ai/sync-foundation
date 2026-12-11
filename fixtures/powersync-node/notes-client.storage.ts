@@ -90,15 +90,17 @@ export async function readAdmission(
   return row.id;
 }
 
-export async function inspectNoteQueue(database: CommonPowerSyncDatabase, noteId: string, recovery = false) {
+export async function inspectNoteQueue(database: CommonPowerSyncDatabase, noteId: string, recovery = false,
+  otherCommandTables: readonly string[] = []) {
   const stats = await database.getUploadQueueStats();
   const batch = await database.getCrudBatch(maximumPendingCommands);
   let reason: NoteReason | null = null;
   const first = batch?.crud[0];
   if (first !== undefined) {
-    if (first.table !== "command_intents" || first.op !== UpdateType.PUT || first.opData === undefined) {
+    if ((first.table !== "command_intents" && !otherCommandTables.includes(first.table)) ||
+        first.op !== UpdateType.PUT || first.opData === undefined) {
       reason = { code: "notes.invalid-input" };
-    } else {
+    } else if (first.table === "command_intents") {
       const storedVersion: unknown = first.opData.schema_version;
       if (storedVersion !== undefined && storedVersion !== null && storedVersion !== commandSchemaVersion &&
           !(recovery && storedVersion === 2)) {

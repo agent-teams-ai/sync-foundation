@@ -56,6 +56,8 @@ export interface NotesRecoveryPreparationOptions {
   readonly clock: NotesRecoveryClock;
   /** Omission always uses existing custody; missing/corrupt existing data is held. */
   readonly storeOrigin?: NotesRecoveryStoreOrigin;
+  /** Explicit operator restore view: cannot establish/renew admission. */
+  readonly recoveryOnly?: true;
 }
 
 /** Immutable selection/guard captured for one owned native upload pass. */
@@ -66,6 +68,7 @@ export interface NotesRecoveryUploadPass {
 }
 
 export interface PreparedNotesRecovery extends NotesRecoveryScope, NotesOutcomeRecovery {
+  readonly recoveryOnlyBinding?: NotesRecoveryBinding;
   readonly refreshAuthority: () => Promise<NoteAuthorityRead>;
   readonly uploadOptions: (
     pass: NotesRecoveryUploadPass,

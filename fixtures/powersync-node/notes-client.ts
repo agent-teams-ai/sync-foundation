@@ -18,9 +18,18 @@ function unavailableLookup(reason: NoteReason): Extract<NoteOutcomeLookup, { rea
 export function createNotesClient(
   database: CommonPowerSyncDatabase,
   access: NotesAccess,
-  options: { readonly version?: 1 | 2; readonly recovery?: NotesRecoveryFeature } = {},
+  options: {
+    readonly version?: 1 | 2;
+    readonly recovery?: NotesRecoveryFeature;
+    /** Host may serialize admission across native handles to the same FIFO. */
+    readonly serializeAdmission?: (work: () => Promise<DraftAdmission>) => Promise<DraftAdmission>;
+    /** Other feature-owned routes admitted by this same fixed Host. */
+    readonly otherCommandTables?: readonly string[];
+  } = {},
 ): NotesClient {
   const version = options.version ?? 2;
+  const otherCommandTables = Object.freeze([...(options.otherCommandTables ?? [])]);
+  const serializeAdmission = options.serializeAdmission ?? ((work: () => Promise<DraftAdmission>) => work());
   let closed = false;
   let closing: Promise<void> | null = null;
   const writes = new Set<Promise<unknown>>();
@@ -51,7 +60,7 @@ export function createNotesClient(
       },
       unavailableLookup,
     ),
-    read: (inputId) => readNote(database, version, inputId, guard, options.recovery),
+    read: (inputId) => readNote(database, version, inputId, guard, { ...options, otherCommandTables }),
     watch(noteId, changed) {
       if (closed || !isNoteId(noteId)) {
         changed({ kind: "unavailable", reason: guard() ?? { code: "notes.invalid-input" } });
@@ -71,21 +80,21 @@ export function createNotesClient(
       if (!isNoteId(input.noteId) || !isRevision(input.draftRevision)) {
         return { kind: "refused", reason: { code: "notes.invalid-input" } };
       }
-      return write(() => admitNoteDraft(database, {
-        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision,
+      return write(() => serializeAdmission(() => admitNoteDraft(database, {
+        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision, otherCommandTables,
         ...(options.recovery === undefined ? {} : { recovery: options.recovery }),
-      }, guard), (reason): DraftAdmission => ({ kind: "refused", reason }));
+      }, guard)), (reason): DraftAdmission => ({ kind: "refused", reason }));
     },
     async resolveConflict(input): Promise<DraftAdmission> {
       if (!isNoteId(input.noteId) || !isNoteId(input.requestId) ||
           !isRevision(input.draftRevision) || !isRevision(input.observedRevision)) {
         return { kind: "refused", reason: { code: "notes.invalid-input" } };
       }
-      return write(() => admitNoteDraft(database, {
-        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision,
+      return write(() => serializeAdmission(() => admitNoteDraft(database, {
+        version, noteId: input.noteId.toLowerCase(), draftRevision: input.draftRevision, otherCommandTables,
         resolution: { requestId: input.requestId.toLowerCase(), observedRevision: input.observedRevision },
         ...(options.recovery === undefined ? {} : { recovery: options.recovery }),
-      }, guard), (reason): DraftAdmission => ({ kind: "refused", reason }));
+      }, guard)), (reason): DraftAdmission => ({ kind: "refused", reason }));
     },
     exportDraft: (inputId) => exportNoteDraft(database, version, inputId, guard),
     close() {

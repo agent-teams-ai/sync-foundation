@@ -4,16 +4,20 @@ import type { PowerSyncUploadOptions } from "@agent-teams/sync-foundation/powers
 import { validTemplateIdentity, validTemplateName } from "./templates-model.ts";
 import type { CreateTemplate, TemplateReceipt } from "./templates-model.ts";
 
-export const templateSchema = new Schema({
-  template_intents: Table.createInsertOnly({ template_id: column.text, label: column.text }),
-  template_drafts: Table.createLocalOnly({ label: column.text, revision: column.integer }),
-  template_receipts: Table.createLocalOnly({
-    draft_revision: column.integer,
-    template_id: column.text,
-    label: column.text,
-    status: column.text,
-  }),
-});
+export function createTemplateTables() {
+  return {
+    template_intents: Table.createInsertOnly({ template_id: column.text, label: column.text }),
+    template_drafts: Table.createLocalOnly({ label: column.text, revision: column.integer }),
+    template_receipts: Table.createLocalOnly({
+      draft_revision: column.integer,
+      template_id: column.text,
+      label: column.text,
+      status: column.text,
+    }),
+  };
+}
+
+export const templateSchema = new Schema(createTemplateTables());
 
 function validatedReceipt(value: unknown): TemplateReceipt {
   if (value !== "created" && value !== "denied") {
