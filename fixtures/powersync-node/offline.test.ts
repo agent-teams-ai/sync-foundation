@@ -41,6 +41,9 @@ await test("native queue survives SIGKILL after durable enqueue without orderly 
   const filename = join(root, "device.db");
   const requestId = randomUUID();
   const noteId = randomUUID();
+  // This test owns the IPC durable-enqueue handshake and intentional SIGKILL
+  // witness. node-or-bun's finite process contract has no IPC/crash control;
+  // the observed exit and forced cleanup remain with this specialized owner.
   const child = fork(fileURLToPath(new URL("./crash-writer.ts", import.meta.url)), [filename, requestId, noteId], {
     signal: context.signal,
     killSignal: "SIGKILL",

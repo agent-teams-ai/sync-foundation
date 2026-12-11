@@ -15,3 +15,4 @@ assert.ok(typeof manifest === "object" && manifest !== null);
 for (const dependencyKind of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
   assert.ok(!Object.hasOwn(manifest, dependencyKind), "contract artifact must have no dependency declarations");
 }
+assert.throws(() => import.meta.resolve("node-or-bun"), { code: "ERR_MODULE_NOT_FOUND" });

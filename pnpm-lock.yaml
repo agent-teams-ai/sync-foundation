@@ -43,6 +43,9 @@ importers:
       eslint:
         specifier: 10.3.0
         version: 10.3.0(jiti@2.7.0)
+      node-or-bun:
+        specifier: 0.3.0
+        version: 0.3.0
       stack-toolchain:
         specifier: 0.4.0
         version: 0.4.0(eslint@10.3.0(jiti@2.7.0))
@@ -101,6 +104,9 @@ importers:
       live-module-updates:
         specifier: https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz
         version: https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz(@get-modular/resources@0.2.2)
+      node-or-bun:
+        specifier: 0.3.0
+        version: 0.3.0
       playwright:
         specifier: 1.65.1
         version: 1.65.1
@@ -2983,6 +2989,10 @@ packages:
 
   node-or-bun@0.2.5:
     resolution: {integrity: sha512-oPk7oyOqj+5TUPVsmq9cpCBNobD/DEFiKHdhXyt9n0Ncr0cFcrQEO56dro8yK+DREog7mk4FULojIi8joTWp7w==}
+    engines: {bun: '>=1.4.3', node: ^24.18.0 || ^26.0.0}
+
+  node-or-bun@0.3.0:
+    resolution: {integrity: sha512-S+HwdxiTCU2dgWsaMcR4OrJHch13POOW0i0rVYA31UqquNKN7YUoO6HMK1JLPQP9W77bMkLnEPy1ffv+1L9EAw==}
     engines: {bun: '>=1.4.3', node: ^24.18.0 || ^26.0.0}
 
   node-releases@2.0.66:
@@ -6230,6 +6240,8 @@ snapshots:
       whatwg-url: 5.0.0
 
   node-or-bun@0.2.5: {}
+
+  node-or-bun@0.3.0: {}
 
   node-releases@2.0.66: {}
 

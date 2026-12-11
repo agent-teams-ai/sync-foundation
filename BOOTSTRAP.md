@@ -9,6 +9,8 @@ materialized. Central registration, managed Docs admission, remote required-chec
 enforcement and package release are separate claims. The
 [qualification guide](docs/integration/qualification.md) records the current
 installed SDK and bounded LMU fixture route.
+The [D10 plan](docs/plans/standalone-process-qualification-plan.md) owns current
+standalone process/package work, lifecycle exceptions and required evidence.
 
 ## 1. Read the shared owners
 
@@ -57,11 +59,11 @@ the public observation dashboard.
   downgrade.
 - Use the latest qualified compatible PostgreSQL/source driver and PowerSync
   Open Edition for the fixture, after exact compatibility/license verification.
-  If a fixture uses Drizzle, follow the catalog's selected 1.0 RC channel
-  (RC.6 was observed in #474, not a local pin or tested dependency here).
-  Refresh the newest RC and qualify it under the real strict compiler,
-  migrations and transactions. No Drizzle dependency in portable core;
-  direct pg is a documented owner contingency if appropriate.
+  New TypeScript/PostgreSQL application persistence follows the current
+  [MikroORM rule and scoped exceptions](https://github.com/agent-teams-ai/.github/blob/main/docs/backend-stack.md#orm-first-persistence-and-direct-driver-exceptions).
+  Sync's portable library owns no application database. Its existing disposable
+  SQL/driver fixtures retain their admitted SDK/storage qualification scope;
+  this guidance does not assign a fixture migration or add an ORM to the SDK.
 - Reuse GM's public compatible package family and actual CMS pin; LMU/EF
   private TEST artifact and stable production admission are separate.
   Inspect published competitive-plugin owner handoffs (Research #31) and

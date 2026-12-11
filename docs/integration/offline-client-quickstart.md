@@ -6,23 +6,30 @@ reference consumers. They establish foundation behavior; actual product adoption
 and public publication have their own gates. Read the
 [contracts](offline-client-contracts.md) and [current qualification record](qualification.md)
 alongside the compiled sources below.
-Use the [Universal SDK installation guide](universal-sdk.md#install-the-private-implementation-in-a-fresh-project)
-for the two exact private archives and the required native contract override.
+Use the [Universal SDK installation guide](universal-sdk.md#install-the-qualified-sdk-archive-in-a-fresh-project)
+to install the exact qualified SDK archive. No private contract package or
+contract override is required.
 
 ## 1. Choose the smallest public surface
 
 | Entry | Use it for | Source exercised by qualification |
 | --- | --- | --- |
-| `@agent-teams/sync-contracts` | Independently installed `CommandUpload` / `PendingUpload` ports, without implementation or optional engines | [Literal contract-only guide consumer](universal-sdk.md#an-independently-installed-contract-consumer) |
+| `@agent-teams/sync-foundation/contracts` | Public type-only `CommandUpload` / `PendingUpload` ports from the SDK archive, without loading implementation or optional engines | [SDK-only installed consumer](../../tools/check-packed.ts) |
 | `@agent-teams/sync-foundation` | Portable `CommandUpload` / `PendingUpload` ports and `settleUpload`, without engine or Host ownership | [Portable settlement tests](../../packages/sync-foundation/tests/features/command-upload/settlement.test.ts) |
 | `@agent-teams/sync-foundation/powersync` | `createPowerSyncUploader` or `createPowerSyncConnector` over the Host's native PowerSync database | [Notes connector](../../fixtures/powersync-node/notes.ts), [Template journeys](../../fixtures/powersync-node/template.test.ts) |
 | `@agent-teams/sync-foundation/get-modular` | Optional typed `createPowerSyncGroup` and `PowerSyncConnectorContract` at an existing GM composition seam | [Template group](../../fixtures/powersync-node/templates-sync.ts) and its missing/incompatible-provider E2E |
 
+The separate `@agent-teams/sync-contracts` workspace package is private. Its
+[contract-only guide consumer](universal-sdk.md#an-independently-installed-contract-consumer)
+qualifies the internal archive without the implementation; it is not a public
+npm coordinate or a required dependency of the SDK consumer.
+
 The portable entry supplies settlement order, not a database, retry queue or
 network requirement. Fully Local ownership remains possible. Use the exact
-reviewed private archives and frozen consumer lock through the
-[installed-artifact route](../../tools/check-packed.ts); public npm release is
-still [#2](https://github.com/agent-teams-ai/sync-foundation/issues/2).
+qualified 0.2.0 SDK archive and frozen consumer lock through the
+[installed-artifact route](../../tools/check-packed.ts). Its npm publication is
+tracked in [#2](https://github.com/agent-teams-ai/sync-foundation/issues/2);
+the published 0.1.0 artifact predates the `./contracts` entry.
 Do not substitute a mutable branch or a guessed published package version.
 
 The reference implementation includes domain SQL, durable authoring, access,
@@ -203,6 +210,8 @@ then `pnpm install --frozen-lockfile` and `pnpm check`. The service/browser
 portion needs the isolated service prerequisites in [qualification](qualification.md).
 Its exact packed-artifact checks, real browser process restart and v1/v2 build
 evidence establish the supported tuple. This guide alone is not an executed PASS.
+The [D10 plan](../plans/standalone-process-qualification-plan.md) tracks current
+standalone process/package work and its implementation and review evidence.
 
 ## 8. Product adoption remains concrete work
 

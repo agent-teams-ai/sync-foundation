@@ -177,7 +177,8 @@
           "@journeyapps/wa-sqlite",
           "vite-plugin-pwa",
           "workbox-window",
-          "@agent-teams/sync-contracts"
+          "@agent-teams/sync-contracts",
+          "node-or-bun"
         ],
         "builtins": [
           "node:assert/strict",
@@ -211,17 +212,18 @@
           "@agent-teams/feature-module-standard",
           "@agent-teams/release-checks",
           "@get-modular/conformance",
-          "yaml"
+          "yaml",
+          "node-or-bun"
         ],
         "builtins": [
           "node:assert/strict",
           "node:fs/promises",
           "node:path",
           "node:os",
-          "node:child_process",
           "node:process",
           "node:crypto",
-          "node:url"
+          "node:url",
+          "node:test"
         ],
         "runtimeReferences": []
       }

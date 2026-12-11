@@ -30,6 +30,7 @@ their own gates. Fully Local products retain their independent authority.
 | Purpose | Document |
 | --- | --- |
 | Build or extend an SDK using the required shared route | [Universal SDK adoption](docs/integration/universal-sdk.md) |
+| Run development commands through the shared process mechanism | [node-or-bun guidance](AGENTS.md#development-process-execution) |
 | Fully Local decision and its history | [ADR-0003](docs/decisions/0003-local-authority-and-sdk-engineering.md) |
 | Connect a feature and present offline states | [Offline client quickstart](docs/integration/offline-client-quickstart.md) |
 | Durable authoring contracts and current delivery | [Client contracts](docs/integration/offline-client-contracts.md) and [delivery plan](docs/plans/offline-client-contracts-plan.md) |
@@ -40,7 +41,7 @@ their own gates. Fully Local products retain their independent authority.
 | Repository admission, FMS/CMS, shared tooling, LMU | [BOOTSTRAP](BOOTSTRAP.md) |
 | Architecture readiness and future library adoption | [Consumer readiness](docs/integration/consumer-readiness.md) |
 | Runnable SDK qualification, exact packed artifacts and supported scope | [Qualification guide](docs/integration/qualification.md) |
-| Standalone SDK completion, no product adoption | [D9 plan](docs/plans/standalone-sdk-completion-plan.md) |
+| Standalone SDK completion and process qualification, no product adoption | [Current D10 plan](docs/plans/standalone-process-qualification-plan.md) and [D9 baseline](docs/plans/standalone-sdk-completion-plan.md) |
 | Agent instructions | [AGENTS](AGENTS.md) |
 
 The broader ecosystem design and engine comparison are in
