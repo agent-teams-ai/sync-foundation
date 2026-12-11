@@ -8,6 +8,7 @@ import { buildBrowserReference } from "./browser-build.ts";
 import { initializeReferenceApp, readReferenceAppConfig, referenceComposeArgs, referenceServiceEnvironment } from "./reference-app.config.ts";
 import type { ReferenceAppConfig } from "./reference-app.config.ts";
 import { startReferenceApp } from "./reference-app.ts";
+import type { ReferenceAppProfile } from "./reference-app.ts";
 
 const directory = import.meta.dirname;
 const processes = createProcessExecutor(createNodeProcessAdapter());
@@ -65,7 +66,7 @@ async function services(config: ReferenceAppConfig, up: boolean) {
   }
 }
 
-async function start(config: ReferenceAppConfig) {
+async function start(config: ReferenceAppConfig, profile: ReferenceAppProfile) {
   const path = join(directory, ".local", "run.json");
   const runId = randomUUID();
   const stopped = Promise.withResolvers<void>();
@@ -87,7 +88,7 @@ async function start(config: ReferenceAppConfig) {
     }
     acquired = true;
     app = await startReferenceApp({
-      assetsDirectory: join(directory, "dist"), targetId: config.targetId,
+      assetsDirectory: join(directory, "dist"), targetId: config.targetId, profile,
       databaseUrl: "postgresql://fixture:fixture@127.0.0.1:" + String(config.postgresPort) + "/fixture",
       powersyncEndpoint: "http://127.0.0.1:" + String(config.powersyncPort),
       signingKey: Buffer.from(config.signingKey, "base64url"), port: config.port,
@@ -125,16 +126,18 @@ async function main() {
     process.stdout.write("Prepared " + config.projectName + "; app port " + String(config.port) + ". Target and keys are retained locally.\n");
     return;
   }
-  if (args.length !== 0) { throw new Error("Only init accepts configuration flags"); }
+  const shared = (action === "build" || action === "start") && args.length === 1 && args[0] === "--multi-tab";
+  if (args.length !== 0 && !shared) { throw new Error("Only init accepts configuration flags; build/start accept --multi-tab"); }
+  const profile: ReferenceAppProfile = shared ? "multi-tab" : "legacy";
   const config = await readReferenceAppConfig(directory);
   switch (action) {
     case "build":
-      await buildBrowserReference(join(directory, "dist"), 2, { profile: "legacy", targetId: config.targetId, diagnostics: false });
+      await buildBrowserReference(join(directory, "dist"), 2, { profile, targetId: config.targetId, diagnostics: false });
       process.stdout.write("Built the offline app, worker and WASM for the configured Target.\n");
       return;
     case "services:up": await services(config, true); return;
     case "services:down": await services(config, false); return;
-    case "start": await start(config); return;
+    case "start": await start(config, profile); return;
     default: throw new Error("Use init, build, services:up, start or services:down");
   }
 }

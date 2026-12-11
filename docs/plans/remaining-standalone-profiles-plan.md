@@ -146,3 +146,14 @@ a concrete compatible evolution/older-reader refusal, not a guarantee for
 arbitrary application data transformations. Existing actual PG backup restore
 and bounded recovery remain mandatory; the ordinary D12 stable-owner app
 does not infer continuity from backup contents alone.
+
+## Installed qualification checkpoint at 1d77c9b
+
+[Exact CI](https://github.com/agent-teams-ai/sync-foundation/actions/runs/48856584730)
+completed successfully for installed mixed feature-owned admission, real
+v1/v2/v1/v2 native saved-schema rollback, and the shared Chromium writer
+lifetime. The separate no-WAN lane also passed. This does not establish npm
+publication, production IAM, or arbitrary migration support. The next
+increment exposes the shared mode in the normal standalone CLI/UI and adds
+cross-platform portable SDK installation evidence without rebuilding the
+published candidate on other platforms.

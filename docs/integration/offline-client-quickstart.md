@@ -16,8 +16,8 @@ record. The historical D11 baseline does not contain D12's export command.
 The example provides a browser UI, durable local drafts and a PowerSync queue,
 a PostgreSQL command/receipt owner and a local HTTP authority. Its profile is
 ordinary full-stream delivery against a stable owner. It does not implement
-bounded receipt retention, database-restore continuity, production Identity,
-multiple-tab writers or a mixed-feature queue. The stronger
+bounded receipt retention, database-restore continuity, production Identity
+or a mixed-feature UI. An explicit shared-tab profile is described below. The stronger
 [retention/recovery reference](offline-client-contracts.md#advanced-reference-original-outcome-recovery)
 remains separate.
 
@@ -182,6 +182,30 @@ ordinary-entrypoint qualification together. Exported source/README are derived
 artifacts; do not maintain a second copy in the repository. Consumer agents start
 with the exported `AGENTS.md`, which maps these same owners and local commands.
 
+### Optional shared-tab profile
+
+Close all open views and stop the foreground application before changing its
+build profile. To run two same-origin Chromium tabs against one persistent
+client store, use the same setup and services commands, but replace build and
+start with:
+
+```sh
+pnpm build --multi-tab
+pnpm start --multi-tab
+```
+
+Start refuses a build made for another Target or profile. Both tabs must use
+the same browser profile, origin, Target and demo actor; each connecting tab
+needs the current session. SharedWorker and Web Locks are required. The two
+views share the saved draft and native upload queue; a stale draft save is
+refused. Closing one tab does not delete the queue. Explicit pause or credential
+refresh can pause the shared connection. The shared profile has a separate
+local database from the default single-tab profile: no implicit import or
+discard of earlier work. Do not run different build profiles or schema
+versions concurrently. This is a cooperative demo access profile, not
+production multi-user Identity. See the exact installed browser and normal
+CLI/UI journeys before claiming support.
+
 For upgrades, review the exact SDK version/archive, public API, optional peers,
 lock change and app-owned saved-schema/receipt compatibility. Keep an existing
 draft/queue/owner store through the changed-feature journey; a clean database
@@ -192,11 +216,11 @@ product remain separate actions.
 ## 7. Supported scope and evidence
 
 The supported first-app tuple is the exact Node, Linux service and Chromium
-profile recorded by qualification. Other operating systems, mobile, multi-tab,
-additional features sharing one queue and arbitrary saved-schema migrations
-require their own evidence. The current adapter accepts one allowlisted table
-and one insert per transaction; adding a second table-specific uploader is not
-multi-feature composition.
+profile recorded by qualification. Other operating systems, mobile,
+mixed-feature UI and arbitrary saved-schema migrations require their own
+evidence. The routed connector qualifies a single FIFO across explicitly
+allowlisted feature owners, with one insert per transaction. A second
+independent uploader is not multi-feature composition.
 
 Notes bounds live drafts and native pending commands to eight each, with
 256-UTF-16-unit titles. Retained settled admission/receipt history is not bounded

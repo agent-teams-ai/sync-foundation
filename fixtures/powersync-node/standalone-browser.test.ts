@@ -32,8 +32,8 @@ function record(value: unknown): Record<string, unknown> {
 }
 function digest(value: Uint8Array | string): string { return createHash("sha256").update(value).digest("hex"); }
 
-async function normal(directory: string, action: string) {
-  const result = await processes.run({ command: process.execPath, args: ["reference-app.cli.ts", action],
+async function normal(directory: string, action: string, args: readonly string[] = []) {
+  const result = await processes.run({ command: process.execPath, args: ["reference-app.cli.ts", action, ...args],
     cwd: directory, timeoutMs: 480_000, strictUtf8: true });
   if (result.exitCode !== 0 || result.signal !== null) {
     process.stdout.write(result.stdout); process.stderr.write(result.stderr);
@@ -43,10 +43,10 @@ async function normal(directory: string, action: string) {
   return result;
 }
 
-function launch(directory: string): RunningApp {
+function launch(directory: string, args: readonly string[] = []): RunningApp {
   const cancellation = new AbortController();
   const observation: RunningApp["observation"] = { outcome: undefined };
-  const completed = processes.run({ command: process.execPath, args: ["reference-app.cli.ts", "start"],
+  const completed = processes.run({ command: process.execPath, args: ["reference-app.cli.ts", "start", ...args],
     cwd: directory, timeoutMs: 240_000, strictUtf8: true, signal: cancellation.signal,
   }).then((value): AppOutcome => {
     observation.outcome = { status: "fulfilled", value };
@@ -167,6 +167,68 @@ async function mismatchRefused(directory: string, original: Uint8Array) {
       "Reference configuration/build restoration failed", { cause: cleanupFailure });
   }
   if (failed !== undefined) { throw failed.error; }
+}
+
+async function sharedJourney(directory: string, config: ReferenceAppConfig, profile: string, originalTitle: string, errors: string[]) {
+  await normal(directory, "build", ["--multi-tab"]);
+  const wrong = await processes.run({ command: process.execPath, args: ["reference-app.cli.ts", "start"],
+    cwd: directory, timeoutMs: 30_000, strictUtf8: true });
+  assert.notEqual(wrong.exitCode, 0);
+  assert.match(wrong.stderr, /exact Target and profile/u);
+  await assert.rejects(readFile(join(directory, ".local/run.json")), { code: "ENOENT" });
+  const app = launch(directory, ["--multi-tab"]);
+  let context: BrowserContext | undefined;
+  try {
+    const running = await ready(directory, app);
+    const commands: string[] = [];
+    context = await chromium.launchPersistentContext(join(profile, "shared"), { headless: true });
+    const first = await openPage(context, running.url, errors, commands);
+    await first.getByLabel("Test session").fill(running.session);
+    await press(first, "open-account");
+    await press(first, "connect");
+    await first.getByLabel("Note ID").fill(running.noteId);
+    await press(first, "select-note");
+    await textIs(first, "server-state", originalTitle + " · revision 2");
+    await textIs(first, "offline-status", "Ready to reopen offline");
+    await first.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const second = await context.newPage();
+    second.on("pageerror", (failure) => { errors.push(failure.message); });
+    await second.goto(running.url);
+    await textIs(second, "server-state", originalTitle + " · revision 2");
+    assert.equal(await second.evaluate(() => "syncFixture" in globalThis), false);
+    await second.getByLabel("Test session").fill(running.session);
+    await press(second, "connect");
+    await press(first, "disconnect");
+    await context.setOffline(true);
+    const title = "Shared standalone offline draft " + randomUUID();
+    await first.getByLabel("Title", { exact: true }).fill(title);
+    await press(first, "save-draft");
+    await press(first, "send-draft");
+    await textIs(second, "saved-draft", title + " · draft 1");
+    await textIs(second, "submission-status", "Pending or awaiting confirmation · original text: " + title);
+    assert.equal((await ownerSnapshot(config, running.noteId)).receipts.length, 1);
+    await first.close();
+    await context.close();
+    context = await chromium.launchPersistentContext(join(profile, "shared"), { headless: true, offline: true });
+    const reopened = await openPage(context, running.url, errors, commands);
+    await textIs(reopened, "saved-draft", title + " · draft 1");
+    await textIs(reopened, "submission-status", "Pending or awaiting confirmation · original text: " + title);
+    await context.setOffline(false);
+    await reopened.getByLabel("Test session").fill(running.session);
+    await press(reopened, "connect");
+    await textIs(reopened, "server-state", title + " · revision 3");
+    await textIs(reopened, "submission-status", "Accepted and observed · original text: " + title);
+    const accepted = await ownerSnapshot(config, running.noteId);
+    assert.deepEqual(accepted.note, [{ title, revision: 3 }]);
+    assert.equal(accepted.receipts.length, 2);
+    assert.ok(commands.length > 0);
+    assert.equal(new Set(commands).size, 1);
+    return { pages: 2, profileMismatchRefused: true, coldOfflineReopen: true,
+      sharedDraftAndSubmissionObserved: true, ownerEffects: 1, terminalReceipts: 1 };
+  } finally {
+    try { await context?.close(); }
+    finally { await stop(directory, app); }
+  }
 }
 
 await test("documented standalone app preserves offline work and server data through ordinary lifecycle", { timeout: 540_000 }, async (t) => {
@@ -293,6 +355,7 @@ await test("documented standalone app preserves offline work and server data thr
   await textIs(page, "server-state", title + " · revision 2");
   await context.close(); context = undefined;
   await stop(directory, restarted, current.url);
+  const shared = await sharedJourney(directory, config, profile, title, pageErrors);
   await normal(directory, "services:down");
   assert.equal((await docker(directory, config, ["ps", "--all", "--quiet", "--filter", "label=com.docker.compose.project=" + config.projectName])).trim(), "");
   assert.deepEqual(pageErrors, []);
@@ -305,6 +368,7 @@ await test("documented standalone app preserves offline work and server data thr
     setupPreservedConfiguration: true, secondStartRefused: true, mismatchedBuildTargetRefused: true,
     existingDatabaseTargetMismatchRefused: true,
     privateBrowserDiagnostics: false, coldOfflineProcessRestarts: 1, commandSha256: digest(command),
+    sharedBrowser: shared,
     ownerEffects: 1, terminalReceipts: 1, servicesRestartPreservedData: true, seedPreservedEdits: true,
     foregroundStops: apps.length, stopOutcome: "cancelled; observed native exit 0; cleanup marker; removed readiness; closed HTTP port",
     ordinaryServiceStopRemovedVolumes: false, ordinaryServiceStopRemovedContainers: true,

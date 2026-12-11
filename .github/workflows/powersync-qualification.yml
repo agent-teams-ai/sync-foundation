@@ -163,6 +163,75 @@ jobs:
             docker compose logs --tail=150
             docker compose down -v
           fi
+  portable-desktop:
+    needs: [native-sync]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31be5020
+        with:
+          node-version: "26.11.1"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sync-foundation-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/qualified
+      - name: Install and execute the exact archive on a native desktop OS
+        shell: bash
+        env:
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const qualified = join(process.env.RUNNER_TEMP, 'qualified');
+          const consumer = join(process.env.RUNNER_TEMP, 'portable-consumer');
+          const evidence = JSON.parse(readFileSync(join(qualified, 'installed-hosts.json'), 'utf8'));
+          assert.equal(evidence.sourceRevision, process.env.SYNC_QUALIFICATION_SOURCE_SHA);
+          assert.equal(evidence.serviceAndChromium, true);
+          const archive = join(qualified, 'sync-foundation.tgz');
+          const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
+          assert.equal(digest, evidence.archiveSha256);
+          mkdirSync(consumer);
+          copyFileSync(archive, join(consumer, 'sync-foundation.tgz'));
+          copyFileSync('fixtures/powersync-node/portable-consumer.ts', join(consumer, 'portable-consumer.ts'));
+          writeFileSync(join(consumer, 'package.json'), JSON.stringify({name: 'sync-portable-desktop', private: true, type: 'module', version: '1.0.0'}));
+          NODE
+          cd "$RUNNER_TEMP/portable-consumer"
+          npm install ./sync-foundation.tgz --omit=peer --ignore-scripts --save-exact --no-audit --no-fund
+          cp package-lock.json original-lock.json
+          npm ci --offline --omit=peer --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          assert.deepEqual(readFileSync('package-lock.json'), readFileSync('original-lock.json'));
+          NODE
+          node portable-consumer.ts
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const evidence = {qualification: 'installed-portable-desktop', sourceRevision: process.env.SYNC_QUALIFICATION_SOURCE_SHA,
+            platform: process.platform, arch: process.arch, nodeVersion: process.versions.node,
+            archiveSha256: createHash('sha256').update(readFileSync('sync-foundation.tgz')).digest('hex'),
+            frozenOfflineInstall: true, nativeSqliteReopen: true, optionalImportsAbsent: true};
+          writeFileSync('desktop-evidence.json', JSON.stringify(evidence, null, 2) + '\n');
+          console.log(JSON.stringify(evidence));
+          NODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sync-portable-desktop-${{ matrix.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/portable-consumer/desktop-evidence.json
+          if-no-files-found: error
   publish:
     if: vars.SYNC_NPM_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ubuntu-24.04

@@ -4,6 +4,8 @@ import { Pool } from "pg";
 import { startAuthority } from "./authority.ts";
 import { serveBrowserReference } from "./browser-build.ts";
 
+export type ReferenceAppProfile = "legacy" | "multi-tab";
+
 /** This ordinary disposable app owns its pool and servers, never the SDK. */
 export interface ReferenceAppOptions {
   readonly databaseUrl: string;
@@ -12,6 +14,7 @@ export interface ReferenceAppOptions {
   readonly targetId: string;
   readonly assetsDirectory: string;
   readonly port?: number;
+  readonly profile?: ReferenceAppProfile;
 }
 
 export interface ReferenceApp {
@@ -34,9 +37,9 @@ async function checkConfiguration(options: ReferenceAppOptions) {
   if (options.signingKey.byteLength < 32) { throw new Error("Reference signing key must contain at least 32 bytes"); }
   const value: unknown = JSON.parse(await readFile(join(options.assetsDirectory, "reference-build.json"), "utf8"));
   if (typeof value !== "object" || value === null || !("version" in value) || value.version !== 2 ||
-      !("profile" in value) || value.profile !== "legacy" || !("targetId" in value) || value.targetId !== options.targetId ||
+      !("profile" in value) || value.profile !== (options.profile ?? "legacy") || !("targetId" in value) || value.targetId !== options.targetId ||
       !("diagnostics" in value) || value.diagnostics !== false) {
-    throw new Error("Build the ordinary full-stream app for this exact Target before starting it");
+    throw new Error("Build the ordinary full-stream app for this exact Target and profile before starting it");
   }
 }
 
