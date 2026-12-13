@@ -70,6 +70,28 @@ function module(value: unknown) {
 }
 
 
+/** The admitted CMS routes are exact executable commands, not just script names.
+ * Changing their meaning requires an explicit review of this local profile.
+ */
+export function checkCmsCommands(value: unknown, checks: readonly string[]): void {
+  const scripts = record(value);
+  const required = ["architecture:check", "test:packed", "test:packed:services", "check"];
+  for (const command of required) {
+    assert.ok(checks.includes("pnpm " + command), "missing CMS command: " + command);
+  }
+  const routes: Readonly<Record<string, string>> = {
+    "architecture:check": "node tools/check-feature-modules.ts",
+    "test:packed": "node tools/check-packed.ts",
+    "test:packed:services": "node tools/check-packed.ts --services",
+    "sdk:check": "pnpm check",
+    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
+    "check": "pnpm build && pnpm check:static && pnpm test:process && pnpm test && pnpm test:packed:services && pnpm test:example && pnpm test:release && pnpm test:release-workflow",
+  };
+  for (const [name, route] of Object.entries(routes)) {
+    assert.equal(scripts[name], route, "unexpected CMS command body: " + name);
+  }
+}
+
 async function checkCmsProfile(profile: Record<string, unknown>) {
   const cms = record(profile.consumerModuleStandard);
   const origin = record(JSON.parse(await readFile(text(cms.origin), "utf8")));
@@ -86,14 +108,7 @@ async function checkCmsProfile(profile: Record<string, unknown>) {
   assert.ok(decision.startsWith("# ADR-0004:") && decision.includes("Status: accepted direction;"));
   assert.equal(cms.gate, "pnpm architecture:check");
   const manifest = record(JSON.parse(await readFile("package.json", "utf8")));
-  const scripts = record(manifest.scripts);
-  const checks = texts(cms.checks);
-  for (const command of ["architecture:check", "test:packed", "test:packed:services", "check"]) {
-    assert.ok(checks.includes("pnpm " + command));
-    assert.equal(typeof scripts[command], "string");
-  }
-  assert.ok(text(scripts["check:static"]).includes("pnpm architecture:check"));
-  assert.ok(text(scripts.check).includes("pnpm test:packed:services"));
+  checkCmsCommands(manifest.scripts, texts(cms.checks));
   const mapped = ["contracts", "staticComposition", "liveComposition", "tests"].flatMap(key => texts(cms[key]));
   assert.equal(new Set(mapped).size, mapped.length, "duplicate CMS path");
   for (const path of mapped) {
