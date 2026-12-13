@@ -106,15 +106,19 @@ async function sharedJourney(directory: string, config: ReferenceAppConfig, prof
   }
 }
 
-await test("documented standalone app preserves offline work and server data through ordinary lifecycle", { timeout: 540_000 }, async (t) => {
-  const directory = process.env.SYNC_EXAMPLE_DIRECTORY;
-  assert.ok(directory !== undefined && isAbsolute(directory), "Run the outside-workspace example qualification");
+async function assertDocumentedEntrypoints(directory: string) {
   const manifest = record(JSON.parse(await readFile(join(directory, "package.json"), "utf8")));
   const scripts = record(manifest.scripts);
   for (const [script, action] of [["setup:local", "init"], ["build", "build"], ["services:up", "services:up"],
     ["services:down", "services:down"], ["start", "start"]] as const) {
     assert.equal(scripts[script], "node reference-app.cli.ts " + action, "execute the identical documented Node entrypoint");
   }
+}
+
+await test("documented standalone app preserves offline work and server data through ordinary lifecycle", { timeout: 540_000 }, async (t) => {
+  const directory = process.env.SYNC_EXAMPLE_DIRECTORY;
+  assert.ok(directory !== undefined && isAbsolute(directory), "Run the outside-workspace example qualification");
+  await assertDocumentedEntrypoints(directory);
   const profileRoot = await mkdtemp(join(tmpdir(), "sync-first-app-browser-"));
   const profile = join(profileRoot, "legacy");
   const apps: RunningApp[] = [];
