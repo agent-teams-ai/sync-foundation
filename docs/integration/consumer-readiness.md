@@ -83,9 +83,11 @@ authority; optional client SQLite remains a projection/intent store.
 Use the exact published `@agent-teams/sync-foundation@0.3.0` pin. Its
 [release record](qualification.md#released-030-and-exact-main-qualification-2026-12-13)
 records the verified registry integrity, signed provenance and installed consumer.
-For a source candidate or the exported example, follow the
+For a source candidate, follow the
 [SDK-only archive installation](universal-sdk.md#install-the-qualified-sdk-archive-in-a-fresh-project)
-with its exact source-bound artifact and frozen consumer lock. The 0.1.0 release
+with its exact source-bound artifact. For the exported example, follow its own
+[install, configure and build steps](offline-client-quickstart.md#2-install-configure-and-build)
+in the exported directory and preserve its manifest and frozen lock. The 0.1.0 release
 predates the type-only `./contracts` entry; D9–D12 introduced that boundary
 and the ordinary developer route. Their dated records remain historical.
 Verify archive integrity and peer/runtime closure. For local development use
