@@ -216,3 +216,20 @@ does not implement or qualify them.
 [work-iam]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/open-decisions/OD-012-identity-authorization-tenant-isolation.md
 [work-readiness]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/architecture/implementation-readiness-gates.md
 [work-persistence]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/88e3d6081055b3d16b0369197729adab2fa2867d/docs/architecture/persistence-boundary.md
+
+### Optional central Identity composition
+
+Identity is an authority for access evidence, not a Sync data owner or a
+mandatory runtime dependency. The separate [D17a test profile](../plans/standalone-identity-qualification-plan.md)
+uses the published Identity contracts and actual disposable provider/service.
+Its reference access adapter gates both Notes feature calls and the receiver
+under the same fixed actor. Capture the original ResolveSelf monotonic origin
+and use the producer's status guard; workload observations never mint a new
+human proof. Retain original queue identity through denied/expired access and
+require a new explicit login for a new pin. No bearer, provider secret or
+Identity account lifecycle is stored in the sync queue. A production consumer
+still owns authenticated response transport, durable revocation and closure
+floors, local principal binding/permissions, credential custody and actual
+Host disconnection/rollout. Read exact installed service evidence before
+claiming this test profile is supported; the standalone library does not
+provide a production BFF.
