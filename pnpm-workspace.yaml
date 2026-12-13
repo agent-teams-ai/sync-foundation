@@ -23,3 +23,7 @@ patchedDependencies:
   unconfig@7.5.0: patches/unconfig@7.5.0.patch
   workbox-core@7.4.1: patches/workbox-core@7.4.1.patch
   workbox-expiration@7.4.1: patches/workbox-expiration@7.4.1.patch
+
+# Exact public LMU cohort qualified by the maintained template.
+minimumReleaseAgeExclude:
+  - live-module-updates@0.4.0

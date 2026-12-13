@@ -35,8 +35,8 @@ importers:
         specifier: 3.1.0
         version: 3.1.0
       '@get-modular/conformance':
-        specifier: 0.5.2
-        version: 0.5.2(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.2)
+        specifier: 0.5.3
+        version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -99,8 +99,8 @@ importers:
         specifier: 0.8.0
         version: 0.8.0
       '@get-modular/resources':
-        specifier: 0.2.2
-        version: 0.2.2
+        specifier: 0.2.3
+        version: 0.2.3
       '@journeyapps/wa-sqlite':
         specifier: 2.0.10
         version: 2.0.10
@@ -117,8 +117,8 @@ importers:
         specifier: 2.0.0
         version: 2.0.0(@types/node@26.6.11)
       live-module-updates:
-        specifier: https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz
-        version: https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz(@get-modular/resources@0.2.2)
+        specifier: 0.4.0
+        version: 0.4.0(@get-modular/resources@0.2.3)
       node-or-bun:
         specifier: 0.3.0
         version: 0.3.0
@@ -138,7 +138,14 @@ importers:
         specifier: 7.4.1
         version: 7.4.1
 
-  packages/sync-contracts: {}
+  packages/sync-contracts:
+    devDependencies:
+      '@get-modular/assembly':
+        specifier: 0.8.0
+        version: 0.8.0
+      '@powersync/common':
+        specifier: 2.5.0
+        version: 2.5.0
 
   packages/sync-foundation:
     devDependencies:
@@ -148,9 +155,19 @@ importers:
       '@get-modular/assembly':
         specifier: 0.8.0
         version: 0.8.0
+      '@get-modular/core':
+        specifier: 0.8.0
+        version: 0.8.0
+      '@get-modular/resources':
+        specifier: 0.2.3
+        version: 0.2.3
       '@powersync/common':
         specifier: 2.5.0
         version: 2.5.0
+      live-module-updates:
+        specifier: 0.4.0
+        version: 0.4.0(@get-modular/resources@0.2.3)
+
 
 packages:
 
@@ -864,20 +881,20 @@ packages:
     resolution: {integrity: sha512-UJjGxv+sXY6BzKXm+ffGAFC9gBK1CehDKQwz24LeLthUdhKT6WkZCjRPj8/Gr8XbFVx83pxdhxNtAXAdN/G5DQ==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/conformance@0.5.2':
-    resolution: {integrity: sha512-phBRU1FLri+nd/mkrity16d20el7doKA9oO8aomcGQcJnhdVkygcBOdNdlPB1BFLkAphONJSu2tCuzZkXsKN4Q==}
+  '@get-modular/conformance@0.5.3':
+    resolution: {integrity: sha512-jY4PesoXSNjQcMUkAIsVWArYzwEEujBV/5P3RHcmTvaKhnxb3O+joFZNJ4j1Opmh2yrdL1mnPnHLgAYYMhUwjA==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
     peerDependencies:
       '@get-modular/assembly': ^0.8.0
       '@get-modular/core': ^0.8.0
-      '@get-modular/resources': ^0.2.2
+      '@get-modular/resources': ^0.2.3
 
   '@get-modular/core@0.8.0':
     resolution: {integrity: sha512-c2zLxvmvSAZPtHXbURkT4LNydqVY2YGRbcoF58hc2tvNe/JzH/6cVZbpO3XEQZXJ2z4W3eBPK9vpN8U9wmXMMQ==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/resources@0.2.2':
-    resolution: {integrity: sha512-gqBT2h3hz33hpKxuP21kqoP+JgMpAp735nWFqnNgCkkCxwtTE3rZdGzS2a5Oxlj0loo9t3R+2J0cODQ4ZX7D7w==}
+  '@get-modular/resources@0.2.3':
+    resolution: {integrity: sha512-+xIC7t81AsDIzWQRcP1qLplnJE0BmGou+6y2LkHJoDyu5lrwbDNKQyCMLC5OALfxbotJp0hdp1oN3OA5ocftZw==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
   '@humanfs/core@0.19.2':
@@ -2992,14 +3009,19 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  live-module-updates@https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz:
-    resolution: {integrity: sha512-E/2G3jdoQ6YUdFa2kqoYpZvpl2cECDhbtq+90awDXONX8fkc+dFaW+GmlxkAXtWaTIF4KLgKH9LfhrA5uASIWg==, tarball: https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz}
-    version: 0.1.0
-    engines: {node: 24.22.3}
+  live-module-updates@0.4.0:
+    resolution: {integrity: sha512-n4tviCqFsPwKVGVKY2Zzddo8qwxousIxhbNH2UUyCE3oh4CFht4VgkAZYr5Lgx0nANmbhc7Pr1So7Ihg8s8Vdw==}
+    engines: {node: 24.22.3 || 26.12.1}
     peerDependencies:
       '@get-modular/resources': ^0.2.2
+      '@mikro-orm/core': 7.2.13
+      '@mikro-orm/postgresql': 7.2.13
     peerDependenciesMeta:
       '@get-modular/resources':
+        optional: true
+      '@mikro-orm/core':
+        optional: true
+      '@mikro-orm/postgresql':
         optional: true
 
   locate-path@6.0.0:
@@ -4672,15 +4694,15 @@ snapshots:
     dependencies:
       '@get-modular/core': 0.8.0
 
-  '@get-modular/conformance@0.5.2(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.2)':
+  '@get-modular/conformance@0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)':
     dependencies:
       '@get-modular/assembly': 0.8.0
       '@get-modular/core': 0.8.0
-      '@get-modular/resources': 0.2.2
+      '@get-modular/resources': 0.2.3
 
   '@get-modular/core@0.8.0': {}
 
-  '@get-modular/resources@0.2.2': {}
+  '@get-modular/resources@0.2.3': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -6322,9 +6344,9 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  live-module-updates@https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060/live-module-updates-0.1.0.tgz(@get-modular/resources@0.2.2):
+  live-module-updates@0.4.0(@get-modular/resources@0.2.3):
     optionalDependencies:
-      '@get-modular/resources': 0.2.2
+      '@get-modular/resources': 0.2.3
 
   locate-path@6.0.0:
     dependencies:
