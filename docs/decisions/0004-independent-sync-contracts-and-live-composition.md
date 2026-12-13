@@ -1,0 +1,33 @@
+# ADR-0004: Independently authored Sync connector contract and finite live composition
+
+Status: accepted direction; execution qualification pending.
+Owner: architecture / Sync Foundation.
+Refs: D18 plan, #8, owner instruction to align with the TypeScript Foundation template.
+
+Keep the semantic contract-only package independent of implementation. Add its
+optional GM descriptor entry, with no feature behavior. The single public SDK
+artifact embeds the compiled contract closure and exposes an inert
+`./get-modular/contracts` entry. The old GM entry reexports the same descriptor
+identity. The private contract-only archive is separately installed; a second
+public npm coordinate is not part of this delivery.
+
+Use the selected CMS pin and explicit profile in
+`architecture/foundation/feature-modules.json`. The finite live entry borrows
+one Host-owned database. Host chooses admitted connector implementations and
+owns credentials, compatibility, publication authority, and receiver checks.
+GM prepares and builds the selected entry; LMU owns invocation and generation
+custody through native Resources. A single finite-operation upload gate belongs
+to this preparation scope and returns an explicit busy result. No code loader,
+automatic retries, competing uploader, state transfer or product adoption.
+
+The public LMU 0.4.0 profile requires its qualified Node runtime (26.12.1 in
+this repository). Static consumers need not install it. Its finite invocation
+does not replace an already connected PowerSync network session. The ordinary
+browser/Electron app stays on its explicit static composition until that
+runtime's live connection/worker handoff and current-owner fences are proven.
+This is a bounded fallback owned by the reference Host, not a general restart
+requirement for compatible live finite operations.
+
+The exact release is a 0.4.0 candidate. Existing npm 0.3.0 bytes and release
+policy are unchanged. Read the [D18 plan](../plans/sync-live-composition-alignment.md)
+and actual CI before claiming readiness.

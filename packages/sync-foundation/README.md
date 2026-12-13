@@ -29,9 +29,8 @@ persistence and credential fetch.
 ## Installation
 
 For a source candidate use its exact source-bound qualified SDK archive. The
-0.3.0 routing candidate is separate from the already qualified D12 0.2.0
-candidate. Neither version is a registry release merely because its source
-manifest declares it:
+0.4.0 live-composition candidate is separate from the published 0.3.0
+and 0.2.0 releases. Do not infer publication from its source manifest:
 
 ```sh
 npm install --save-exact ./sync-foundation.tgz
@@ -42,9 +41,8 @@ npm install --save-exact ./sync-foundation.tgz
 The qualified source successor adds the type-only entry
 `@agent-teams/sync-foundation/contracts`, which exports `CommandUpload` and
 `PendingUpload` without loading an implementation or an optional engine. This
-subpath is not present in the already published 0.1.0 registry artifact. Once
-0.2.0 publication is verified, use the exact registry version instead of the
-candidate tarball. The type-only entry is:
+subpath is not present in the historical 0.1.0 registry artifact. The 0.2.0
+and 0.3.0 releases have been verified. The type-only entry is:
 
 ```ts
 import type { CommandUpload, PendingUpload } from "@agent-teams/sync-foundation/contracts";
@@ -65,7 +63,9 @@ compatible with the peer ranges in the package manifest.
 | `@agent-teams/sync-foundation` | `settleUpload` and its portable owner ports |
 | `@agent-teams/sync-foundation/contracts` | Type-only neutral ports; no engine or private package required |
 | `@agent-teams/sync-foundation/powersync` | `createPowerSyncUploader`, `createPowerSyncConnector`, routed command owner composition and the typed unsupported-transaction refusal |
-| `@agent-teams/sync-foundation/get-modular` | `createPowerSyncGroup`, `createRoutedPowerSyncGroup`, typed connector contract/capabilities and the same refusal identity for Host assembly |
+| `@agent-teams/sync-foundation/get-modular` | Single/routed connector entries and groups, typed connector contract and refusal identity for Host assembly |
+| `@agent-teams/sync-foundation/get-modular/contracts` | Inert connector descriptor and capability types; no uploader implementation import |
+| `@agent-teams/sync-foundation/live` | Optional finite LMU preparation over one borrowed database and selected GM entry |
 
 `UnsupportedCommandTransactionError` exposes the stable code
 `sync.command-upload.unsupported-transaction` and a structural reason:
@@ -129,3 +129,22 @@ Successful hosted
 qualification retains the tarball with source/lock/input identities and
 installed-file hashes. Select that exact artifact and qualified profile when
 adopting the candidate; publication and product integration have their own gates.
+
+## Optional finite live preparation (0.4.0 candidate)
+
+The Host constructs one `createSyncPreparation(database, load)` for its sole
+admitted uploader. The loader returns an already-admitted GM connector entry,
+for example `createPowerSyncEntry(featureOptions)` or
+`createRoutedPowerSyncEntry(options)`. Provide the native LMU compatibility,
+authority and initial generation ports. Use the existing LMU operation handles
+and reconciliation; no SDK-owned publication/permission policy is introduced.
+
+A `fetch-credentials` invocation selects the current generation. An `upload`
+invocation holds the original generation and borrowed database through actual
+completion. Concurrent upload returns `{ kind: "busy" }`; it does not complete
+or acknowledge a native queue entry. LMU, GM and Resources are optional peers.
+Use the exact qualified cohort (LMU 0.4.0, Resources 0.2.3, GM 0.8.0; Node
+26.12.1 in this reference). Do not pass this operation adapter as an automatic
+network reconnect mechanism. It does not qualify hot replacement of an
+already-connected PowerSync worker or arbitrary native/mobile products.
+See the [D18 scope](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/plans/sync-live-composition-alignment.md).

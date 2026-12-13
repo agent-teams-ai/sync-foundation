@@ -16,3 +16,10 @@ production migration or a published asset. It remains in the governed fixture
 boundary and is executed by the real PostgreSQL initialization and replication
 journey. The production asset inventory is empty until a real library-owned
 asset exists; this does not exclude a production file from quality coverage.
+
+D18 adds independent GM descriptors in the contract-only package and a bounded
+optional live preparation surface; see [ADR-0004](../decisions/0004-independent-sync-contracts-and-live-composition.md).
+The native CMS pin now retains the upstream document bytes and checks its
+identity, accepting decision, source paths and required command routes.
+Static and finite-live execution are separate; the normal network-connected
+browser/desktop Host has not adopted live connection replacement.

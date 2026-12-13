@@ -15,7 +15,8 @@
     {
       "id": "sync.contracts",
       "roots": [
-        "packages/sync-contracts/src"
+        "packages/sync-contracts/src/index.ts",
+        "packages/sync-contracts/src/features/command-upload/contracts"
       ],
       "entrypoints": [
         "packages/sync-contracts/src/index.ts"
@@ -27,6 +28,29 @@
       "allow": {
         "boundaries": [],
         "packages": [],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.gm-contracts",
+      "roots": [
+        "packages/sync-contracts/src/get-modular.ts",
+        "packages/sync-contracts/src/features/powersync-connector/contracts"
+      ],
+      "entrypoints": [
+        "packages/sync-contracts/src/get-modular.ts"
+      ],
+      "dependencyMode": "runtime",
+      "packageExports": [
+        "./get-modular"
+      ],
+      "allow": {
+        "boundaries": [],
+        "packages": [
+          "@get-modular/assembly",
+          "@powersync/common"
+        ],
         "builtins": [],
         "runtimeReferences": []
       }
@@ -81,18 +105,23 @@
         "packages/sync-foundation/src/features/command-upload/composition/command-upload.contracts.ts",
         "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts",
         "packages/sync-foundation/src/features/command-upload/composition/command-upload.declaration.ts",
-        "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts"
+        "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts",
+        "packages/sync-foundation/src/features/command-upload/composition/live-upload.ts"
       ],
       "dependencyMode": "runtime",
       "allow": {
         "boundaries": [
           "sync.adapters",
-          "sync.application"
+          "sync.application",
+          "sync.gm-contracts"
         ],
         "packages": [
           "@powersync/common",
           "@get-modular/assembly",
-          "@agent-teams/sync-contracts"
+          "@agent-teams/sync-contracts",
+          "@get-modular/core",
+          "@get-modular/resources",
+          "live-module-updates"
         ],
         "builtins": [],
         "runtimeReferences": []
@@ -104,20 +133,26 @@
         "packages/sync-foundation/src/index.ts",
         "packages/sync-foundation/src/powersync.ts",
         "packages/sync-foundation/src/get-modular.ts",
-        "packages/sync-foundation/src/contracts.ts"
+        "packages/sync-foundation/src/contracts.ts",
+        "packages/sync-foundation/src/get-modular-contracts.ts",
+        "packages/sync-foundation/src/live.ts"
       ],
       "entrypoints": [
         "packages/sync-foundation/src/index.ts",
         "packages/sync-foundation/src/powersync.ts",
         "packages/sync-foundation/src/get-modular.ts",
-        "packages/sync-foundation/src/contracts.ts"
+        "packages/sync-foundation/src/contracts.ts",
+        "packages/sync-foundation/src/get-modular-contracts.ts",
+        "packages/sync-foundation/src/live.ts"
       ],
       "dependencyMode": "runtime",
       "packageExports": [
         ".",
         "./powersync",
         "./get-modular",
-        "./contracts"
+        "./contracts",
+        "./get-modular/contracts",
+        "./live"
       ],
       "allow": {
         "boundaries": [

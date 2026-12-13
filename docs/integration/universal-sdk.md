@@ -11,7 +11,7 @@ an assertion that every SDK in the organization has already migrated.
 ## Accepted toolchain and standard status
 
 The authored embedded profile uses the existing admitted Foundation **4.0.3**,
-Feature Module Standard **0.4.4**, Stack **0.4.0**, Node **26.11.1** and pnpm
+Feature Module Standard **0.4.4**, Stack **0.4.0**, Node **26.12.1** and pnpm
 **11.20.0**. All package pins remain exact and registry-resolved. The generation
 observer added in Foundation 4.2.1 is unnecessary for this authored library.
 The optional graph upgrade in central PR #507 is closed without merge and is

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { STANDARD } from "@agent-teams/feature-module-standard";
 import type { LayerRole, SurfaceMap } from "@agent-teams/feature-module-standard/node";
 
@@ -68,6 +69,41 @@ function module(value: unknown) {
   };
 }
 
+
+async function checkCmsProfile(profile: Record<string, unknown>) {
+  const cms = record(profile.consumerModuleStandard);
+  const origin = record(JSON.parse(await readFile(text(cms.origin), "utf8")));
+  assert.deepEqual(origin, { repository: cms.repository, commit: cms.commit, path: cms.path,
+    anchor: cms.anchor, sha256: text(cms.digest).replace(/^sha256:/u, "") });
+  assert.equal("sha256:" + createHash("sha256").update(await readFile(text(cms.retained))).digest("hex"), cms.digest);
+  assert.equal(cms.repository, "agent-teams-ai/get-modular");
+  assert.equal(cms.path, "docs/architecture/common-assembly.md");
+  assert.equal(cms.anchor, "consumer-module-standard");
+  assert.match(text(cms.commit), /^[0-9a-f]{40}$/u);
+  assert.equal(cms.acceptingDecision, "ADR-0004");
+  assert.ok(texts(profile.decisionRecords).includes(text(cms.decisionPath)));
+  const decision = await readFile(text(cms.decisionPath), "utf8");
+  assert.ok(decision.startsWith("# ADR-0004:") && decision.includes("Status: accepted direction;"));
+  assert.equal(cms.gate, "pnpm architecture:check");
+  const manifest = record(JSON.parse(await readFile("package.json", "utf8")));
+  const scripts = record(manifest.scripts);
+  const checks = texts(cms.checks);
+  for (const command of ["architecture:check", "test:packed", "test:packed:services", "check"]) {
+    assert.ok(checks.includes("pnpm " + command));
+    assert.equal(typeof scripts[command], "string");
+  }
+  assert.ok(text(scripts["check:static"]).includes("pnpm architecture:check"));
+  assert.ok(text(scripts.check).includes("pnpm test:packed:services"));
+  const mapped = ["contracts", "staticComposition", "liveComposition", "tests"].flatMap(key => texts(cms[key]));
+  assert.equal(new Set(mapped).size, mapped.length, "duplicate CMS path");
+  for (const path of mapped) {
+    assert.ok(!path.startsWith("/") && !path.split("/").includes(".."));
+    assert.ok((await stat(path)).isFile(), "missing CMS path: " + path);
+  }
+  assert.ok(texts(cms.liveComposition).includes("packages/sync-foundation/src/live.ts"));
+  assert.ok(texts(cms.tests).includes("fixtures/powersync-node/lmu.test.ts"));
+}
+
 export async function readModuleProfile() {
   const value: unknown = JSON.parse(
     await readFile("architecture/foundation/feature-modules.json", "utf8"),
@@ -77,6 +113,7 @@ export async function readModuleProfile() {
   assert.equal(standard.id, STANDARD.id);
   assert.equal(standard.version, STANDARD.version);
   assert.equal(standard.digest, STANDARD.digest);
+  await checkCmsProfile(profile);
   const modules = array(profile.modules);
   assert.ok(modules.length > 0, "The owned production root requires at least one FMS module");
   return modules.map(module);
