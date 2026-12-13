@@ -20,6 +20,8 @@ custody through native Resources. A single finite-operation upload gate belongs
 to this preparation scope and returns an explicit busy result. No code loader,
 automatic retries, competing uploader, state transfer or product adoption.
 
+The LMU producer's [registry release run 49031265815](https://github.com/agent-teams-ai/live-module-updates/actions/runs/49031265815) published the exact 0.4.0 version at 2026-12-12 21:57:13 UTC and passed both installed-consumer jobs before promotion. The [signed producer provenance](https://search.sigstore.dev/?logIndex=4372035608) and the retained registry-integrity lock identify the selected artifact. The version has now aged past pnpm 11's default 24-hour window; remove the temporary version-specific age exception and requalify under the ordinary supply-chain policy. No release-age waiver is authorized for the resulting source.
+
 The public LMU 0.4.0 profile requires its qualified Node runtime (26.12.1 in
 this repository). Static consumers need not install it. Its finite invocation
 does not replace an already connected PowerSync network session. The ordinary
