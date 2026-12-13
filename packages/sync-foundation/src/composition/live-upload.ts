@@ -14,6 +14,12 @@ export type SyncOperationResult =
   | { readonly kind: "busy" }
   | { readonly kind: "uploaded" };
 
+function requireSyncOperation(value: unknown): asserts value is SyncOperation {
+  if (value !== "fetch-credentials" && value !== "upload") {
+    throw new TypeError("Unknown Sync operation");
+  }
+}
+
 /**
  * One Host-owned, borrowed database and one preparation per exclusive uploader.
  * The Host supplies already-admitted generation entries, compatibility and
@@ -43,10 +49,10 @@ export function createSyncPreparation(
     const connector = built.roots.connector;
     return {
       async invoke(_context, operation): Promise<SyncOperationResult> {
+        requireSyncOperation(operation);
         if (operation === "fetch-credentials") {
           return { kind: "credentials", credentials: await connector.fetchCredentials() };
         }
-        if (operation !== "upload") { throw new TypeError("Unknown Sync operation"); }
         if (uploading) { return { kind: "busy" }; }
         uploading = true;
         try {
