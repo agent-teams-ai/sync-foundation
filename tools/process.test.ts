@@ -67,6 +67,7 @@ await test("CMS qualification rejects no-op or altered required command bodies",
   const profile: unknown = JSON.parse(await readFile(new URL("../architecture/foundation/feature-modules.json", import.meta.url), "utf8"));
   assert.ok(typeof manifest === "object" && manifest !== null && "scripts" in manifest);
   assert.ok(typeof manifest.scripts === "object" && manifest.scripts !== null);
+  const scripts = manifest.scripts;
   assert.ok(typeof profile === "object" && profile !== null && "consumerModuleStandard" in profile);
   const cms = profile.consumerModuleStandard;
   assert.ok(typeof cms === "object" && cms !== null && "checks" in cms && Array.isArray(cms.checks));
@@ -74,13 +75,13 @@ await test("CMS qualification rejects no-op or altered required command bodies",
     assert.ok(typeof value === "string");
     return value;
   });
-  checkCmsCommands(manifest.scripts, checks);
+  checkCmsCommands(scripts, checks);
   for (const command of ["architecture:check", "test:packed", "test:packed:services", "sdk:check", "check:static", "check"]) {
-    assert.throws(() => checkCmsCommands({ ...manifest.scripts, [command]: 'node -e "process.exit(0)"' }, checks),
+    assert.throws(() => checkCmsCommands({ ...scripts, [command]: 'node -e "process.exit(0)"' }, checks),
       /unexpected CMS command body/u, command);
   }
-  assert.throws(() => checkCmsCommands({ ...manifest.scripts, "test:packed:services": "node tools/check-packed.ts" }, checks),
+  assert.throws(() => checkCmsCommands({ ...scripts, "test:packed:services": "node tools/check-packed.ts" }, checks),
     /unexpected CMS command body/u);
-  assert.throws(() => checkCmsCommands(manifest.scripts, checks.filter(command => command !== "pnpm test:packed:services")),
+  assert.throws(() => checkCmsCommands(scripts, checks.filter(command => command !== "pnpm test:packed:services")),
     /missing CMS command/u);
 });
