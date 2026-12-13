@@ -77,11 +77,14 @@ await test("CMS qualification rejects no-op or altered required command bodies",
   });
   checkCmsCommands(scripts, checks);
   for (const command of ["architecture:check", "test:packed", "test:packed:services", "sdk:check", "check:static", "check"]) {
-    assert.throws(() => checkCmsCommands({ ...scripts, [command]: 'node -e "process.exit(0)"' }, checks),
-      /unexpected CMS command body/u, command);
+    assert.throws(() => {
+      checkCmsCommands({ ...scripts, [command]: 'node -e "process.exit(0)"' }, checks);
+    }, /unexpected CMS command body/u, command);
   }
-  assert.throws(() => checkCmsCommands({ ...scripts, "test:packed:services": "node tools/check-packed.ts" }, checks),
-    /unexpected CMS command body/u);
-  assert.throws(() => checkCmsCommands(scripts, checks.filter(command => command !== "pnpm test:packed:services")),
-    /missing CMS command/u);
+  assert.throws(() => {
+    checkCmsCommands({ ...scripts, "test:packed:services": "node tools/check-packed.ts" }, checks);
+  }, /unexpected CMS command body/u);
+  assert.throws(() => {
+    checkCmsCommands(scripts, checks.filter(command => command !== "pnpm test:packed:services"));
+  }, /missing CMS command/u);
 });
