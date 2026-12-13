@@ -179,6 +179,7 @@
           "workbox-window",
           "@agent-teams/sync-contracts",
           "node-or-bun",
+          "electron",
           "@agent-teams/identity-contracts",
           "@bufbuild/protobuf",
           "@connectrpc/connect",
