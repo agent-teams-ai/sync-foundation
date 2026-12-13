@@ -148,10 +148,11 @@ importers:
         version: 2.5.0
 
   packages/sync-foundation:
-    devDependencies:
+    dependencies:
       '@agent-teams/sync-contracts':
         specifier: workspace:0.0.0
         version: link:../sync-contracts
+    devDependencies:
       '@get-modular/assembly':
         specifier: 0.8.0
         version: 0.8.0

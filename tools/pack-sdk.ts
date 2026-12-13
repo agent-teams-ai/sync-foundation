@@ -20,6 +20,7 @@ export async function packSdkArchive(destination: string): Promise<string> {
       const dependencies = manifest[section];
       if (typeof dependencies === "object" && dependencies !== null && !Array.isArray(dependencies)) {
         delete (dependencies as Record<string, unknown>)[privateContracts];
+        if (Object.keys(dependencies).length === 0) { delete manifest[section]; }
       }
     }
     for (const section of dependencySections) {

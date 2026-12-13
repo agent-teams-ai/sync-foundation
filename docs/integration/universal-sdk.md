@@ -62,9 +62,16 @@ runtime dependency on Engineering Foundation.
 | Adapt an actual PowerSync CRUD transaction | `@agent-teams/sync-foundation/powersync` | Optional upstream engine adapter |
 | Compose that adapter with Get Modular | `@agent-teams/sync-foundation/get-modular` | Optional composition only |
 
-The qualified source successor embeds the neutral contract declarations in its
-SDK archive. The published runtime dependency closure does not include the
-private workspace package. The source workspace separately keeps
+The D18 source candidate additionally exposes an inert GM descriptor entry
+`@agent-teams/sync-foundation/get-modular/contracts` and optional finite
+`@agent-teams/sync-foundation/live` preparation. These are not present in the
+published 0.3.0 package. See [ADR-0004](../decisions/0004-independent-sync-contracts-and-live-composition.md).
+
+The source SDK embeds the compiled contract closure in its
+SDK archive. The staged public runtime dependency closure does not include the
+private workspace package. The workspace manifest correctly records the
+runtime source import; the packer removes that coordinate only from the staged
+self-contained SDK. The source workspace separately keeps
 `@agent-teams/sync-contracts` as an independently packable artifact for
 contract-only qualification. That artifact remains private and is not a public
 npm coordinate.

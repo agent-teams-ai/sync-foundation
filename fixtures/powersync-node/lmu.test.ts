@@ -274,6 +274,7 @@ await test("public live Sync preparation retains committed in-flight A and admit
   const opened: string[] = [];
   const released: string[] = [];
   const credentialReads: string[] = [];
+  let loseBReceipt = true;
   let runtime: UpdateRuntime<readonly [SyncOperation], SyncOperationResult> | undefined;
   let update: UpdateHandle | undefined;
   const preparation = createSyncPreparation(database, async (description, resources) => {
@@ -295,6 +296,9 @@ await test("public live Sync preparation retains committed in-flight A and admit
         if (generation === "A") {
           entered.resolve();
           await resume.promise;
+        } else if (loseBReceipt) {
+          loseBReceipt = false;
+          throw new Error("fixture-lost-B-receipt");
         }
         return result;
       }),
@@ -355,6 +359,12 @@ await test("public live Sync preparation retains committed in-flight A and admit
     const next = await authoring.createFromDraft(2);
     assert.equal(next.kind, "admitted");
     assert.notEqual(next.requestId, original.requestId);
+    const lost = await runtime.invoke("upload");
+    assert.equal(lost.status, "failed");
+    assert.equal(lost.generationId, "B");
+    assert.equal(owner.prepare("SELECT COUNT(*) AS count FROM applied").get()?.count, 2);
+    assert.deepEqual(await authoring.readCreation(next.requestId), { kind: "known", state: "pending-or-unknown" });
+    assert.ok(await database.getNextCrudTransaction(), "lost receipt must preserve the original FIFO head");
     assert.deepEqual(await runtime.invoke("upload"), { status: "returned", generationId: "B", value: { kind: "uploaded" } });
     assert.deepEqual(await authoring.readCreation(next.requestId), { kind: "known", state: "created" });
     assert.equal(await database.getNextCrudTransaction(), null);

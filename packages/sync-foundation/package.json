@@ -63,7 +63,6 @@
   "devDependencies": {
     "@powersync/common": "2.5.0",
     "@get-modular/assembly": "0.8.0",
-    "@agent-teams/sync-contracts": "workspace:0.0.0",
     "@get-modular/core": "0.8.0",
     "@get-modular/resources": "0.2.3",
     "live-module-updates": "0.4.0"
@@ -88,5 +87,8 @@
     "provenance": true,
     "registry": "https://registry.npmjs.org/"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "dependencies": {
+    "@agent-teams/sync-contracts": "workspace:0.0.0"
+  }
 }

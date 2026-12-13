@@ -414,7 +414,20 @@ and remain within the reviewed profile; a moving branch is not an artifact pin.
 
 ## Selected LMU artifact and ownership
 
-The fixture installs the unmodified public exports of the private LMU package
+D18 selects the public registry `live-module-updates@0.4.0`, Resources 0.2.3,
+Conformance 0.5.3 and Node 26.12.1, matching the reviewed template cohort.
+The `./live` entry exposes finite preparation with a borrowed database and
+Host-owned authority; it does not replace the connected PowerSync worker.
+The separate GM contract-only archive is an independently compiled and executed
+consumer. The source SDK declares that workspace runtime import, embeds its
+compiled closure and strips the private coordinate from the public archive.
+See [ADR-0004](../decisions/0004-independent-sync-contracts-and-live-composition.md)
+and [the D18 qualification plan](../plans/sync-live-composition-alignment.md).
+Use the exact current CI evidence before claiming candidate readiness.
+
+### Historical LMU 0.1.0 fixture provenance (through SDK 0.3.0)
+
+The historical fixture installs the unmodified public exports of the private LMU package
 packed from [source `25679d10ddc6d24f5ba31aefc93fe61875f72060`](https://github.com/agent-teams-ai/live-module-updates/tree/25679d10ddc6d24f5ba31aefc93fe61875f72060).
 The producer retains the unchanged archive and its provenance at accepted
 [retention commit `f782339d0954d9b090454f7c1f082eee64d56bbd`](https://github.com/agent-teams-ai/live-module-updates/tree/f782339d0954d9b090454f7c1f082eee64d56bbd/tests/module/fixtures/lmu/25679d10ddc6d24f5ba31aefc93fe61875f72060).
