@@ -10,8 +10,8 @@ import { fetchNotesRecoveryCredentials, submitRecordedNoteRename } from "./notes
 export type { Outcome, RenameIntent } from "./notes-command.contracts.ts";
 
 /** The two built reference apps share use cases, but admit distinct saved formats. */
-export function createNotesSchema(version: 1 | 2 = 2) {
-  return new Schema({
+export function createNotesTables(version: 1 | 2 = 2) {
+  return {
     notes: new Table({ title: column.text, revision: column.integer }),
     command_intents: Table.createInsertOnly({
       schema_version: column.integer,
@@ -51,7 +51,11 @@ export function createNotesSchema(version: 1 | 2 = 2) {
       target_id: column.text, actor_id: column.text, incarnation: column.text,
       checked_at: column.integer, valid_until: column.integer, continuity_hold: column.integer,
     }),
-  });
+  };
+}
+
+export function createNotesSchema(version: 1 | 2 = 2) {
+  return new Schema(createNotesTables(version));
 }
 
 export const schema = createNotesSchema();
@@ -130,6 +134,27 @@ export async function uploadOne(db: CommonPowerSyncDatabase, submit: (intent: Re
   await createPowerSyncUploader(uploadOptions(submit))(db);
 }
 
+function noteAuthorityHeaders(session: string) {
+  return { Authorization: `Bearer ${session}`, "Content-Type": "application/json" };
+}
+
+/** The same legacy owner transport is used by single and routed compositions. */
+export function createNoteAuthoritySubmission(
+  api: string, session: string, onAccessDenied?: () => void,
+): (intent: RenameIntent) => Promise<Outcome> {
+  const headers = noteAuthorityHeaders(session);
+  return async (intent) => {
+    const response = await fetch(new URL("/rename", api), {
+      method: "POST", headers, body: JSON.stringify(intent),
+    });
+    if (response.status === 401 || response.status === 403) { onAccessDenied?.(); }
+    if (!response.ok) { throw new Error("Unknown command outcome; retry same request"); }
+    const result: unknown = await response.json();
+    if (result !== "committed" && result !== "conflict" && result !== "denied") { throw new Error("Invalid receipt"); }
+    return result;
+  };
+}
+
 export function connector(api: string, session: string, onAccessDenied?: () => void): PowerSyncBackendConnector;
 export function connector(
   api: string, session: () => string | undefined, onAccessDenied: () => void, pass: NotesRecoveryConnectorPass,
@@ -149,18 +174,9 @@ export function connector(
       fetchCredentials: () => fetchNotesRecoveryCredentials(api, capture()),
     });
   }
-  const headers = { Authorization: `Bearer ${session}`, "Content-Type": "application/json" };
+  const headers = noteAuthorityHeaders(session);
   return createPowerSyncConnector({
-    ...uploadOptions(async (intent) => {
-      const response = await fetch(new URL("/rename", api), {
-        method: "POST", headers, body: JSON.stringify(intent),
-      });
-      if (response.status === 401 || response.status === 403) { onAccessDenied?.(); }
-      if (!response.ok) { throw new Error("Unknown command outcome; retry same request"); }
-      const result: unknown = await response.json();
-      if (result !== "committed" && result !== "conflict" && result !== "denied") { throw new Error("Invalid receipt"); }
-      return result;
-    }),
+    ...uploadOptions(createNoteAuthoritySubmission(api, session, onAccessDenied)),
     async fetchCredentials() {
       const response = await fetch(new URL("/credentials", api), { headers });
       if (response.status === 401 || response.status === 403) { onAccessDenied?.(); }

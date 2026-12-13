@@ -1,5 +1,11 @@
 # @agent-teams/sync-foundation
 
+## 0.3.0 (source candidate)
+
+### Minor Changes
+
+- Add typed command routes and one mixed-feature FIFO uploader/connector, with the same optional Get Modular connector capability. Retain single-table APIs and settlement ordering. The mixed-owner service journey must pass before this profile is advertised.
+
 ## 0.2.0
 
 ### Minor Changes

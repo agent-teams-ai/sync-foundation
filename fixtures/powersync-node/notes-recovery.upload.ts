@@ -1,7 +1,8 @@
 import type { PowerSyncUploadOptions } from "@agent-teams/sync-foundation/powersync";
 import { NotesRecoveryFailure, recoveryContractFailure, recoveryRestrictionFailure } from "./notes-recovery.failure.ts";
 import { assertReceiptBinding, persistRecoveryLookup } from "./notes-recovery.local.ts";
-import { rejectUnsettledOutcome, resolveOriginalNote } from "./notes-recovery.lookup.ts";
+import { resolveOriginalNote } from "./notes-recovery.lookup.ts";
+import { resolveOrSubmitOriginal } from "./notes-recovery.dispatch.ts";
 import { decodeNotesCommand, parseNoteOutcomeLookup } from "./notes-recovery.validation.ts";
 import type { NotesRecoveryContext } from "./notes-recovery.scope.ts";
 import type { NotesRecoveryUploadPass } from "./notes-recovery.composition-contracts.ts";
@@ -33,24 +34,18 @@ function assertOriginalEligible(context: NotesRecoveryContext, original: Recorde
 }
 
 async function submitOriginal(context: NotesRecoveryContext, pass: NotesRecoveryUploadPass, original: RecordedNoteRename) {
-  assertPass(context, pass);
-  const previous = await resolveOriginalNote(context, original);
-  assertPass(context, pass);
-  if (previous.kind === "settled") { return previous.receipt; }
-  if (previous.kind !== "not-seen") { return rejectUnsettledOutcome(previous); }
-  assertOriginalEligible(context, original);
-  const status = await pass.submitOriginal(original);
-  assertPass(context, pass);
-  const outcome = parseNoteOutcomeLookup(await context.options.authority.resolveCommandOutcome(original));
-  assertPass(context, pass);
-  if (outcome.kind !== "settled") {
-    if (outcome.kind === "expired" || outcome.kind === "continuity-unconfirmed") { await context.holdContinuity(); }
-    await persistRecoveryLookup(context.database, original, outcome, () => { assertPass(context, pass); });
-    return rejectUnsettledOutcome(outcome);
-  }
-  assertReceiptBinding(outcome.receipt, original, context.options.binding);
-  if (outcome.receipt.result.status !== status) { throw recoveryContractFailure(); }
-  return outcome.receipt;
+  return resolveOrSubmitOriginal(original, {
+    binding: context.options.binding,
+    assertCurrent: () => { assertPass(context, pass); },
+    resolveBefore: () => resolveOriginalNote(context, original),
+    assertEligible: () => { assertOriginalEligible(context, original); },
+    submitOriginal: (command) => pass.submitOriginal(command),
+    resolveAfter: async () => parseNoteOutcomeLookup(await context.options.authority.resolveCommandOutcome(original)),
+    async retainUnsettled(outcome) {
+      if (outcome.kind === "expired" || outcome.kind === "continuity-unconfirmed") { await context.holdContinuity(); }
+      await persistRecoveryLookup(context.database, original, outcome, () => { assertPass(context, pass); });
+    },
+  });
 }
 
 export function recoveryUploadOptions(

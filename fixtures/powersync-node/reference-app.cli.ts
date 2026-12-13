@@ -8,6 +8,7 @@ import { buildBrowserReference } from "./browser-build.ts";
 import { initializeReferenceApp, readReferenceAppConfig, referenceComposeArgs, referenceServiceEnvironment } from "./reference-app.config.ts";
 import type { ReferenceAppConfig } from "./reference-app.config.ts";
 import { startReferenceApp } from "./reference-app.ts";
+import type { ReferenceAppProfile } from "./reference-app.ts";
 
 const directory = import.meta.dirname;
 const processes = createProcessExecutor(createNodeProcessAdapter());
@@ -40,7 +41,7 @@ async function live(config: ReferenceAppConfig, signal: AbortSignal) {
   throw new Error("The scoped PowerSync service did not become ready within 90 seconds");
 }
 
-async function services(config: ReferenceAppConfig, up: boolean) {
+async function services(config: ReferenceAppConfig, up: boolean, recoveryOnly = false) {
   const cancellation = new AbortController();
   const cancel = () => { cancellation.abort(); };
   process.on("SIGINT", cancel);
@@ -48,8 +49,13 @@ async function services(config: ReferenceAppConfig, up: boolean) {
   try {
     if (!up) { await docker(config, ["down"], cancellation.signal); return; }
     try {
-      await docker(config, ["up", "--detach", "--wait", "--wait-timeout", "90"], cancellation.signal);
-      await live(config, cancellation.signal);
+      if (recoveryOnly) {
+        await docker(config, ["stop", "powersync"], cancellation.signal);
+        await docker(config, ["up", "--detach", "--wait", "--wait-timeout", "90", "pg"], cancellation.signal);
+      } else {
+        await docker(config, ["up", "--detach", "--wait", "--wait-timeout", "90"], cancellation.signal);
+        await live(config, cancellation.signal);
+      }
     } catch (failure) {
       // Release only this example's services; ordinary cleanup never removes data.
       try { await docker(config, ["down"]); }
@@ -58,14 +64,15 @@ async function services(config: ReferenceAppConfig, up: boolean) {
       }
       throw failure;
     }
-    process.stdout.write("Example services are ready; PostgreSQL data is retained across services:down.\n");
+    process.stdout.write(recoveryOnly ? "Recovery-only PostgreSQL is ready; original replication is stopped.\n"
+      : "Example services are ready; PostgreSQL data is retained across services:down.\n");
   } finally {
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);
   }
 }
 
-async function start(config: ReferenceAppConfig) {
+async function start(config: ReferenceAppConfig, profile: ReferenceAppProfile, database: string) {
   const path = join(directory, ".local", "run.json");
   const runId = randomUUID();
   const stopped = Promise.withResolvers<void>();
@@ -87,8 +94,8 @@ async function start(config: ReferenceAppConfig) {
     }
     acquired = true;
     app = await startReferenceApp({
-      assetsDirectory: join(directory, "dist"), targetId: config.targetId,
-      databaseUrl: "postgresql://fixture:fixture@127.0.0.1:" + String(config.postgresPort) + "/fixture",
+      assetsDirectory: join(directory, "dist"), targetId: config.targetId, profile,
+      databaseUrl: "postgresql://fixture:fixture@127.0.0.1:" + String(config.postgresPort) + "/" + database,
       powersyncEndpoint: "http://127.0.0.1:" + String(config.powersyncPort),
       signingKey: Buffer.from(config.signingKey, "base64url"), port: config.port,
     });
@@ -117,6 +124,22 @@ async function start(config: ReferenceAppConfig) {
   process.stdout.write(closedMarker + "\n");
 }
 
+function launchProfile(action: string, args: readonly string[]): { profile: ReferenceAppProfile; database: string } {
+  if (args.length === 0) { return { profile: "legacy", database: "fixture" }; }
+  if ((action === "build" || action === "start") && args.length === 1 && args[0] === "--multi-tab") {
+    return { profile: "multi-tab", database: "fixture" };
+  }
+  if ((action === "build" || action === "services:up") && args.length === 1 && args[0] === "--recovery-only") {
+    return { profile: "recovery-only", database: "fixture" };
+  }
+  const database = args[2];
+  if (action === "start" && args.length === 3 && args[0] === "--recovery-only" && args[1] === "--restored-database" &&
+      database !== undefined && /^reference_restore_[0-9a-f]{32}$/u.test(database)) {
+    return { profile: "recovery-only", database };
+  }
+  throw new Error("Use init configuration flags, build/start --multi-tab, or build --recovery-only and start --recovery-only --restored-database reference_restore_<32 hex>");
+}
+
 async function main() {
   const [action, ...args] = process.argv.slice(2);
   if (action === undefined) { throw new Error("Use init, build, services:up, start or services:down"); }
@@ -125,16 +148,16 @@ async function main() {
     process.stdout.write("Prepared " + config.projectName + "; app port " + String(config.port) + ". Target and keys are retained locally.\n");
     return;
   }
-  if (args.length !== 0) { throw new Error("Only init accepts configuration flags"); }
+  const { profile, database } = launchProfile(action, args);
   const config = await readReferenceAppConfig(directory);
   switch (action) {
     case "build":
-      await buildBrowserReference(join(directory, "dist"), 2, { profile: "legacy", targetId: config.targetId, diagnostics: false });
+      await buildBrowserReference(join(directory, "dist"), 2, { profile, targetId: config.targetId, diagnostics: false });
       process.stdout.write("Built the offline app, worker and WASM for the configured Target.\n");
       return;
-    case "services:up": await services(config, true); return;
+    case "services:up": await services(config, true, profile === "recovery-only"); return;
     case "services:down": await services(config, false); return;
-    case "start": await start(config); return;
+    case "start": await start(config, profile, database); return;
     default: throw new Error("Use init, build, services:up, start or services:down");
   }
 }

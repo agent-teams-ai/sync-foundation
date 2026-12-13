@@ -8,7 +8,7 @@ interface Deadline {
 }
 
 /** Cooperative TEST Host access; this is not a production identity provider. */
-export function createBrowserAccess(initialExpiry: number) {
+export function createBrowserAccess(initialExpiry: number, sharedAccessAllowed: () => boolean = () => true) {
   let expiresAt = initialExpiry;
   let revoked = false;
   let closed = false;
@@ -44,7 +44,7 @@ export function createBrowserAccess(initialExpiry: number) {
   };
   const access: NotesAccess = {
     current() {
-      return !closed && !revoked && expiresAt > now()
+      return !closed && !revoked && expiresAt > now() && sharedAccessAllowed()
         ? { kind: "allowed", expiresAt }
         : { kind: "denied" };
     },

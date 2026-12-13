@@ -16,8 +16,8 @@ record. The historical D11 baseline does not contain D12's export command.
 The example provides a browser UI, durable local drafts and a PowerSync queue,
 a PostgreSQL command/receipt owner and a local HTTP authority. Its profile is
 ordinary full-stream delivery against a stable owner. It does not implement
-bounded receipt retention, database-restore continuity, production Identity,
-multiple-tab writers or a mixed-feature queue. The stronger
+bounded receipt retention, database-restore continuity, production Identity
+or a mixed-feature UI. Explicit shared-tab and held recovery-only profiles are described below. The stronger
 [retention/recovery reference](offline-client-contracts.md#advanced-reference-original-outcome-recovery)
 remains separate.
 
@@ -156,6 +156,43 @@ profile/origin. The seed must retain the edited owner row, and the browser keeps
 its own saved work. An error is not an instruction to delete `.local`, a volume,
 a database or site storage. Failed cleanup must remain visible and owned.
 
+### Recover against a restored owner without guessing continuity
+
+A normal restart is not restoration. For the disposable example, stop the old
+foreground app and all browser views before switching to recovery. The
+operator restores a known backup into a **separate, empty destination database**
+named `reference_restore_` followed by 32 lowercase hex digits, using the
+existing PostgreSQL engine tools and the original Target configuration. Never
+overwrite or delete the original database, a browser profile, or `.local`.
+Preserve the original backup and its identity. The app intentionally does not
+perform the backup selection, restore, or replacement of an authority.
+
+For the held mode, keep the old replication service stopped:
+
+```sh
+pnpm services:up --recovery-only
+pnpm build --recovery-only
+pnpm start --recovery-only --restored-database reference_restore_0123456789abcdef0123456789abcdef
+```
+
+Use the actual separately restored database name, not the example literal.
+Startup requires its existing original Target and both seeded demo resource
+identities. It durably seals that database for recovery-only; it neither
+re-seeds the restored owner nor establishes a new admission window.
+Ordinary start selects the original stable-owner database, not the restored
+copy. Do not switch modes to bypass a hold.
+
+Reopen the same original single-tab browser profile and origin; apply the
+prompted app update (**Check for update**, then **Apply update**) without
+clearing site data. Use the newly printed current demo session and
+**Connect / refresh**. Cached projection is explicitly marked unconfirmed.
+Save or export newer drafts, and use **Check original result**. A matching
+retained positive receipt may be completed with **Resume original** without
+resending its mutation. If the receipt is absent, original work stays held:
+no new command identity, no blind replay, no restored replication claim.
+This profile uses the original single-tab store; converting the separate
+shared-tab store or replacing a real production owner is not supported here.
+
 ## 6. Change a feature or maintain the example
 
 The [consumer integration checklist](consumer-readiness.md#feature-and-backend-integration-checklist)
@@ -182,6 +219,30 @@ ordinary-entrypoint qualification together. Exported source/README are derived
 artifacts; do not maintain a second copy in the repository. Consumer agents start
 with the exported `AGENTS.md`, which maps these same owners and local commands.
 
+### Optional shared-tab profile
+
+Close all open views and stop the foreground application before changing its
+build profile. To run two same-origin Chromium tabs against one persistent
+client store, use the same setup and services commands, but replace build and
+start with:
+
+```sh
+pnpm build --multi-tab
+pnpm start --multi-tab
+```
+
+Start refuses a build made for another Target or profile. Both tabs must use
+the same browser profile, origin, Target and demo actor; each connecting tab
+needs the current session. SharedWorker and Web Locks are required. The two
+views share the saved draft and native upload queue; a stale draft save is
+refused. Closing one tab does not delete the queue. Explicit pause or credential
+refresh can pause the shared connection. The shared profile has a separate
+local database from the default single-tab profile: no implicit import or
+discard of earlier work. Do not run different build profiles or schema
+versions concurrently. This is a cooperative demo access profile, not
+production multi-user Identity. See the exact installed browser and normal
+CLI/UI journeys before claiming support.
+
 For upgrades, review the exact SDK version/archive, public API, optional peers,
 lock change and app-owned saved-schema/receipt compatibility. Keep an existing
 draft/queue/owner store through the changed-feature journey; a clean database
@@ -192,17 +253,19 @@ product remain separate actions.
 ## 7. Supported scope and evidence
 
 The supported first-app tuple is the exact Node, Linux service and Chromium
-profile recorded by qualification. Other operating systems, mobile, multi-tab,
-additional features sharing one queue and arbitrary saved-schema migrations
-require their own evidence. The current adapter accepts one allowlisted table
-and one insert per transaction; adding a second table-specific uploader is not
-multi-feature composition.
+profile recorded by qualification. Other operating systems, mobile,
+mixed-feature UI and arbitrary saved-schema migrations require their own
+evidence. The routed connector qualifies a single FIFO across explicitly
+allowlisted feature owners, with one insert per transaction. A second
+independent uploader is not multi-feature composition.
 
 Notes bounds live drafts and native pending commands to eight each, with
 256-UTF-16-unit titles. Retained settled admission/receipt history is not bounded
-by those limits. Production retention/compaction, restored-owner continuity,
-identity policy and operational packaging are not supplied by this example.
-A changed or restored owner must not be treated as a proven safe replay target.
+by those limits. Production retention/compaction, identity policy and operational packaging are
+not supplied by this example. The explicit held recovery-only route reconciles
+known receipts; it does not prove continuity or enable fresh admission after
+restore. A changed or restored owner must not be treated as a proven safe
+replay target.
 
 D12 records automated export/install/build/start and first-browser-outcome
 observations separately from the earlier portable SDK install measurement.

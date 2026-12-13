@@ -64,3 +64,29 @@ export function invalidateLease(account: BrowserAccount, target: string) {
   // Failed opening must not select another last-opened account.
   localStorage.setItem(leaseKey(account), JSON.stringify({ actor: actorOf(account), target, expiresAt: 0 }));
 }
+
+/** Observe the existing cooperative cached lease; never share a bearer. */
+export function sharedLeaseAllowed(account: BrowserAccount, target: string): boolean {
+  try { return cachedLease(account, target).expiresAt > Date.now(); }
+  catch { return false; }
+}
+
+/** A denied/removed lease seals other open tabs. A later grant is not a
+ * resurrection of an old Host; it must explicitly authenticate again. */
+export function watchLeaseInvalidation(account: BrowserAccount, target: string, denied: () => void): () => void {
+  const changed = (event: StorageEvent) => {
+    if (event.storageArea !== localStorage || (event.key !== null && event.key !== leaseKey(account))) { return; }
+    try {
+      const value: unknown = event.newValue === null ? null : JSON.parse(event.newValue);
+      if (parseLease(value, account, target).expiresAt <= Date.now()) { denied(); }
+    } catch { denied(); }
+  };
+  globalThis.addEventListener("storage", changed);
+  return () => { globalThis.removeEventListener("storage", changed); };
+}
+
+/** Prevent a late credentials response from overwriting an observed denial.
+ * The shared profile is cooperative and same-origin, not production IAM. */
+export function leaseSnapshot(account: BrowserAccount): string | null {
+  return localStorage.getItem(leaseKey(account));
+}
