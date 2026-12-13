@@ -179,7 +179,11 @@
           "workbox-window",
           "@agent-teams/sync-contracts",
           "node-or-bun",
-          "electron"
+          "electron",
+          "@agent-teams/identity-contracts",
+          "@bufbuild/protobuf",
+          "@connectrpc/connect",
+          "@connectrpc/connect-node"
         ],
         "builtins": [
           "node:assert/strict",

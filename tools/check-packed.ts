@@ -15,9 +15,10 @@ const workspace = resolve(import.meta.dirname, "..");
 const storePath = (await runTool("pnpm", ["store", "path"], { cwd: workspace })).trim();
 const options = process.argv.slice(2);
 assert.ok(options.length === 0 || (options.length === 1 &&
-  (options[0] === "--services" || options[0] === "--direct-no-wan")));
+  (options[0] === "--services" || options[0] === "--direct-no-wan" || options[0] === "--identity")));
 const services = options[0] === "--services";
 const directNoWan = options[0] === "--direct-no-wan";
+const identity = options[0] === "--identity";
 const sourceRevision = process.env.SYNC_QUALIFICATION_SOURCE_SHA;
 if (sourceRevision !== undefined) {
   assert.match(sourceRevision, /^[0-9a-f]{40}$/u);
@@ -105,6 +106,22 @@ async function runDirectNoWan(fixture: string) {
   ], { cwd: fixture, report: true, timeoutMs: 180_000 });
 }
 
+async function qualifyInstalledHost(fixture: string, archiveBytes: Uint8Array) {
+  if (identity) {
+    const expected = process.env.SYNC_IDENTITY_SDK_SHA256;
+    assert.ok(expected !== undefined && /^[0-9a-f]{64}$/u.test(expected));
+    assert.equal(digest(archiveBytes), expected, "Identity consumer must use the exact qualified SDK archive");
+    await run(fixture, ["test:identity"]);
+  } else { await run(fixture, ["test"]); }
+  if (services) {
+    await run(fixture, ["test:replication"]);
+    await run(fixture, ["test:browser"]);
+  }
+  if (directNoWan) {
+    await runDirectNoWan(fixture);
+  }
+}
+
 async function installedHosts(root: string, archives: readonly Archive[],
   sdkOnlyConsumerSetup: Awaited<ReturnType<typeof sdkContractsConsumer>>) {
   const implementation = archives.find((archive) => archive.name === sdk);
@@ -180,14 +197,7 @@ async function installedHosts(root: string, archives: readonly Archive[],
   }
   await run(host, ["exec", "stack-toolchain", "doctor"]);
   await run(host, ["exec", "stack-toolchain", "compile", "--project", fixturePath + "/tsconfig.json"]);
-  await run(fixture, ["test"]);
-  if (services) {
-    await run(fixture, ["test:replication"]);
-    await run(fixture, ["test:browser"]);
-  }
-  if (directNoWan) {
-    await runDirectNoWan(fixture);
-  }
+  await qualifyInstalledHost(fixture, archiveBytes);
   for (const archive of archives) { assert.deepEqual(await readFile(archive.path), archive.bytes); }
   const evidence = {
     qualification: "installed-independent-hosts",
@@ -207,7 +217,7 @@ async function installedHosts(root: string, archives: readonly Archive[],
     contractOnlyConsumer: true,
     sdkOnlyConsumerSetup,
     serviceAndChromium: services,
-    directNoWan,
+    directNoWan, identity,
   };
   const output = process.env.SYNC_QUALIFICATION_OUTPUT;
   if (output !== undefined) {

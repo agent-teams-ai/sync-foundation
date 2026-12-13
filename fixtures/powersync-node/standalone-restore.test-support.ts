@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import { Pool } from "pg";
 import { chromium } from "playwright";
 import type { BrowserContext, Page } from "playwright";
@@ -15,6 +14,7 @@ interface Scenario {
   readonly directory: string;
   readonly config: ReferenceAppConfig;
   readonly profile: string;
+  readonly receiptProfile: string;
   readonly errors: string[];
 }
 
@@ -29,7 +29,18 @@ async function onlineEditor(scenario: Scenario, context: BrowserContext, running
   const page = await openPage(context, running.url, scenario.errors, []);
   await page.getByLabel("Test session").fill(running.session);
   if (fresh) { await press(page, "open-account"); }
-  await press(page, "connect");
+  try { await press(page, "connect"); }
+  catch (failure) {
+    // Report only ordinary UI state, not credentials or stored user data.
+    const state = await page.evaluate(() => ({
+      connection: document.getElementById("connection-status")?.textContent,
+      offline: document.getElementById("offline-status")?.textContent,
+      message: document.getElementById("message")?.textContent,
+      busy: document.body.getAttribute("aria-busy"),
+      controlled: navigator.serviceWorker.controller !== null,
+    }));
+    throw new Error("Standalone restore editor did not become ready: " + JSON.stringify(state), { cause: failure });
+  }
   await page.getByLabel("Note ID").fill(running.noteId);
   await press(page, "select-note");
   await textIs(page, "server-state", row.title + " · revision " + String(row.revision));
@@ -86,7 +97,7 @@ async function stageEditors(scenario: Scenario, running: ReadyApp) {
   const row = before.note[0];
   assert.ok(row !== undefined);
   const unknownProfile = scenario.profile;
-  const knownProfile = join(scenario.profile, "restore-receipt");
+  const knownProfile = scenario.receiptProfile;
   let unknown: RetainedEditor;
   let known: RetainedEditor;
   let knownId: string;
