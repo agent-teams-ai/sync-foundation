@@ -5,7 +5,7 @@ import type { Resources } from "@get-modular/resources";
 import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from "@powersync/common";
 import type { CandidateDescription, PreparationPort } from "live-module-updates";
 import { createResourcesPreparation } from "live-module-updates/resources";
-import type { SyncCapabilities } from "./command-upload.contracts.js";
+import type { SyncCapabilities } from "../features/command-upload/composition/command-upload.contracts.js";
 
 export type SyncUploadEntry = ModuleEntry<SyncCapabilities, ModuleDeclaration, PowerSyncBackendConnector>;
 export type SyncOperation = "fetch-credentials" | "upload";

@@ -107,8 +107,7 @@
           "packages/sync-foundation/src/features/command-upload/composition/portable.ts",
           "packages/sync-foundation/src/features/command-upload/composition/connector.ts",
           "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts",
-          "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts",
-          "packages/sync-foundation/src/features/command-upload/composition/live-upload.ts"
+          "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts"
         ]
       },
       "moduleAssembly": [
@@ -117,7 +116,8 @@
         "packages/sync-foundation/src/get-modular.ts",
         "packages/sync-foundation/src/contracts.ts",
         "packages/sync-foundation/src/get-modular-contracts.ts",
-        "packages/sync-foundation/src/live.ts"
+        "packages/sync-foundation/src/live.ts",
+        "packages/sync-foundation/src/composition/live-upload.ts"
       ],
       "generatedRoots": []
     }
@@ -151,7 +151,7 @@
       "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts"
     ],
     "liveComposition": [
-      "packages/sync-foundation/src/features/command-upload/composition/live-upload.ts",
+      "packages/sync-foundation/src/composition/live-upload.ts",
       "packages/sync-foundation/src/live.ts"
     ],
     "tests": [

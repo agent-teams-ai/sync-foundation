@@ -105,8 +105,7 @@
         "packages/sync-foundation/src/features/command-upload/composition/command-upload.contracts.ts",
         "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts",
         "packages/sync-foundation/src/features/command-upload/composition/command-upload.declaration.ts",
-        "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts",
-        "packages/sync-foundation/src/features/command-upload/composition/live-upload.ts"
+        "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts"
       ],
       "dependencyMode": "runtime",
       "allow": {
@@ -118,9 +117,30 @@
         "packages": [
           "@powersync/common",
           "@get-modular/assembly",
-          "@agent-teams/sync-contracts",
+          "@agent-teams/sync-contracts"
+        ],
+        "builtins": [],
+        "runtimeReferences": []
+      }
+    },
+    {
+      "id": "sync.live-composition",
+      "roots": [
+        "packages/sync-foundation/src/composition/live-upload.ts"
+      ],
+      "entrypoints": [
+        "packages/sync-foundation/src/composition/live-upload.ts"
+      ],
+      "dependencyMode": "runtime",
+      "allow": {
+        "boundaries": [
+          "sync.composition"
+        ],
+        "packages": [
+          "@get-modular/assembly",
           "@get-modular/core",
           "@get-modular/resources",
+          "@powersync/common",
           "live-module-updates"
         ],
         "builtins": [],
@@ -156,7 +176,8 @@
       ],
       "allow": {
         "boundaries": [
-          "sync.composition"
+          "sync.composition",
+          "sync.live-composition"
         ],
         "packages": [
           "@agent-teams/sync-contracts"
