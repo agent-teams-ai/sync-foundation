@@ -30,7 +30,7 @@ storage. Installation, container-image downloads and the first browser visit nee
 network access. Offline startup applies after the shell, worker and WASM are
 installed; disabling WAN alone does not disconnect a localhost owner.
 
-For a new source checkout, select a D12 revision whose first-app qualification
+For a new source checkout, select a revision whose first-app qualification
 and artifacts are recorded by the owning delivery. Run from that checkout:
 
 <!-- notes-example:source -->
@@ -46,9 +46,10 @@ Choose a new absolute destination outside the checkout. Export refuses an
 existing destination. It supplies the audited application source closure, exact
 public SDK archive, native lock and required dependency patches. It does not
 install the private contracts archive or use workspace/source aliases.
-The source candidate is not an npm publication: published `0.1.0` predates the
-public `./contracts` entry; a subsequent release is tracked separately in
-[issue #2](https://github.com/agent-teams-ai/sync-foundation/issues/2).
+The exported example deliberately uses the exact source-bound SDK archive.
+The independently verified 0.3.0 package is also published for ordinary SDK
+consumers; see the [release record](qualification.md#released-030-and-exact-main-qualification-2026-12-13).
+Do not replace the export's archive or frozen lock implicitly.
 
 ## 2. Install, configure and build
 

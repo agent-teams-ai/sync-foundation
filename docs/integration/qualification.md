@@ -1,5 +1,44 @@
 # Relational SDK and offline client qualification
 
+## Released 0.3.0 and exact-main qualification (2026-12-13)
+
+The installed SDK release `@agent-teams/sync-foundation@0.3.0` was published
+from [`b0374e4`](https://github.com/agent-teams-ai/sync-foundation/commit/b0374e4eae27228f2b083497edc729ac8e62fa39).
+The [resulting-main run 49162898882](https://github.com/agent-teams-ai/sync-foundation/actions/runs/49162898882)
+and [explicit release run 49163776553](https://github.com/agent-teams-ai/sync-foundation/actions/runs/49163776553) passed their six
+functional jobs: native/service/Chromium, direct no-WAN, portable Windows x64,
+portable macOS ARM64, real Identity consumer and packaged Linux x64 Electron.
+Repository admission and all three CodeQL analyses passed on the release source.
+The manual release job also verified registry integrity, fresh independent npm
+installation/import and signed SLSA provenance. The first publish succeeded;
+the attestation endpoint initially returned 404 during propagation, and attempt 2
+verified the existing immutable version without publishing it again.
+
+The SDK tarball is 11,305 bytes, SHA-256
+`47d08019787f9304dd5629a1135aa37d9a03d775001bc530a8ff2bb31096e4c8`.
+The five SDK tarballs in the independently downloaded main/release execution
+archives (native, no-WAN and main Identity) are byte-identical. All eight
+resulting-main ZIP artifacts, including both SPDX inventories, plus the two
+release-run SDK ZIPs, passed independent SHA-256 and CRC checks. See the
+[release artifacts](https://github.com/agent-teams-ai/sync-foundation/actions/runs/49163776553#artifacts) and
+[main execution artifacts](https://github.com/agent-teams-ai/sync-foundation/actions/runs/49162898882#artifacts).
+The historical 0.2.0 release remains separately verified in
+[issue #2](https://github.com/agent-teams-ai/sync-foundation/issues/2).
+
+| Profile | Executed result on the release source |
+| --- | --- |
+| D13 mixed-feature native FIFO | Notes and Template feature-owned admission, lost-response retention and original queue drain. |
+| D14 shared Chromium writers | Two pages in one persistent profile, stale draft refusal, provider handoff and cold offline reopen. |
+| D15 schema and restore | Real SQLite v1/v2/v1/v2 rollback; actual PG archive restore, unknown original held, matching receipt reconciled without new effects. |
+| D16 direct custody | Native SQLite SIGKILL after commit, one owner effect/receipt, original retained, newer draft preserved and unknown continuity held. |
+| D17a Identity | Actual Keycloak/Identity/PostgreSQL/SQLite, natural lease expiry, explicit fresh login, revoked and different actor refusal. |
+| D17b desktop | Windows/macOS installed portable Node/SQLite; separately, packaged sandboxed Linux x64 Electron with two clean native exits, real service outage, retained draft, original receipt binding and profile/origin refusals. |
+
+This does not qualify native Windows/macOS Electron, native Android/iOS,
+production Identity/BFF or installers, arbitrary schema migrations, automatic
+replay after unknown owner restore, or actual product adoption. Do not infer
+those profiles from portable SDK, Chromium or Linux Electron evidence.
+
 The first private relational profile was delivered in
 [PR #1](https://github.com/agent-teams-ai/sync-foundation/pull/1).
 [PR #5](https://github.com/agent-teams-ai/sync-foundation/pull/5) extends it with
@@ -221,8 +260,8 @@ manifest. It then performs actual npm install from the exact tarball, offline
 npm ci and strict compilation of the portable root and contracts. It executes
 the portable owner/receipt fixture, compares dist bytes, and refuses an
 installed private contract package. The separate pnpm installs and service
-Hosts are retained. The public 0.2.0 source candidate is not an npm publication.
-The publication workflow requires both full native and isolated direct jobs,
+Hosts are retained. At the D9 checkpoint, the 0.2.0 source candidate was not
+yet published; the later release is recorded above. The publication workflow requires both full native and isolated direct jobs,
 all applicable exact-SHA CodeQL analyses and explicit matching version approval.
 
 ## D11 callback, opening and setup boundaries

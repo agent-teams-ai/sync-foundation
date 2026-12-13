@@ -179,3 +179,11 @@ newer drafts after cold reopen, and demonstrate no mutations or replication
 against the restored owner. Actual backup selection, fresh authority admission,
 replication rebootstrap, and operational data repair remain operator-owned.
 No complete recovery qualification is claimed until exact-head CI passes.
+
+## Resulting-main delivery checkpoint — 2026-12-13
+
+PRs #25, #26 and #27 are merged; the [release and executed profile matrix](../integration/qualification.md#released-030-and-exact-main-qualification-2026-12-13)
+binds the completed D13–D16, D17a and Linux/portable D17b profiles to the
+0.3.0 publication and resulting-main artifacts. R0 is complete. Native
+Windows/macOS Electron and native Android/iOS remain separate unqualified
+D17 platform work; production adoption and operations are not library evidence.

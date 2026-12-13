@@ -69,11 +69,15 @@ private workspace package. The source workspace separately keeps
 contract-only qualification. That artifact remains private and is not a public
 npm coordinate.
 
-The existing public npm release `@agent-teams/sync-foundation@0.1.0` predates
-the new `./contracts` subpath and direct-reader changes in this source successor.
-The 0.2.0 source candidate archive is qualification evidence, not a replacement
-for the published registry version. Subsequent publication is a separate release action
-with its own version and explicit approval gate.
+The published `@agent-teams/sync-foundation@0.3.0` includes these entries and
+routed feature-owner uploads. Install the exact version in an ordinary consumer
+with `npm install --save-exact @agent-teams/sync-foundation@0.3.0` and select
+optional peer engines only for the required profile. The
+[release record](qualification.md#released-030-and-exact-main-qualification-2026-12-13)
+identifies the verified archive and supported runtime boundaries. The 0.1.0
+archive predates `./contracts`; 0.2.0 and 0.3.0 have both been published.
+Source candidates and future releases still require exact-artifact qualification
+and explicit version-matched release authorization.
 
 ## Install the qualified SDK archive in a fresh project
 

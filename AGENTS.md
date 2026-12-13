@@ -74,9 +74,10 @@ and this repository's [Library adoption record](docs/integration/universal-sdk.m
 Use `pnpm sdk:check` for the complete native gate and `pnpm sdk:pack` for the
 qualified implementation and internal contract artifacts. Keep Foundation
 development-only. The internal `@agent-teams/sync-contracts` package is separately
-packable for contract-only qualification. The qualified source successor exposes
-its declarations from `@agent-teams/sync-foundation/contracts`; the already
-published 0.1.0 archive predates that subpath. The SDK archive must not depend on
+packable for contract-only qualification. The published 0.3.0 SDK exposes
+its declarations from `@agent-teams/sync-foundation/contracts`; the historical
+0.1.0 archive predates that subpath. See the
+[exact release record](docs/integration/qualification.md#released-030-and-exact-main-qualification-2026-12-13). The SDK archive must not depend on
 the private workspace package at runtime. New languages require actual installed
 implementation calls, not compilation alone. No generation command for authored APIs.
 

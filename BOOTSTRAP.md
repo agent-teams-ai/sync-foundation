@@ -1,7 +1,7 @@
 # Sync Foundation bootstrap
 
-Status: implemented SDK with a published 0.1.0 baseline and separately qualified
-reference Hosts; the bootstrap caller is pinned to an accepted immutable central
+Status: implemented SDK with a verified published 0.3.0 release and separately
+qualified reference Hosts; the bootstrap caller is pinned to an accepted immutable central
 checker. The owner selected this repository as the
 independent synchronization library. Intended classification: organization-owned
 production library, Foundation consumer, not a governance/controller producer.
