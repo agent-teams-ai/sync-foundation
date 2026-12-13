@@ -115,7 +115,8 @@ await test("documented standalone app preserves offline work and server data thr
     ["services:down", "services:down"], ["start", "start"]] as const) {
     assert.equal(scripts[script], "node reference-app.cli.ts " + action, "execute the identical documented Node entrypoint");
   }
-  const profile = await mkdtemp(join(tmpdir(), "sync-first-app-browser-"));
+  const profileRoot = await mkdtemp(join(tmpdir(), "sync-first-app-browser-"));
+  const profile = join(profileRoot, "legacy");
   const apps: RunningApp[] = [];
   const pageErrors: string[] = [];
   const commands: string[] = [];
@@ -133,7 +134,7 @@ await test("documented standalone app preserves offline work and server data thr
       try { await docker(directory, config, [...referenceComposeArgs(config), "down", "--volumes"]); }
       catch (failure) { failures.push(failure); }
     }
-    try { await rm(profile, { recursive: true, force: true }); } catch (failure) { failures.push(failure); }
+    try { await rm(profileRoot, { recursive: true, force: true }); } catch (failure) { failures.push(failure); }
     if (failures.length > 0) { throw new AggregateError(failures, "Standalone example qualification cleanup failed"); }
   });
   const started = performance.now();
@@ -228,10 +229,15 @@ await test("documented standalone app preserves offline work and server data thr
   await page.getByLabel("Test session").fill(current.session);
   await press(page, "connect");
   await textIs(page, "server-state", title + " · revision 2");
+  // This workspace is now synchronized. Release the ordinary native database
+  // owner before switching browser profiles; the earlier pending-work cold
+  // restart deliberately exercises process exit without this explicit close.
+  await press(page, "close");
+  await textIs(page, "connection-status", "No workspace is open.");
   await context.close(); context = undefined;
   await stop(directory, restarted, current.url);
-  const shared = await sharedJourney(directory, config, profile, title, pageErrors);
-  const restore = await standaloneRestoreJourney({ directory, config, profile, errors: pageErrors });
+  const shared = await sharedJourney(directory, config, profileRoot, title, pageErrors);
+  const restore = await standaloneRestoreJourney({ directory, config, profile, receiptProfile: join(profileRoot, "restore-receipt"), errors: pageErrors });
   await normal(directory, "services:down");
   assert.equal((await docker(directory, config, ["ps", "--all", "--quiet", "--filter", "label=com.docker.compose.project=" + config.projectName])).trim(), "");
   assert.deepEqual(pageErrors, []);
