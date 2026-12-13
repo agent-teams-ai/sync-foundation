@@ -7,10 +7,11 @@ explicit product ownership.
 
 ## Current status
 
-The published `@agent-teams/sync-foundation@0.1.0` package provides portable,
-PowerSync and optional Get Modular exports. The 0.2.0 source candidate adds an internal, independently packable contract
-package, a public type-only contracts entry and direct PostgreSQL reader qualification.
-The candidate is not a new registry publication.
+The published `@agent-teams/sync-foundation@0.3.0` package provides portable
+command settlement, a type-only contracts entry, and optional PowerSync and
+Get Modular exports, including routed feature-owner uploads. The internal
+contracts package remains private. The [release and qualification record](docs/integration/qualification.md#released-030-and-exact-main-qualification-2026-12-13)
+binds the registry archive to the tested source and lists the supported profiles.
 The qualification route builds both archives and installs them
 into independent note and template Hosts, then exercises native SQLite,
 PostgreSQL/PowerSync, Chromium OPFS, process-crash recovery and a bounded LMU
@@ -25,9 +26,9 @@ The owned [FMS profile](architecture/foundation/feature-modules.json) is checked
 by the native gates. The central bootstrap caller is pinned to an accepted
 immutable checker revision; the [qualification guide](docs/integration/qualification.md)
 and source-bound [D11 checks](https://github.com/agent-teams-ai/sync-foundation/pull/23#issuecomment-7626396038)
-distinguish configuration recognition from actual execution. The 0.1.0 npm
-release is recorded separately; product adoption and subsequent releases retain
-their own gates. Fully Local products retain their independent authority.
+distinguish configuration recognition from actual execution. The 0.1.0 and
+0.2.0 releases remain immutable; product adoption and subsequent releases
+retain their own gates. Fully Local products retain their independent authority.
 
 ## Start here
 
@@ -54,8 +55,11 @@ The broader ecosystem design and engine comparison are in
 This repository owns its implementation plan; existing product contracts,
 organization standards and upstream library owners retain authority.
 
-Use the exact qualified 0.2.0 candidate archive until its separate npm
-publication is verified. The published 0.1.0 artifact remains immutable.
+For an SDK consumer, pin the verified published version:
+`npm install --save-exact @agent-teams/sync-foundation@0.3.0`.
+Use the exact exported archive and frozen lock for the standalone Notes example.
+Native Windows/macOS Electron, native mobile, production packaging/Identity
+and real product adoption require separate qualification.
 
 ## Paradev implementation reference (2026-12-02; advisory)
 

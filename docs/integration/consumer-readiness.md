@@ -80,13 +80,14 @@ authority; optional client SQLite remains a projection/intent store.
 
 ## Connect the first artifact
 
-The published package is `@agent-teams/sync-foundation@0.1.0`; it predates the
-type-only `./contracts` entry. For the 0.2.0 source successor, follow the
+Use the exact published `@agent-teams/sync-foundation@0.3.0` pin. Its
+[release record](qualification.md#released-030-and-exact-main-qualification-2026-12-13)
+records the verified registry integrity, signed provenance and installed consumer.
+For a source candidate or the exported example, follow the
 [SDK-only archive installation](universal-sdk.md#install-the-qualified-sdk-archive-in-a-fresh-project)
-using an exact qualified artifact and frozen consumer lock. That candidate is
-not an npm publication. The [D10 delivery](https://github.com/agent-teams-ai/sync-foundation/pull/22#issuecomment-7625083180)
-records its historical baseline; [D11](https://github.com/agent-teams-ai/sync-foundation/pull/23#issuecomment-7626396038)
-records the delivered boundary corrections. D12 needs its own source-bound evidence.
+with its exact source-bound artifact and frozen consumer lock. The 0.1.0 release
+predates the type-only `./contracts` entry; D9–D12 introduced that boundary
+and the ordinary developer route. Their dated records remain historical.
 Verify archive integrity and peer/runtime closure. For local development use
 the existing Foundation local link/pack route where supported; validate ordinary
 isolated install as well.
