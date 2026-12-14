@@ -66,10 +66,10 @@ async function verifyBrowserReopen(input: { readonly resources: BrowserResources
   await page.goto(url);
   await page.waitForFunction(() => "liveBrowser" in globalThis);
   const current = owner.rotateSession("owner");
-  const open = (input: { readonly target: string; readonly session: string }) => page.evaluate(async value => {
+  const open = (scope: { readonly target: string; readonly session: string }) => page.evaluate(async value => {
     const g = globalThis as LiveGlobal;
     g.observer = await g.liveBrowser.openObserver(value.target, value.session);
-  }, input);
+  }, scope);
   await assert.rejects(open({ target, session: revokedSession }), /browser.access-denied/u);
   await assert.rejects(open({ target: target + "-wrong", session: current }), /browser.scope-mismatch/u);
   await assert.rejects(open({ target, session: owner.otherSession }), /browser.scope-mismatch/u);
