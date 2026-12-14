@@ -394,7 +394,9 @@ async function publish(owner: Owner): Promise<never> {
     }
     // No explicit upload invocation. The native worker must consume the
     // original and terminate this actual process at the commit/receipt cut.
-    await eventually(() => Promise.resolve(false), "native connected worker did not reach process-loss barrier");
+    await new Promise<never>((_resolve, reject) => {
+      setTimeout(() => reject(new Error("Native connected worker did not reach process-loss barrier")), 90_000);
+    });
   } else {
     await seedOriginal(owner);
     await runtime.invoke("upload");
@@ -405,7 +407,7 @@ async function publish(owner: Owner): Promise<never> {
 async function recover(owner: Owner) {
   const { pool, receiver, database, session, runtime, prepared, credentialReads, deniedRequests } = owner;
   const before = recoveryRecord(await readEvidence("owner-before-kill.json"));
-  assert.equal(typeof before.pid, "number");
+  assert.ok(typeof before.pid === "number");
   assert.notEqual(before.pid, process.pid);
   // Each failed cold attach is closed and fenced before the next real acquisition.
   // The effect-loss case still proves 1→2→3 without those intervening owners.
