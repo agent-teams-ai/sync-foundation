@@ -15,9 +15,14 @@
     "docs/decisions/0003-local-authority-and-sdk-engineering.md",
     "docs/decisions/0004-independent-sync-contracts-and-live-composition.md"
   ],
-  "productionRoots": ["packages"],
+  "productionRoots": [
+    "packages"
+  ],
   "applicationRoots": [],
-  "excludedRoots": ["fixtures", "tools"],
+  "excludedRoots": [
+    "fixtures",
+    "tools"
+  ],
   "extensions": [],
   "deviations": [],
   "topology": {
@@ -72,7 +77,9 @@
       "role": "platform",
       "root": "packages/sync-foundation",
       "sourceRoot": "packages/sync-foundation/src",
-      "testRoots": ["packages/sync-foundation/tests"],
+      "testRoots": [
+        "packages/sync-foundation/tests"
+      ],
       "testFeaturesRoot": "packages/sync-foundation/tests/features",
       "features": [
         {
@@ -125,6 +132,7 @@
     "pnpm quality:coverage:scope",
     "pnpm quality:coverage",
     "pnpm format:check",
+    "pnpm docs:protocol:check",
     "pnpm check"
   ],
   "consumerModuleStandard": {
@@ -170,6 +178,7 @@
       "pnpm test:packed",
       "pnpm test:packed:services",
       "pnpm format:check",
+      "pnpm docs:protocol:check",
       "pnpm check"
     ]
   }
