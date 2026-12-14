@@ -1,0 +1,176 @@
+name: D19 optional durable authority preflight
+on:
+  push:
+    branches: [qualification/d19-postgres-authority-lock]
+permissions:
+  contents: read
+jobs:
+  authority-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - name: Generate native fixture-only optional peer lock
+        run: |
+          set -euo pipefail
+          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          out="$RUNNER_TEMP/d19-authority"
+          mkdir -p "$out"
+          cp pnpm-lock.yaml "$out/"
+          git diff -- pnpm-lock.yaml > "$out/native-lock.diff"
+          (cd "$out"; sha256sum pnpm-lock.yaml > SHA256SUMS)
+          git rev-parse HEAD > "$out/source-revision.txt"
+          pnpm install --frozen-lockfile
+          pnpm peers check
+      - name: Verify the existing native architecture and isolated public SDK
+        run: |
+          set -euo pipefail
+          pnpm check:fast
+          pnpm test:packed
+          pnpm example:prepare "$RUNNER_TEMP/notes"
+          pnpm --dir "$RUNNER_TEMP/notes" install --offline --frozen-lockfile
+          pnpm --dir "$RUNNER_TEMP/notes" typecheck
+      - name: Install the exact LMU qualified native PostgreSQL cohort
+        # Same pinned PGDG engine and signing-key fingerprint as LMU 0.4.0 source
+        # 1bdad4636500efd4adad0270d6f1aa18494dfab2. No published credentials.
+        env:
+          PG_VERSION: 19.0-2.pgdg24.04+1
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/d19-postgresql.asc"
+          gpg --batch --with-colons --show-keys "$RUNNER_TEMP/d19-postgresql.asc" > "$RUNNER_TEMP/d19-authority/postgresql-signing-key.txt"
+          test "$(awk -F: '$1 == "pub" { count++ } END { print count }' "$RUNNER_TEMP/d19-authority/postgresql-signing-key.txt")" = 1
+          test "$(awk -F: '$1 == "fpr" { print $10; exit }' "$RUNNER_TEMP/d19-authority/postgresql-signing-key.txt")" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          sudo install -D -m 0644 "$RUNNER_TEMP/d19-postgresql.asc" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          sudo rm -f /etc/apt/sources.list.d/pgdg.list
+          printf '%s\n' 'Types: deb' 'URIs: https://apt.postgresql.org/pub/repos/apt' 'Suites: noble-pgdg' 'Architectures: amd64' 'Components: main' 'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' | sudo tee /etc/apt/sources.list.d/pgdg.sources
+          sudo install -d /etc/postgresql-common
+          printf '%s\n' 'create_main_cluster = false' | sudo tee /etc/postgresql-common/createcluster.conf
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 apt-get -o Dpkg::Options::=--force-confold install --yes --no-install-recommends "postgresql-19=$PG_VERSION" "postgresql-client-19=$PG_VERSION" "libpq5=$PG_VERSION" 2>&1 | tee "$RUNNER_TEMP/d19-authority/postgresql-install.log"
+          test "$(cat /etc/postgresql-common/createcluster.conf)" = 'create_main_cluster = false'
+          pg_lsclusters --no-header | tee "$RUNNER_TEMP/d19-authority/postgresql-system-clusters.txt"
+          awk '$1 == "19" && $2 == "main" { found = 1 } END { exit found }' "$RUNNER_TEMP/d19-authority/postgresql-system-clusters.txt"
+          for package in postgresql-19 postgresql-client-19 libpq5; do
+            test "$(dpkg-query -W -f='${Version}' "$package")" = "$PG_VERSION"
+          done
+          dpkg-query -W -f='${Package}\t${Version}\n' postgresql-19 postgresql-client-19 libpq5 postgresql-common | tee "$RUNNER_TEMP/d19-authority/postgresql-packages.txt"
+      - name: Start a real durable socket-only PostgreSQL cluster
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/d19-pg"
+          mkdir -p "$root/socket"
+          bin=/usr/lib/postgresql/19/bin
+          "$bin/initdb" --pgdata "$root/data" --username sync_fixture --auth-local=trust --auth-host=reject --encoding=UTF8 --no-locale
+          printf "\nlisten_addresses = ''\nunix_socket_directories = '%s'\nunix_socket_permissions = 0700\nfsync = on\nfull_page_writes = on\nsynchronous_commit = on\n" "$root/socket" >> "$root/data/postgresql.conf"
+          "$bin/pg_ctl" --pgdata "$root/data" --log "$root/server.log" --wait --timeout=20 start
+          settings=$("$bin/psql" -X -A -t -h "$root/socket" -U sync_fixture -d postgres -c "SELECT current_setting('server_version_num'), current_setting('fsync'), current_setting('full_page_writes'), current_setting('synchronous_commit'), current_setting('listen_addresses')")
+          test "$settings" = '190000|on|on|on|'
+          printf '%s\n' "$settings" > "$RUNNER_TEMP/d19-authority/postgresql-settings.txt"
+      - name: Actual installed LMU durable reconstruction preflight
+        working-directory: fixtures/powersync-node
+        run: |
+          set -euo pipefail
+          # Test-only one-shot worker. This deliberately proves reconstruction
+          # after a known committed publication, not lost publication ACK.
+          cat > .d19-authority-preflight.mjs <<'JS'
+          import assert from "node:assert/strict";
+          import { fstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+          import { writeFile, readFile } from "node:fs/promises";
+          import { join } from "node:path";
+          import { openPostgresAuthorityStore } from "live-module-updates/postgres";
+          import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
+          import { routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
+          import { createPowerSyncCommandRoute } from "@agent-teams/sync-foundation/powersync";
+          import { openClient } from "./client.ts";
+          import { uploadOptions } from "./notes.ts";
+          import { candidate, domainId } from "./lmu.test-support.ts";
+          const root = process.env.RUNNER_TEMP;
+          assert.ok(root);
+          const lockPath = join(root, "d19-pg", "host.lock");
+          const stat = statSync(lockPath, { bigint: true });
+          const fds = readdirSync("/proc/self/fd").map(Number).filter(fd => {
+            try { const other = fstatSync(fd, { bigint: true }); return other.dev === stat.dev && other.ino === stat.ino; }
+            catch (error) { if (error?.code === "EBADF") return false; throw error; }
+          });
+          assert.equal(fds.length, 1);
+          const fd = fds[0];
+          assert.match(readFileSync("/proc/self/fdinfo/" + fd, "utf8"), new RegExp("FLOCK\\s+ADVISORY\\s+WRITE\\s+" + process.pid + "\\s"));
+          const store = await openPostgresAuthorityStore({host: join(root, "d19-pg", "socket"), database: "postgres", user: "sync_fixture"});
+          await store.install();
+          const session = await store.open({domainId, incarnation: "d19-preflight-1", initial: candidate("A"), history: {maxAttempts: 4, maxBytes: 65536}, lock: {path: lockPath, fd}});
+          const database = await openClient(join(root, "d19-pg", "client.sqlite"));
+          const prepared = [];
+          const preparation = createSyncPreparation(database, async description => {
+            prepared.push(description.generationId);
+            return {entry: routedPowerSyncEntry, host: {
+              routes: [createPowerSyncCommandRoute(uploadOptions(async () => {throw new Error("No business command in this preflight");}))],
+              async fetchCredentials() {return null;}
+            }};
+          });
+          const attached = await session.attach({preparation,
+            compatibility: {check: ({candidate: proposed}) => proposed.contract.id === domainId && proposed.contract.revision === "1" ? {status:"compatible"} : {status:"refused", reason:"incompatible"}},
+            limits: {maxAttempts:4, maxCandidates:2, maxRetainedPredecessors:2, maxActiveWork:8}});
+          assert.equal(attached.status, "attached");
+          const runtime = attached.runtime;
+          const first = process.env.SYNC_A4_PHASE === "publish";
+          const receiptPath = join(root,"d19-authority","original-publication.json");
+          if (first) {
+            assert.equal(session.inspect().ownerEpoch, "1");
+            assert.deepEqual(prepared, ["A"]);
+            const result = runtime.startUpdate({attemptId:"to-B",candidate:candidate("B")});
+            assert.equal(result.status, "started");
+            assert.equal((await result.handle.completion).publication.status, "committed");
+            assert.deepEqual(prepared, ["A","B"]);
+            const original = await session.original("to-B");
+            assert.equal(original.status, "known");
+            assert.equal(original.receipt?.status, "committed");
+            await writeFile(receiptPath, JSON.stringify(original) + "\n");
+            await writeFile(join(root,"d19-authority","owner-before-kill.json"), JSON.stringify({pid: process.pid, owner: session.inspect(), prepared}) + "\n");
+            process.kill(process.pid, "SIGKILL");
+          } else {
+            const state = await session.reconcile();
+            assert.equal(state.ownerEpoch, "2");
+            assert.equal(state.head.generationId,"B");
+            assert.deepEqual(prepared, ["B"]);
+            assert.deepEqual(await session.original("to-B"), JSON.parse(await readFile(receiptPath,"utf8")));
+            assert.deepEqual(await runtime.invoke("fetch-credentials"), {status:"returned",generationId:"B",value:{kind:"credentials",credentials:null}});
+            assert.equal((await session.close()).complete,true);
+            await store.close();
+            await database.close();
+            await writeFile(join(root,"d19-authority","reconstructed-owner.json"),JSON.stringify({sourceRevision:process.env.GITHUB_SHA,pid:process.pid,ownerEpoch:state.ownerEpoch,head:state.head,prepared,originalReceiptUnchanged:true,priorProcessKilled:true,publicationAckLost:false,businessEffectRecovery:false})+"\n");
+          }
+          JS
+          lock="$RUNNER_TEMP/d19-pg/host.lock"
+          touch "$lock"
+          set +e
+          SYNC_A4_PHASE=publish flock --no-fork --nonblock "$lock" node .d19-authority-preflight.mjs
+          status=$?
+          set -e
+          test "$status" = 137
+          SYNC_A4_PHASE=reopen flock --no-fork --nonblock "$lock" node .d19-authority-preflight.mjs
+          rm .d19-authority-preflight.mjs
+      - name: Stop only the disposable native cluster
+        if: always()
+        run: |
+          root="$RUNNER_TEMP/d19-pg"
+          if [ -f "$root/data/postmaster.pid" ]; then
+            /usr/lib/postgresql/19/bin/pg_ctl --pgdata "$root/data" --wait --timeout=20 --mode=fast stop
+          fi
+          if [ -f "$root/server.log" ]; then cp "$root/server.log" "$RUNNER_TEMP/d19-authority/postgresql-server.log"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-authority-${{ github.sha }}
+          path: ${{ runner.temp }}/d19-authority/
+          if-no-files-found: error

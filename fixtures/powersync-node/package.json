@@ -38,6 +38,8 @@
     "@agent-teams/identity-contracts": "catalog:",
     "@bufbuild/protobuf": "catalog:",
     "@connectrpc/connect": "catalog:",
-    "@connectrpc/connect-node": "catalog:"
+    "@connectrpc/connect-node": "catalog:",
+    "@mikro-orm/core": "catalog:",
+    "@mikro-orm/postgresql": "catalog:"
   }
 }
