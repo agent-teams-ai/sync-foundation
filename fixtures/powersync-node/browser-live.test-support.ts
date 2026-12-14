@@ -35,7 +35,9 @@ async function verifyReceiverRefusal(owner: Owner, pool: Pool, session: string, 
     [{ title: "before", revision: 1 }]);
 }
 
-async function revokePending(provider: Page, observer: Page, owner: Owner, pool: Pool, session: string, intent: RenameIntent) {
+async function revokePending(input: { readonly provider: Page; readonly observer: Page; readonly owner: Owner;
+  readonly pool: Pool; readonly session: string; readonly intent: RenameIntent }) {
+  const { provider, observer, owner, pool, session, intent } = input;
   await observer.evaluate(value => (globalThis as LiveGlobal).observer.enqueue(value), intent);
   await provider.evaluate(() => (globalThis as LiveGlobal).provider.revocationEntered());
   const original = await observer.evaluate(() => (globalThis as LiveGlobal).observer.queueBytes());
@@ -54,8 +56,10 @@ async function revokePending(provider: Page, observer: Page, owner: Owner, pool:
   return original;
 }
 
-async function verifyBrowserReopen(resources: BrowserResources, profile: string, url: string, target: string,
-  owner: Owner, revokedSession: string, original: string, first: RenameIntent, revoked: RenameIntent, draft: unknown) {
+async function verifyBrowserReopen(input: { readonly resources: BrowserResources; readonly profile: string;
+  readonly url: string; readonly target: string; readonly owner: Owner; readonly revokedSession: string;
+  readonly original: string; readonly first: RenameIntent; readonly revoked: RenameIntent; readonly draft: unknown }) {
+  const { resources, profile, url, target, owner, revokedSession, original, first, revoked, draft } = input;
   const context = await launch(resources, profile, false);
   const page = context.pages()[0] ?? await context.newPage();
   page.on("pageerror", error => { resources.pageErrors.push(error.message); });
@@ -194,7 +198,7 @@ export async function browserLiveJourney(t: TestContext) {
   }
   assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = ANY($1::uuid[])", [[first.requestId, second.requestId]])).rowCount, 2);
   assert.deepEqual(await observer.evaluate(id => (globalThis as LiveGlobal).observer.exportDraft(id), first.noteId), draft);
-  const original = await revokePending(provider, observer, owner, pool, bSession, revoked);
+  const original = await revokePending({ provider, observer, owner, pool, session: bSession, intent: revoked });
   assert.deepEqual(await sharedWorkers(), initialWorkers);
   await cdp.detach();
   await observer.evaluate(() => (globalThis as LiveGlobal).observer.close());
@@ -203,7 +207,7 @@ export async function browserLiveJourney(t: TestContext) {
   assert.deepEqual(await provider.evaluate(() => (globalThis as LiveGlobal).provider.releases()), ["A", "B"]);
   await provider.close();
   await context.close();
-  await verifyBrowserReopen(resources, profile, url, target, owner, bSession, original, first, revoked, draft);
+  await verifyBrowserReopen({ resources, profile, url, target, owner, revokedSession: bSession, original, first, revoked, draft });
   assert.deepEqual(resources.pageErrors, []);
   await flowEvidence(t, "connected-browser-live-sync", {
     sharedWorkerTargetIds: initialWorkers, sameWorkerAcrossPublicationAndRetry: true, nativeWorkerRetry: true,
