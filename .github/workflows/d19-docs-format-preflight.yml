@@ -1,0 +1,63 @@
+name: D19 native documentation and format preflight
+on:
+  push:
+    branches: [qualification/d19-docs-and-format]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 065da36a4d6768b57ef1385b255f29635491a729
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - name: Discover exact native documentation and formatter contracts
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 065da36a4d6768b57ef1385b255f29635491a729
+          out="$RUNNER_TEMP/d19-docs-format"
+          mkdir -p "$out"
+          git rev-parse HEAD > "$out/source-revision.txt"
+          pnpm install --frozen-lockfile
+          pnpm peers check
+          pnpm exec agent-teams-docs --help > "$out/docs-help.txt"
+          pnpm exec agent-teams-docs-managed --help > "$out/docs-managed-help.txt"
+          pnpm exec stack-toolchain --help > "$out/stack-help.txt"
+          for package in docs-protocol docs-protocol-agent-teams; do
+            root="node_modules/@agent-teams/$package"
+            cp "$root/package.json" "$out/$package-package.json"
+            if [ -f "$root/README.md" ]; then cp "$root/README.md" "$out/$package-README.md"; fi
+            find -L "$root" -maxdepth 2 -type f -not -path '*/node_modules/*' | sort > "$out/$package-files.txt"
+          done
+          # These diagnostics intentionally report their own real exit codes.
+          # No baseline or managed state is accepted by this diagnostic job.
+          set +e
+          pnpm exec stack-toolchain format:check --json > "$out/format-check.json" 2> "$out/format-check.stderr"
+          printf 'format=%s\n' "$?" > "$out/exit-status.txt"
+          pnpm exec agent-teams-docs init --help > "$out/docs-init-help.txt" 2>&1
+          printf 'init-help=%s\n' "$?" >> "$out/exit-status.txt"
+          pnpm exec agent-teams-docs-managed plan --consumer . --to docs-2026-12-12-typescript-starter-v3-r2 --authority-revision 98fd9f0557a99c46d079ed68dabcfb4ee08ac90c --json > "$out/managed-plan.json" 2> "$out/managed-plan.stderr"
+          printf 'managed-plan=%s\n' "$?" >> "$out/exit-status.txt"
+          set -e
+          git status --porcelain=v1 > "$out/worktree-status.txt"
+          cat "$out/exit-status.txt"
+          cat "$out/docs-init-help.txt"
+          cat "$out/managed-plan.stderr"
+          test ! -s "$out/worktree-status.txt"
+          (cd "$out"; sha256sum * > "$RUNNER_TEMP/d19-docs-format.SHA256SUMS")
+          mv "$RUNNER_TEMP/d19-docs-format.SHA256SUMS" "$out/SHA256SUMS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-docs-format-${{ github.sha }}
+          path: ${{ runner.temp }}/d19-docs-format/
+          if-no-files-found: error
