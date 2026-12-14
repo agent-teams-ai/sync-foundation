@@ -119,12 +119,16 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
   const database = active.database;
   const { authority } = createAuthority();
   const resume = Promise.withResolvers<void>();
+  const resumeCredential = Promise.withResolvers<void>();
   const calls: string[] = [];
   const credentials: string[] = [];
   const released: string[] = [];
   const aSession = receiver.session;
   let bSession: string | undefined;
   let aHeld = false;
+  let holdNextACredential = false;
+  let aCredentialHeld = false;
+  let staleCredentialCheck: Promise<void> | undefined;
   let failedBReceipt = false;
   let runtime: UpdateRuntime<readonly [SyncOperation], SyncOperationResult> | undefined;
   let update: UpdateHandle | undefined;
@@ -163,8 +167,15 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
           return receipt;
         }))],
         async fetchCredentials() {
+          const hold = generation === "A" && holdNextACredential;
+          if (hold) { holdNextACredential = false; }
           const value = await transport.fetchCredentials();
           credentials.push(generation);
+          if (hold) {
+            assert.ok(value);
+            aCredentialHeld = true;
+            await resumeCredential.promise;
+          }
           return value;
         },
       },
@@ -187,9 +198,9 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
         limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
       });
     } catch (error) { await initial.close(); throw error; }
-    const stable = createConnectedSyncConnector(database, runtime);
+    const stable = createConnectedSyncConnector(database, runtime, () => authority.read().head.generationId);
     await assert.rejects(() => stable.uploadData(foreign.database), /database mismatch/u);
-    assert.deepEqual(calls, []);
+    assert.equal(calls.length, 0);
     // The actual SDK, not the test, calls uploadData for both original commands.
     await database.connect(stable);
     await observeRevision(active, first.noteId, 1, "before");
@@ -206,6 +217,10 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
     assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [first.requestId])).rowCount, 1);
     assert.equal((await database.getNextCrudTransaction())?.crud[0]?.id, first.requestId);
     assert.equal(database.connected, true);
+    // Hold an actual A credential response obtained while A was current.
+    holdNextACredential = true;
+    staleCredentialCheck = assert.rejects(() => stable.fetchCredentials(), /credential generation changed/u);
+    await eventually(() => Promise.resolve(aCredentialHeld), "A credential response retained across publication");
     // Rotate the existing owner session, not the account or Target. The old
     // receiver session can no longer acquire credentials or admit a new effect.
     bSession = receiver.rotateSession("owner");
@@ -214,6 +229,8 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
     update = successor.handle;
     assert.equal((await update.firstPublication).status, "unknown");
     assert.equal((await update.reconcile()).publication.status, "committed");
+    resumeCredential.resolve();
+    await staleCredentialCheck;
     assert.ok(await stable.fetchCredentials(), "same connected callback selects B's actual credentials");
     assert.ok(credentials.includes("B"));
     await assert.rejects(() => connector(receiver.api, aSession).fetchCredentials());
@@ -223,7 +240,7 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
       [{ title: "before", revision: 1 }]);
     await assert.rejects(() => stable.uploadData(database), /uploader busy/u);
     assert.deepEqual(calls, ["A:" + first.requestId]);
-    assert.deepEqual(released, []);
+    assert.equal(released.length, 0);
     assert.equal((await database.getNextCrudTransaction())?.crud[0]?.id, first.requestId);
     assert.equal(database.connected, true);
     await enqueue(database, second);
@@ -250,13 +267,15 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
     await flowEvidence(t, "connected-native-live-sync", {
       actualPostgreSQL: true, actualPowerSync: true, actualNativeSQLite: true,
       oneStableConnector: true, hostDidNotReconnect: true, heldASettledAfterPublication: true,
-      staleSessionRefusedBeforeEffect: true, busyRefusedWithoutAck: true,
+      staleSessionRefusedBeforeEffect: true, lateACredentialRefused: true, busyRefusedWithoutAck: true,
       nativeRetryAfterLostBReceipt: true, originalOwnerEffects: 2, originalReceipts: 2,
       scope: "Node/native cooperative operation TEST Host; not browser shared-worker or durable LMU recovery",
     });
   } finally {
     resume.resolve();
-    try { if (database.connected) { await database.disconnect(); } }
-    finally { try { await update?.reconcile(); } finally { await runtime?.close(); } }
+    resumeCredential.resolve();
+    try { await staleCredentialCheck; }
+    finally { try { if (database.connected) { await database.disconnect(); } }
+    finally { try { await update?.reconcile(); } finally { await runtime?.close(); } } }
   }
 });

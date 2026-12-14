@@ -155,11 +155,14 @@ Use the exact qualified cohort (LMU 0.4.0, Resources 0.2.3, GM 0.8.0; Node
 26.12.1 in this reference). Do not pass this operation adapter as an automatic
 network reconnect mechanism. It does not qualify hot replacement of an
 already-connected PowerSync worker or arbitrary native/mobile products.
-For the connected profile, `createConnectedSyncConnector(database, runtime)` exposes
+For the connected profile, `createConnectedSyncConnector(database, runtime, readCurrentGeneration)` exposes
 one stable PowerSync callback surface backed by the finite LMU invocation port.
 A busy, refused or failed invocation throws to the existing upstream retry
 owner; it does not acknowledge the queue or start a timer. Use only the same
-borrowed database and an already-admitted Host; the receiver still checks
-current authority. The connected native qualification is a D19 candidate;
+borrowed database and an already-admitted Host. The synchronous generation
+reader must observe the existing canonical owner head; a delayed response
+from the old generation is refused rather than handed to the worker. The
+receiver still checks current authority. This does not revoke a token already
+issued to a network stream; token lifetime/revocation remains Host policy. The connected native qualification is a D19 candidate;
 shared browser worker and process-loss recovery require separate evidence.
 See the [D18 scope](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/plans/sync-live-composition-alignment.md).

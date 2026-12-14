@@ -75,28 +75,34 @@ export function createSyncPreparation(
  * LMU selects each admitted invocation. PowerSync alone schedules upload retries;
  * a refused, failed or busy invocation is never a successful native upload.
  * The Host retains database, session and receiver authority for the whole lifetime.
+ * readCurrentGeneration reads that same canonical owner head, never a second
+ * registry or a diagnostic LMU snapshot. This does not revoke existing tokens.
  */
 export function createConnectedSyncConnector(
   database: CommonPowerSyncDatabase,
   runtime: Pick<UpdateRuntime<readonly [SyncOperation], SyncOperationResult>, "invoke">,
+  readCurrentGeneration: () => string,
 ): PowerSyncBackendConnector {
   const invoke = runtime.invoke.bind(runtime);
-  async function run(operation: SyncOperation): Promise<SyncOperationResult> {
+  async function run(operation: SyncOperation) {
     const outcome = await invoke(operation);
     if (outcome.status !== "returned") {
       throw new Error("Live Sync invocation did not return", { cause: outcome });
     }
-    return outcome.value;
+    return outcome;
   }
   return {
     async fetchCredentials() {
-      const result = await run("fetch-credentials");
-      if (result.kind !== "credentials") { throw new Error("Unexpected Live Sync credential result"); }
-      return result.credentials;
+      const outcome = await run("fetch-credentials");
+      if (outcome.value.kind !== "credentials") { throw new Error("Unexpected Live Sync credential result"); }
+      // A returned credential is not a retained effect receipt. Do not hand
+      // an old generation's response to the worker after a publication.
+      if (readCurrentGeneration() !== outcome.generationId) { throw new Error("Live Sync credential generation changed"); }
+      return outcome.value.credentials;
     },
     async uploadData(selectedDatabase) {
       if (selectedDatabase !== database) { throw new Error("Live Sync database mismatch"); }
-      const result = await run("upload");
+      const { value: result } = await run("upload");
       if (result.kind === "busy") { throw new Error("Live Sync uploader busy"); }
       if (result.kind !== "uploaded") { throw new Error("Unexpected Live Sync upload result"); }
     },
