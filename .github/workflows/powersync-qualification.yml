@@ -270,6 +270,7 @@ jobs:
         shell: bash
         env:
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SYNC_PORTABLE_RUNNER: ${{ matrix.os }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -279,17 +280,39 @@ jobs:
           import { join } from 'node:path';
           const qualified = join(process.env.RUNNER_TEMP, 'qualified');
           const consumer = join(process.env.RUNNER_TEMP, 'portable-consumer');
+          const contracts = join(process.env.RUNNER_TEMP, 'portable-contracts-consumer');
+          const expected = { 'macos-15': ['darwin', 'arm64'], 'windows-2025': ['win32', 'x64'] }[process.env.SYNC_PORTABLE_RUNNER];
+          assert.ok(expected, 'Unknown portable platform lane');
+          assert.deepEqual([process.platform, process.arch], expected);
+          assert.equal(process.versions.node, '26.12.1');
           const evidence = JSON.parse(readFileSync(join(qualified, 'installed-hosts.json'), 'utf8'));
           assert.equal(evidence.sourceRevision, process.env.SYNC_QUALIFICATION_SOURCE_SHA);
           assert.equal(evidence.serviceAndChromium, true);
           const archive = join(qualified, 'sync-foundation.tgz');
           const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
           assert.equal(digest, evidence.archiveSha256);
+          const contractsArchive = join(qualified, 'sync-contracts.tgz');
+          assert.equal(createHash('sha256').update(readFileSync(contractsArchive)).digest('hex'), evidence.contractsArchiveSha256);
+          assert.equal(evidence.contractOnlyConsumer, true);
+          mkdirSync(contracts);
+          copyFileSync(contractsArchive, join(contracts, 'sync-contracts.tgz'));
+          copyFileSync('fixtures/powersync-node/contracts-consumer.assertions.ts', join(contracts, 'contracts-consumer.assertions.ts'));
+          writeFileSync(join(contracts, 'package.json'), JSON.stringify({name: 'sync-portable-contracts', private: true, type: 'module', version: '1.0.0'}));
           mkdirSync(consumer);
           copyFileSync(archive, join(consumer, 'sync-foundation.tgz'));
           copyFileSync('fixtures/powersync-node/portable-consumer.ts', join(consumer, 'portable-consumer.ts'));
           writeFileSync(join(consumer, 'package.json'), JSON.stringify({name: 'sync-portable-desktop', private: true, type: 'module', version: '1.0.0'}));
           NODE
+          cd "$RUNNER_TEMP/portable-contracts-consumer"
+          npm install ./sync-contracts.tgz --omit=peer --ignore-scripts --save-exact --no-audit --no-fund
+          cp package-lock.json original-lock.json
+          npm ci --offline --omit=peer --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          assert.deepEqual(readFileSync('package-lock.json'), readFileSync('original-lock.json'));
+          NODE
+          node contracts-consumer.assertions.ts
           cd "$RUNNER_TEMP/portable-consumer"
           npm install ./sync-foundation.tgz --omit=peer --ignore-scripts --save-exact --no-audit --no-fund
           cp package-lock.json original-lock.json
@@ -303,10 +326,13 @@ jobs:
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
           const evidence = {qualification: 'installed-portable-desktop', sourceRevision: process.env.SYNC_QUALIFICATION_SOURCE_SHA,
             platform: process.platform, arch: process.arch, nodeVersion: process.versions.node,
             archiveSha256: createHash('sha256').update(readFileSync('sync-foundation.tgz')).digest('hex'),
-            frozenOfflineInstall: true, nativeSqliteReopen: true, optionalImportsAbsent: true};
+            contractsArchiveSha256: createHash('sha256').update(readFileSync(join(process.env.RUNNER_TEMP, 'portable-contracts-consumer', 'sync-contracts.tgz'))).digest('hex'),
+            frozenOfflineInstall: true, nativeSqliteReopen: true, optionalImportsAbsent: true,
+            contractOnlyConsumer: true, contractOnlyFrozenOfflineInstall: true};
           writeFileSync('desktop-evidence.json', JSON.stringify(evidence, null, 2) + '\n');
           console.log(JSON.stringify(evidence));
           NODE
