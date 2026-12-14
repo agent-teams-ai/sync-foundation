@@ -67,7 +67,7 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
     // wait on pg_ctl itself (not the PostgreSQL process tree).
     const script = [
       "$ErrorActionPreference='Stop'",
-      "$argsList=@('start','-D',('"' + $env:D19_PG_DATA + '"'),'-l',('"' + $env:D19_PG_LOG + '"'),'-w','-t','45')",
+      "$argsList=@('start','-D',([char]34 + $env:D19_PG_DATA + [char]34),'-l',([char]34 + $env:D19_PG_LOG + [char]34),'-w','-t','45')",
       "$p=Start-Process -FilePath $env:D19_PG_CTL -ArgumentList $argsList -RedirectStandardOutput $env:D19_PG_CTL_OUT -RedirectStandardError $env:D19_PG_CTL_ERR -PassThru",
       "if(-not $p.WaitForExit(55000)){ $p.Kill(); throw 'pg_ctl start deadline exceeded' }",
       "exit $p.ExitCode",
