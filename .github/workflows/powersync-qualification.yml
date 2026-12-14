@@ -671,7 +671,7 @@ jobs:
           assert.match(source?.digest?.gitCommit ?? '', /^[0-9a-f]{40}$/, 'source commit is missing');
           if (process.env.RELEASE_NEW_PUBLISH === 'true') assert.equal(source.digest.gitCommit, process.env.RELEASE_SHA);
           NODE
-    needs: [native-sync, direct-local-no-wan, durable-authority]
+    needs: [native-sync, direct-local-no-wan, durable-authority, portable-desktop, identity-consumer, packaged-electron]
     permissions:
       actions: read
       checks: read
