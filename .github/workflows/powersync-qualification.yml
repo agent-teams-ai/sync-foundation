@@ -132,11 +132,29 @@ jobs:
         run: |
           set -euo pipefail
           /usr/lib/postgresql/19/bin/psql -X -v ON_ERROR_STOP=1 -h "$RUNNER_TEMP/d19-pg/socket" -U sync_fixture -d postgres -f fixtures/powersync-node/init.sql
-      - name: Recover the original committed effect with the exact independently installed SDK
+      - name: Fetch only the exact LMU producer's native test proxy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: agent-teams-ai/live-module-updates
+          ref: 1bdad4636500efd4adad0270d6f1aa18494dfab2
+          path: lmu-test-producer
+          sparse-checkout: tests/module/postgres-host-proxy.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Retain the exact source outside the consumer checkout
+        run: |
+          set -euo pipefail
+          test "$(git -C lmu-test-producer rev-parse HEAD)" = 1bdad4636500efd4adad0270d6f1aa18494dfab2
+          git -C lmu-test-producer diff --exit-code
+          cp lmu-test-producer/tests/module/postgres-host-proxy.ts "$RUNNER_TEMP/postgres-host-proxy.ts"
+          sha256sum "$RUNNER_TEMP/postgres-host-proxy.ts" > "$RUNNER_TEMP/d19-authority/lmu-test-proxy.sha256"
+          rm -rf lmu-test-producer
+      - name: Recover original business effect and lost publication acknowledgement in the installed SDK
         env:
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/d19-authority
           SYNC_DURABLE_ROOT: ${{ runner.temp }}/d19-pg
+          SYNC_LMU_TEST_PROXY: ${{ runner.temp }}/postgres-host-proxy.ts
         run: |
           set -euo pipefail
           pnpm build
