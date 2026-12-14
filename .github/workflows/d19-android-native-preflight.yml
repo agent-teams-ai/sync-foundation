@@ -75,6 +75,30 @@ jobs:
           pnpm install --frozen-lockfile
           cmp pnpm-lock.yaml "$RUNNER_TEMP/android-evidence/pnpm-lock.yaml"
           node -e 'const a=require("node:assert/strict");for(const [n,v] of [["@powersync/common","2.5.0"],["@powersync/react-native","2.4.1"],["@op-engineering/op-sqlite","18.1.1"],["react-native","0.87.0"]])a.equal(require("./node_modules/"+n+"/package.json").version,v)'
+      - name: Diagnose exact official Gradle plugin resolution before installing the SDK
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/android-evidence"
+          cd "$RUNNER_TEMP/mobile"
+          cp node_modules/@react-native/gradle-plugin/settings.gradle.kts "$evidence/react-native-plugin-settings.gradle.kts"
+          # Record only the official coordinates and HTTP response status. No
+          # alternative mirror, disabled TLS or substitute plugin is allowed.
+          marker=org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom
+          implementation=org/gradle/toolchains/foojay-resolver/1.0.0/foojay-resolver-1.0.0.pom
+          for repo in https://plugins.gradle.org/m2 https://repo.maven.apache.org/maven2; do
+            for item in "$marker" "$implementation"; do
+              printf '%s/%s ' "$repo" "$item"
+              curl --silent --show-error --location --proto '=https' --max-time 30 --output /dev/null --write-out '%{http_code}\n' "$repo/$item" || true
+            done
+          done | tee "$evidence/official-plugin-http-status.txt"
+          cd android
+          digest="$(curl --fail --silent --show-error --location https://services.gradle.org/distributions/gradle-9.4.1-bin.zip.sha256)"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          printf '\ndistributionSha256Sum=%s\n' "$digest" >> gradle/wrapper/gradle-wrapper.properties
+          cp gradle/wrapper/gradle-wrapper.properties "$evidence/"
+          # The included build exposes the actual Gradle resolver failure
+          # without requiring Android platform/NDK/emulator installation.
+          ./gradlew -p ../node_modules/@react-native/gradle-plugin help --no-daemon --info --stacktrace 2>&1 | tee "$evidence/gradle-plugin-resolution.log"
       - name: Prepare exact SDK and native emulator prerequisites
         run: |
           set -euo pipefail
@@ -105,11 +129,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/mobile/android"
-          digest="$(curl --fail --silent --show-error --location https://services.gradle.org/distributions/gradle-9.4.1-bin.zip.sha256)"
-          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
-          printf '\ndistributionSha256Sum=%s\n' "$digest" >> gradle/wrapper/gradle-wrapper.properties
-          cp gradle/wrapper/gradle-wrapper.properties "$RUNNER_TEMP/android-evidence/"
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          cmp gradle/wrapper/gradle-wrapper.properties "$RUNNER_TEMP/android-evidence/gradle-wrapper.properties"
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/android-evidence/gradle-build.log"
           apk=app/build/outputs/apk/release/app-release.apk
           test -s "$apk"
           unzip -l "$apk" | grep -F 'assets/index.android.bundle'
