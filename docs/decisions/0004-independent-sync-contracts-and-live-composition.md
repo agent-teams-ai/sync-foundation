@@ -1,6 +1,14 @@
+---
+id: ADR-0004
+type: adr
+status: accepted
+owner: architecture
+summary: Retain independent semantic contracts and an optional finite GM/LMU composition with a borrowed Host-owned database.
+---
+
 # ADR-0004: Independently authored Sync connector contract and finite live composition
 
-Status: accepted direction; execution qualification pending.
+Status: accepted direction; runtime qualification is scoped to the evidence recorded in D18 and D19.
 Owner: architecture / Sync Foundation.
 Refs: D18 plan, #8, owner instruction to align with the TypeScript Foundation template.
 
@@ -33,3 +41,5 @@ requirement for compatible live finite operations.
 The exact release is a 0.4.0 candidate. Existing npm 0.3.0 bytes and release
 policy are unchanged. Read the [D18 plan](../plans/sync-live-composition-alignment.md)
 and actual CI before claiming readiness.
+
+D18's [qualified main run](https://github.com/agent-teams-ai/sync-foundation/actions/runs/49182930731) establishes the finite profile only. D19 extends that boundary; consult its [execution ledger](../plans/sync-foundation-conformance-and-platform-completion.md#12-execution-ledger-update-on-evidence-not-elapsed-time) for separately observed connected Node, browser-worker and durable restart evidence. No unqualified runtime is promoted by ADR acceptance.

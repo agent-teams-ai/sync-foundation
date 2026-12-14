@@ -1,3 +1,11 @@
+---
+id: ADR-0003
+type: adr
+status: accepted
+owner: architecture
+summary: Keep one PostgreSQL authority, explicit client custody, and the Universal SDK embedded profile; qualify local and remote paths separately.
+---
+
 # ADR-0003: Local authority and Universal SDK engineering
 
 Status: accepted architecture direction, 2026-12-01, under the owner's request
