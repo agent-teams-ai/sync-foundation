@@ -143,6 +143,9 @@ export async function browserLiveJourney(t: TestContext) {
   await eventually(async () => (await observer.evaluate(id => (globalThis as LiveGlobal).observer.notes(id), first.noteId)).length === 1,
     "real shared SQLite projection");
   await eventually(() => provider.evaluate(() => (globalThis as LiveGlobal).provider.state().connected), "native worker connected");
+  assert.equal(await provider.evaluate(session => (globalThis as LiveGlobal).provider.wrongDatabase(session), owner.otherSession),
+    "Live Sync database mismatch");
+  assert.deepEqual(await provider.evaluate(() => (globalThis as LiveGlobal).provider.state().calls), []);
   const cdp = await context.newCDPSession(provider);
   async function sharedWorkers() {
     const { targetInfos } = await cdp.send("Target.getTargets");
@@ -152,6 +155,12 @@ export async function browserLiveJourney(t: TestContext) {
   const initialWorkers = await sharedWorkers();
   assert.ok(initialWorkers.length > 0, "Chromium must expose a real shared worker");
   assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.incompatible()), "refused");
+  assert.deepEqual(await provider.evaluate(() => (globalThis as LiveGlobal).provider.failedReleases()), []);
+  assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.failedPreparation()), "failed");
+  assert.deepEqual(await provider.evaluate(() => (globalThis as LiveGlobal).provider.failedReleases()), ["broken"]);
+  assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.state().generation), "A");
+  assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.readCurrentCredentials()), true);
+  assert.deepEqual(await sharedWorkers(), initialWorkers);
   assert.deepEqual(await observer.evaluate(value => (globalThis as LiveGlobal).observer.saveDraft(value),
     { noteId: first.noteId, title: first.title, expectedDraftRevision: 0 }), { kind: "saved", revision: 1 });
   await observer.evaluate(intent => (globalThis as LiveGlobal).observer.enqueue(intent), first);
@@ -163,9 +172,12 @@ export async function browserLiveJourney(t: TestContext) {
     { noteId: first.noteId, title: "newer retained draft", expectedDraftRevision: 1 }), { kind: "saved", revision: 2 });
   const draft = await observer.evaluate(id => (globalThis as LiveGlobal).observer.exportDraft(id), first.noteId);
   assert.equal(draft.kind, "exported");
+  await provider.evaluate(() => (globalThis as LiveGlobal).provider.beginDelayedCredentials());
   const bSession = owner.rotateSession("owner");
   assert.deepEqual(await provider.evaluate(session => (globalThis as LiveGlobal).provider.publish(session), bSession),
     { first: "unknown", reconciled: "committed" });
+  assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.releaseDelayedCredentials()),
+    "Live Sync credential generation changed");
   assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.readCurrentCredentials()), true);
   assert.equal((await fetch(new URL("/credentials", owner.api), { headers: { Authorization: "Bearer " + owner.session } })).status, 403);
   await verifyReceiverRefusal(owner, pool, owner.session, { ...revoked, requestId: randomUUID() });
@@ -214,6 +226,7 @@ export async function browserLiveJourney(t: TestContext) {
     twoTabs: true, oneConnectedProvider: true, ownerEffects: 2, ownerReceipts: 2,
     heldASettledAfterPublication: true, oldCredentialsRefused: true, incompatibleRefused: true,
     staleNewEffectRefused: true, revokedPendingRetained: true, newerDraftRetained: true,
+    compatiblePreparationFailedWithCleanup: true, delayedOldCredentialRefused: true, foreignDatabaseRefused: true,
     wrongTargetAndActorRefused: true, cleanReopenRetainedOriginal: true, generationsReleasedExactlyOnce: true,
     scope: "cooperative browser TEST Host with a real PostgreSQL receiver and PowerSync SharedWorker",
   });

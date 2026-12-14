@@ -47,10 +47,19 @@ async function openProvider(target: string, aSession: string, firstId: string, r
   const calls: string[] = [];
   const credentials: string[] = [];
   const released: string[] = [];
+  const failedReleased: string[] = [];
+  const credentialBarrier = { entered: Promise.withResolvers<void>(), resume: Promise.withResolvers<void>() };
+  let holdOldCredentials = false;
+  let delayedCredentials: Promise<string> | undefined;
   let bSession: string | undefined;
   let lostBReceipt = false;
   const preparation = createSyncPreparation(database, async (description, resources) => {
     const generation = description.generationId;
+    if (generation === "broken") {
+      await resources.setup({ name: "browser-failed-preparation", setup: () => generation,
+        cleanup() { failedReleased.push(generation); } });
+      throw new Error("TEST compatible candidate preparation failed");
+    }
     const session = generation === "A" ? aSession : bSession;
     if ((generation !== "A" && generation !== "B") || session === undefined) { throw new Error("unqualified generation"); }
     const submit = createNoteAuthoritySubmission(location.origin, session, () => {
@@ -89,6 +98,10 @@ async function openProvider(target: string, aSession: string, firstId: string, r
       async fetchCredentials() {
         const result = await fetchCredentials("owner", session, target);
         credentials.push(generation);
+        if (generation === "A" && holdOldCredentials) {
+          credentialBarrier.entered.resolve();
+          await credentialBarrier.resume.promise;
+        }
         return result.credentials;
       },
     } };
@@ -103,12 +116,44 @@ async function openProvider(target: string, aSession: string, firstId: string, r
     releaseRevocation() { revocationResume.resolve(); },
     revocationRefused: () => revocationRefused.promise,
     releases: () => [...released],
+    failedReleases: () => [...failedReleased],
     state: () => ({ connected: database.currentStatus.connected, calls: [...calls], credentials: [...credentials],
       released: [...released], lostBReceipt, generation: authority.read().head.generationId }),
     async incompatible() {
       const result = runtime.startUpdate({ attemptId: "browser-incompatible", candidate: candidate("C", "2") });
       if (result.status !== "started") { throw new Error("expected attempt"); }
       return (await result.handle.completion).planning.status;
+    },
+    async failedPreparation() {
+      const result = runtime.startUpdate({ attemptId: "browser-failed-prepare", candidate: candidate("broken") });
+      if (result.status !== "started") { throw new Error("expected attempt"); }
+      return (await result.handle.completion).preparation.status;
+    },
+    async wrongDatabase(session: string) {
+      // An actual foreign native database, not a fabricated object.
+      const { lease } = await fetchCredentials("other", session, target);
+      const other = createBrowserStore({ account: "other", target, version: 2, multiTab: false, lease });
+      await other.database.init();
+      try {
+        try { await stable.uploadData(other.database); }
+        catch (error) { return error instanceof Error ? error.message : "unexpected-error"; }
+        return "unexpected-success";
+      } finally { other.access.close(); await other.database.close(); }
+    },
+    async beginDelayedCredentials() {
+      if (delayedCredentials !== undefined) { throw new Error("credential barrier already used"); }
+      holdOldCredentials = true;
+      // The same stable callback performs a real authenticated credential read.
+      // Hold the successful response before LMU returns it across publication.
+      delayedCredentials = stable.fetchCredentials().then(() => "unexpected-success",
+        (error: unknown) => error instanceof Error ? error.message : "unexpected-error");
+      await credentialBarrier.entered.promise;
+    },
+    async releaseDelayedCredentials() {
+      if (delayedCredentials === undefined) { throw new Error("missing credential barrier"); }
+      holdOldCredentials = false;
+      credentialBarrier.resume.resolve();
+      return delayedCredentials;
     },
     async publish(session: string) {
       bSession = session;
@@ -127,6 +172,7 @@ async function openProvider(target: string, aSession: string, firstId: string, r
     async close() {
       resume.resolve();
       revocationResume.resolve();
+      credentialBarrier.resume.resolve();
       let complete = false;
       try { await database.disconnect(); }
       finally {

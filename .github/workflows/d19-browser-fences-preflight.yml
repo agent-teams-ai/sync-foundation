@@ -1,0 +1,55 @@
+name: D19 browser fence preflight
+on:
+  push:
+    branches: [qualification/d19-browser-fences]
+permissions:
+  contents: read
+jobs:
+  native-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium --with-deps
+      - name: Start actual PostgreSQL and PowerSync
+        working-directory: fixtures/powersync-node
+        run: |
+          image="$(node -p 'JSON.parse(require("node:fs").readFileSync("service-pin.json", "utf8")).powersync')"
+          bash ../../tools/pull-qualified-images.sh "$image" "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"
+          printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
+          echo "::add-mask::$key"
+          printf 'PS_CLIENT_AUTH_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up --pull never -d
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
+            echo "Waiting for PowerSync ($i/60)"
+            sleep 2
+          done
+          exit 1
+      - name: Qualify the exact packed SDK in independent native and Chromium Hosts
+        env:
+          SYNC_QUALIFICATION_OUTPUT: ${{ github.workspace }}/.qualification
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.sha }}
+        run: pnpm check:fast && node tools/check-packed.ts --services
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-browser-fences-${{ github.sha }}
+          path: .qualification/
+          include-hidden-files: true
+          if-no-files-found: warn
+      - if: always()
+        working-directory: fixtures/powersync-node
+        run: docker compose down -v
