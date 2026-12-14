@@ -1,0 +1,165 @@
+name: D19 iOS native queue preflight
+on:
+  push:
+    branches: [qualification/d19-ios-native]
+permissions:
+  contents: read
+jobs:
+  native-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - name: Export exact independent SDK and Notes inputs
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/ios-evidence"
+          pnpm example:prepare "$RUNNER_TEMP/notes-source"
+          jq -e --arg sha "$GITHUB_SHA" '.sourceRevision == $sha and .sourceDirty == false' "$RUNNER_TEMP/notes-source/example-manifest.json"
+          cp "$RUNNER_TEMP/notes-source/example-manifest.json" "$RUNNER_TEMP/ios-evidence/"
+      - name: Obtain maintained native upstream app at the compatible release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: powersync-ja/powersync-js
+          ref: 770a4f652361ec59a6a155bd002b67eed07c4728
+          path: native-upstream
+          sparse-checkout: demos/react-native-barebones
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare independent mobile consumer and native frozen lock
+        run: |
+          set -euo pipefail
+          test "$(git -C native-upstream rev-parse HEAD)" = 770a4f652361ec59a6a155bd002b67eed07c4728
+          app="$RUNNER_TEMP/mobile"
+          cp -a native-upstream/demos/react-native-barebones "$app"
+          mkdir "$app/notes" "$app/artifacts"
+          cp "$RUNNER_TEMP/notes-source"/notes*.ts "$app/notes/"
+          cp "$RUNNER_TEMP/notes-source/artifacts/sync-foundation.tgz" "$app/artifacts/"
+          cp qualification/ios-native/App.tsx "$app/App.tsx"
+          cd "$app"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const p = JSON.parse(readFileSync('package.json', 'utf8'));
+          assert.equal(p.dependencies['@powersync/react-native'], '^2.4.1');
+          assert.equal(p.dependencies['@powersync/common'], '^2.5.0');
+          assert.equal(p.dependencies['@op-engineering/op-sqlite'], '^18.1.1');
+          assert.equal(p.dependencies['react-native'], '0.87.0');
+          for (const section of ['dependencies', 'devDependencies']) {
+            for (const [name, range] of Object.entries(p[section])) {
+              assert.match(range, /^[~^]?\d+\.\d+\.\d+$/);
+              p[section][name] = range.replace(/^[~^]/, '');
+            }
+          }
+          // Use the exact OP-SQLite version already locked by this upstream
+          // iOS CocoaPods cohort, within PowerSync RN 2.4.1's peer range.
+          p.dependencies['@op-engineering/op-sqlite'] = '18.2.5';
+          p.dependencies['@agent-teams/sync-foundation'] = 'file:artifacts/sync-foundation.tgz';
+          for (const name of ['@powersync/diagnostics', '@rozenite/agent-bridge', '@rozenite/metro', '@rozenite/plugin-bridge']) {
+            delete p.devDependencies[name];
+          }
+          p.packageManager = 'pnpm@11.28.10';
+          writeFileSync('package.json', JSON.stringify(p,null,2)+'\n');
+          writeFileSync('metro.config.js', "const { getDefaultConfig } = require('@react-native/metro-config');\nmodule.exports = getDefaultConfig(__dirname);\n");
+          NODE
+          pnpm install --lockfile-only --ignore-scripts
+          cp pnpm-lock.yaml "$RUNNER_TEMP/ios-evidence/pnpm-lock.yaml"
+          cp package.json "$RUNNER_TEMP/ios-evidence/package.json"
+          pnpm install --frozen-lockfile
+          cmp pnpm-lock.yaml "$RUNNER_TEMP/ios-evidence/pnpm-lock.yaml"
+          node -e 'const a=require("node:assert/strict");for(const [n,v] of [["@powersync/common","2.5.0"],["@powersync/react-native","2.4.1"],["@op-engineering/op-sqlite","18.2.5"],["react-native","0.87.0"]])a.equal(require("./node_modules/"+n+"/package.json").version,v)'
+      - name: Select the exact Xcode and an installed iOS 26.3 simulator
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test -d /Applications/Xcode_26.3.app/Contents/Developer
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version | tee "$RUNNER_TEMP/ios-evidence/xcode.txt"
+          xcrun simctl list runtimes -j > "$RUNNER_TEMP/ios-evidence/runtimes.json"
+          xcrun simctl list devicetypes -j > "$RUNNER_TEMP/ios-evidence/devicetypes.json"
+          runtime="$(jq -er '.runtimes[] | select(.isAvailable and .identifier == "com.apple.CoreSimulator.SimRuntime.iOS-26-3") | .identifier' "$RUNNER_TEMP/ios-evidence/runtimes.json")"
+          device="$(jq -er '[.devicetypes[] | select(.name == "iPhone 17") | .identifier] | if length == 1 then .[0] else error("missing exact device type") end' "$RUNNER_TEMP/ios-evidence/devicetypes.json")"
+          simulator="$(xcrun simctl create D19Native "$device" "$runtime")"
+          printf 'D19_SIMULATOR=%s\n' "$simulator" >> "$GITHUB_ENV"
+          printf '%s\n' "$simulator" > "$RUNNER_TEMP/ios-evidence/simulator-id.txt"
+      - name: Install and retain the native CocoaPods lock
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile/ios"
+          pod --version | tee "$RUNNER_TEMP/ios-evidence/cocoapods.txt"
+          grep -F 'op-sqlite (18.2.5)' Podfile.lock
+          cp Podfile.lock "$RUNNER_TEMP/ios-evidence/upstream-Podfile.lock"
+          pod install --no-repo-update
+          cp Podfile.lock "$RUNNER_TEMP/ios-evidence/Podfile.lock"
+          pod install --deployment --no-repo-update
+          cmp Podfile.lock "$RUNNER_TEMP/ios-evidence/Podfile.lock"
+      - name: Build actual arm64 simulator app with embedded JS bundle
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile/ios"
+          xcodebuild -workspace ReactNativeBarebones.xcworkspace -scheme ReactNativeBarebones -configuration Release \
+            -sdk iphonesimulator -destination "platform=iOS Simulator,id=$D19_SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/d19-ios-build" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build \
+            > "$RUNNER_TEMP/ios-evidence/xcodebuild.log" 2>&1 || { tail -100 "$RUNNER_TEMP/ios-evidence/xcodebuild.log"; exit 1; }
+          app="$RUNNER_TEMP/d19-ios-build/Build/Products/Release-iphonesimulator/ReactNativeBarebones.app"
+          test -s "$app/main.jsbundle"
+          test "$(lipo -archs "$app/ReactNativeBarebones")" = arm64
+          shasum -a 256 "$app/main.jsbundle" "$app/ReactNativeBarebones" > "$RUNNER_TEMP/ios-evidence/app-sha256.txt"
+      - name: Install native app, terminate original process and verify persisted FIFO from disk
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/d19-ios-build/Build/Products/Release-iphonesimulator/ReactNativeBarebones.app"
+          bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl boot "$D19_SIMULATOR"
+          xcrun simctl bootstatus "$D19_SIMULATOR" -b
+          xcrun simctl install "$D19_SIMULATOR" "$app"
+          container="$(xcrun simctl get_app_container "$D19_SIMULATOR" "$bundle" data)"
+          xcrun simctl launch "$D19_SIMULATOR" "$bundle" | tee "$RUNNER_TEMP/ios-evidence/initial-pid.txt"
+          inspect() {
+            local phase="$1" output="$2" db=""
+            for attempt in $(seq 1 60); do
+              db="$(find "$container" -name notes-owner.db -type f -print -quit)"
+              if [[ -n "$db" ]]; then
+                if sqlite3 -readonly "$db" "SELECT fifo FROM d19_native_witness WHERE phase = '$phase';" > "$output" 2>/dev/null && [[ -s "$output" ]]; then return 0; fi
+              fi
+              sleep 2
+            done
+            xcrun simctl io "$D19_SIMULATOR" screenshot "$RUNNER_TEMP/ios-evidence/failure.png" || true
+            return 1
+          }
+          inspect initial "$RUNNER_TEMP/ios-evidence/initial-fifo.json"
+          xcrun simctl terminate "$D19_SIMULATOR" "$bundle"
+          oldpid="$(awk -F ': ' '{print $2}' "$RUNNER_TEMP/ios-evidence/initial-pid.txt")"
+          [[ "$oldpid" =~ ^[0-9]+$ ]]
+          ! kill -0 "$oldpid" 2>/dev/null
+          xcrun simctl launch "$D19_SIMULATOR" "$bundle" | tee "$RUNNER_TEMP/ios-evidence/reopened-pid.txt"
+          inspect reopened "$RUNNER_TEMP/ios-evidence/reopened-fifo.json"
+          newpid="$(awk -F ': ' '{print $2}' "$RUNNER_TEMP/ios-evidence/reopened-pid.txt")"
+          [[ "$newpid" =~ ^[0-9]+$ ]] && test "$newpid" != "$oldpid"
+          cmp "$RUNNER_TEMP/ios-evidence/initial-fifo.json" "$RUNNER_TEMP/ios-evidence/reopened-fifo.json"
+          xcrun simctl terminate "$D19_SIMULATOR" "$bundle"
+          printf '{"sourceRevision":"%s","platform":"ios-arm64-simulator","nativeAppInstalled":true,"terminateAndReopen":true,"originalFifoBytesUnchanged":true,"ownerAndReplicationQualified":false}\n' "$GITHUB_SHA" > "$RUNNER_TEMP/ios-evidence/result.json"
+      - name: Clean only the created disposable simulator
+        if: always()
+        run: |
+          if [[ -n "${D19_SIMULATOR:-}" ]]; then
+            xcrun simctl shutdown "$D19_SIMULATOR" || true
+            xcrun simctl delete "$D19_SIMULATOR"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-ios-native-${{ github.sha }}
+          path: ${{ runner.temp }}/ios-evidence/
+          if-no-files-found: warn
