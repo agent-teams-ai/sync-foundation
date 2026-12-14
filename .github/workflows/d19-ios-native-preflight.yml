@@ -63,6 +63,13 @@ jobs:
           }
           // Use the exact OP-SQLite version already locked by this upstream
           // iOS CocoaPods cohort, within PowerSync RN 2.4.1's peer range.
+          // The minimal qualification screen uses only React Native Text/View.
+          // Do not autolink unused upstream demo packages (safe-area-context
+          // 5.5.2 is incompatible with RN 0.87 on Android).
+          for (const name of ['react-native-safe-area-context', '@react-native/new-app-screen']) {
+            assert.ok(Object.hasOwn(p.dependencies, name));
+            delete p.dependencies[name];
+          }
           p.dependencies['@op-engineering/op-sqlite'] = '18.2.5';
           p.dependencies['@agent-teams/sync-foundation'] = 'file:artifacts/sync-foundation.tgz';
           for (const name of ['@powersync/diagnostics', '@rozenite/agent-bridge', '@rozenite/metro', '@rozenite/plugin-bridge']) {
@@ -78,7 +85,7 @@ jobs:
           pnpm install --frozen-lockfile
           cmp pnpm-lock.yaml "$RUNNER_TEMP/ios-evidence/pnpm-lock.yaml"
           node -e 'const a=require("node:assert/strict");for(const [n,v] of [["@powersync/common","2.5.0"],["@powersync/react-native","2.4.1"],["@op-engineering/op-sqlite","18.2.5"],["react-native","0.87.0"]])a.equal(require("./node_modules/"+n+"/package.json").version,v)'
-      - name: Select the exact Xcode and an installed iOS 26.3 simulator
+      - name: Select the exact Xcode 26.3 and installed iOS 26.2 simulator
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
@@ -88,7 +95,7 @@ jobs:
           xcodebuild -version | tee "$RUNNER_TEMP/ios-evidence/xcode.txt"
           xcrun simctl list runtimes -j > "$RUNNER_TEMP/ios-evidence/runtimes.json"
           xcrun simctl list devicetypes -j > "$RUNNER_TEMP/ios-evidence/devicetypes.json"
-          runtime="$(jq -er '.runtimes[] | select(.isAvailable and .identifier == "com.apple.CoreSimulator.SimRuntime.iOS-26-3") | .identifier' "$RUNNER_TEMP/ios-evidence/runtimes.json")"
+          runtime="$(jq -er '.runtimes[] | select(.isAvailable and .identifier == "com.apple.CoreSimulator.SimRuntime.iOS-26-2") | .identifier' "$RUNNER_TEMP/ios-evidence/runtimes.json")"
           device="$(jq -er '[.devicetypes[] | select(.name == "iPhone 17") | .identifier] | if length == 1 then .[0] else error("missing exact device type") end' "$RUNNER_TEMP/ios-evidence/devicetypes.json")"
           simulator="$(xcrun simctl create D19Native "$device" "$runtime")"
           printf 'D19_SIMULATOR=%s\n' "$simulator" >> "$GITHUB_ENV"
@@ -100,10 +107,12 @@ jobs:
           pod --version | tee "$RUNNER_TEMP/ios-evidence/cocoapods.txt"
           grep -F 'op-sqlite (18.2.5)' Podfile.lock
           cp Podfile.lock "$RUNNER_TEMP/ios-evidence/upstream-Podfile.lock"
+          # Preserve upstream inputs, generate the actual reduced native graph.
           pod install --no-repo-update
           cp Podfile.lock "$RUNNER_TEMP/ios-evidence/Podfile.lock"
           pod install --deployment --no-repo-update
           cmp Podfile.lock "$RUNNER_TEMP/ios-evidence/Podfile.lock"
+          grep -F 'op-sqlite (18.2.5)' Podfile.lock
       - name: Build actual arm64 simulator app with embedded JS bundle
         run: |
           set -euo pipefail
@@ -115,6 +124,7 @@ jobs:
           app="$RUNNER_TEMP/d19-ios-build/Build/Products/Release-iphonesimulator/ReactNativeBarebones.app"
           test -s "$app/main.jsbundle"
           test "$(lipo -archs "$app/ReactNativeBarebones")" = arm64
+          test -f "$app/Info.plist"
           shasum -a 256 "$app/main.jsbundle" "$app/ReactNativeBarebones" > "$RUNNER_TEMP/ios-evidence/app-sha256.txt"
       - name: Install native app, terminate original process and verify persisted FIFO from disk
         run: |
@@ -123,6 +133,8 @@ jobs:
           bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
           xcrun simctl boot "$D19_SIMULATOR"
           xcrun simctl bootstatus "$D19_SIMULATOR" -b
+          xcrun simctl spawn "$D19_SIMULATOR" uname -m | tee "$RUNNER_TEMP/ios-evidence/simulator-arch.txt"
+          grep -qx arm64 "$RUNNER_TEMP/ios-evidence/simulator-arch.txt"
           xcrun simctl install "$D19_SIMULATOR" "$app"
           container="$(xcrun simctl get_app_container "$D19_SIMULATOR" "$bundle" data)"
           xcrun simctl launch "$D19_SIMULATOR" "$bundle" | tee "$RUNNER_TEMP/ios-evidence/initial-pid.txt"
@@ -149,7 +161,7 @@ jobs:
           [[ "$newpid" =~ ^[0-9]+$ ]] && test "$newpid" != "$oldpid"
           cmp "$RUNNER_TEMP/ios-evidence/initial-fifo.json" "$RUNNER_TEMP/ios-evidence/reopened-fifo.json"
           xcrun simctl terminate "$D19_SIMULATOR" "$bundle"
-          printf '{"sourceRevision":"%s","platform":"ios-arm64-simulator","nativeAppInstalled":true,"terminateAndReopen":true,"originalFifoBytesUnchanged":true,"ownerAndReplicationQualified":false}\n' "$GITHUB_SHA" > "$RUNNER_TEMP/ios-evidence/result.json"
+          printf '{"sourceRevision":"%s","platform":"ios-arm64-simulator","simulatorRuntime":"26.2","nativeAppInstalled":true,"terminateAndReopen":true,"originalFifoBytesUnchanged":true,"ownerAndReplicationQualified":false}\n' "$GITHUB_SHA" > "$RUNNER_TEMP/ios-evidence/result.json"
       - name: Clean only the created disposable simulator
         if: always()
         run: |
