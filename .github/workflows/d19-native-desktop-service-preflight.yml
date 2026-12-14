@@ -1,0 +1,59 @@
+name: D19 native desktop service preflight
+on:
+  push:
+    branches: [qualification/d19-native-desktop-service]
+permissions:
+  contents: read
+jobs:
+  exact-service-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - name: Read native runtime and service package identity from the qualified image
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/service-preflight"
+          mkdir "$evidence"
+          image="$(node -p 'JSON.parse(require("node:fs").readFileSync("fixtures/powersync-node/service-pin.json", "utf8")).powersync')"
+          bash tools/pull-qualified-images.sh "$image"
+          docker image inspect "$image" --format '{{json .Config.Entrypoint}}' > "$evidence/entrypoint.json"
+          docker run --rm --network none --entrypoint node "$image" -e '
+            const fs = require("node:fs");
+            const p = JSON.parse(fs.readFileSync("/app/service/package.json", "utf8"));
+            if (p.name !== "@powersync/service-image" || !/^\d+\.\d+\.\d+$/.test(p.version)) process.exit(1);
+            console.log(JSON.stringify({name:p.name,version:p.version,node:process.versions.node,arch:process.arch,
+              rustAddon:fs.existsSync("/app/rust/open_edition_js_entrypoint.node")}));
+          ' > "$evidence/image-runtime.json"
+          jq -e '.name == "@powersync/service-image" and (.node | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$evidence/image-runtime.json"
+          printf '%s\n' "$image" > "$evidence/image-ref.txt"
+          printf '%s\n' "$GITHUB_SHA" > "$evidence/source-revision.txt"
+      - name: Compare the exact upstream registry package without running its code
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/service-preflight"
+          version="$(jq -er .version image-runtime.json)"
+          npm view "@powersync/service-image@$version" version dist.integrity engines --json > registry.json
+          jq -e --arg version "$version" '.version == $version and (."dist.integrity" | startswith("sha512-"))' registry.json
+          npm pack "@powersync/service-image@$version" --ignore-scripts --json > pack.json
+          archive="$(jq -er '.[0].filename' pack.json)"
+          test "$archive" = "powersync-service-image-$version.tgz"
+          actual="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+          test "$actual" = "$(jq -er '."dist.integrity"' registry.json)"
+          tar -xOzf "$archive" package/package.json > npm-manifest.json
+          jq -e --arg version "$version" '.name == "@powersync/service-image" and .version == $version and (.bin."powersync-service" | type == "string")' npm-manifest.json
+          tar -tzf "$archive" > npm-files.txt"
+          bin="$(jq -er '.bin."powersync-service"' npm-manifest.json)"
+          grep -Fx "package/$bin" npm-files.txt
+          rm "$archive"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-native-service-preflight-${{ github.sha }}
+          path: ${{ runner.temp }}/service-preflight/
+          if-no-files-found: error
