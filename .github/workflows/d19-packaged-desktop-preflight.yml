@@ -134,7 +134,7 @@ jobs:
             executable="$app/Contents/MacOS/SyncNotes"
             resource="$app/Contents/Resources/app"
           else
-            unzip -q "$root/runtime.zip" -d "$root/native"
+            powershell.exe -NoProfile -NonInteractive -Command 'Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP "sync-electron/runtime.zip") -DestinationPath (Join-Path $env:RUNNER_TEMP "sync-electron/native") -Force'
             executable="$root/native/SyncNotes.exe"
             mv "$root/native/electron.exe" "$executable"
             resource="$root/native/resources/app"
