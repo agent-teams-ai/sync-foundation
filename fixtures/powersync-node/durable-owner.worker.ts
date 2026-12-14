@@ -395,7 +395,9 @@ async function publish(owner: Owner): Promise<never> {
     // No explicit upload invocation. The native worker must consume the
     // original and terminate this actual process at the commit/receipt cut.
     await new Promise<never>((_resolve, reject) => {
-      setTimeout(() => reject(new Error("Native connected worker did not reach process-loss barrier")), 90_000);
+      setTimeout(() => {
+        reject(new Error("Native connected worker did not reach process-loss barrier"));
+      }, 90_000);
     });
   } else {
     await seedOriginal(owner);
