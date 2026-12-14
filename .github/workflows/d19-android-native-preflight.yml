@@ -1,0 +1,145 @@
+name: D19 Android native queue preflight
+on:
+  push:
+    branches: [qualification/d19-android-native]
+permissions:
+  contents: read
+jobs:
+  native-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - name: Export exact independent SDK and Notes inputs
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/android-evidence"
+          pnpm example:prepare "$RUNNER_TEMP/notes-source"
+          jq -e --arg sha "$GITHUB_SHA" '.sourceRevision == $sha and .sourceDirty == false' "$RUNNER_TEMP/notes-source/example-manifest.json"
+          cp "$RUNNER_TEMP/notes-source/example-manifest.json" "$RUNNER_TEMP/android-evidence/"
+      - name: Obtain maintained native upstream app at the compatible release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: powersync-ja/powersync-js
+          ref: 770a4f652361ec59a6a155bd002b67eed07c4728
+          path: native-upstream
+          sparse-checkout: demos/react-native-barebones
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare independent mobile consumer and native frozen lock
+        run: |
+          set -euo pipefail
+          test "$(git -C native-upstream rev-parse HEAD)" = 770a4f652361ec59a6a155bd002b67eed07c4728
+          app="$RUNNER_TEMP/mobile"
+          cp -a native-upstream/demos/react-native-barebones "$app"
+          mkdir "$app/notes" "$app/artifacts"
+          cp "$RUNNER_TEMP/notes-source"/notes*.ts "$app/notes/"
+          cp "$RUNNER_TEMP/notes-source/artifacts/sync-foundation.tgz" "$app/artifacts/"
+          cp qualification/android-native/App.tsx "$app/App.tsx"
+          cd "$app"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const p = JSON.parse(readFileSync('package.json', 'utf8'));
+          assert.equal(p.dependencies['@powersync/react-native'], '^2.4.1');
+          assert.equal(p.dependencies['@powersync/common'], '^2.5.0');
+          assert.equal(p.dependencies['@op-engineering/op-sqlite'], '^18.1.1');
+          assert.equal(p.dependencies['react-native'], '0.87.0');
+          for (const section of ['dependencies', 'devDependencies']) {
+            for (const [name, range] of Object.entries(p[section])) {
+              assert.match(range, /^[~^]?\d+\.\d+\.\d+$/);
+              p[section][name] = range.replace(/^[~^]/, '');
+            }
+          }
+          p.dependencies['@agent-teams/sync-foundation'] = 'file:artifacts/sync-foundation.tgz';
+          for (const name of ['@powersync/diagnostics', '@rozenite/agent-bridge', '@rozenite/metro', '@rozenite/plugin-bridge']) {
+            delete p.devDependencies[name];
+          }
+          p.packageManager = 'pnpm@11.28.10';
+          writeFileSync('package.json', JSON.stringify(p,null,2)+'\n');
+          writeFileSync('metro.config.js', "const { getDefaultConfig } = require('@react-native/metro-config');\nmodule.exports = getDefaultConfig(__dirname);\n");
+          NODE
+          pnpm install --lockfile-only --ignore-scripts
+          cp pnpm-lock.yaml "$RUNNER_TEMP/android-evidence/pnpm-lock.yaml"
+          cp package.json "$RUNNER_TEMP/android-evidence/package.json"
+          pnpm install --frozen-lockfile
+          cmp pnpm-lock.yaml "$RUNNER_TEMP/android-evidence/pnpm-lock.yaml"
+          node -e 'const a=require("node:assert/strict");for(const [n,v] of [["@powersync/common","2.5.0"],["@powersync/react-native","2.4.1"],["@op-engineering/op-sqlite","18.1.1"],["react-native","0.87.0"]])a.equal(require("./node_modules/"+n+"/package.json").version,v)'
+      - name: Prepare exact SDK and native emulator prerequisites
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_HOME"
+          test -e /dev/kvm
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          java -version 2>&1 | tee "$RUNNER_TEMP/android-evidence/java.txt"
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64"
+          sdkmanager --list_installed > "$RUNNER_TEMP/android-evidence/android-sdk.txt"
+          echo no | avdmanager create avd --force --name d19-native --package "system-images;android-36;google_apis;x86_64"
+      - name: Build actual embedded JS release APK using upstream debug signing only
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile/android"
+          digest="$(curl --fail --silent --show-error --location https://services.gradle.org/distributions/gradle-9.4.1-bin.zip.sha256)"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          printf '\ndistributionSha256Sum=%s\n' "$digest" >> gradle/wrapper/gradle-wrapper.properties
+          cp gradle/wrapper/gradle-wrapper.properties "$RUNNER_TEMP/android-evidence/"
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          unzip -l "$apk" | grep -F 'assets/index.android.bundle'
+          sha256sum "$apk" > "$RUNNER_TEMP/android-evidence/apk.sha256"
+      - name: Install actual APK and assert original native FIFO survives process death
+        run: |
+          set -euo pipefail
+          emulator -avd d19-native -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/android-evidence/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill || true; kill "$emulator_pid" 2>/dev/null || true' EXIT
+          timeout 180 adb wait-for-device
+          for i in $(seq 1 90); do
+            [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell getprop ro.build.version.sdk > "$RUNNER_TEMP/android-evidence/emulator-api.txt"
+          adb shell getprop ro.product.cpu.abi > "$RUNNER_TEMP/android-evidence/emulator-abi.txt"
+          test "$(tr -d '\r\n' < "$RUNNER_TEMP/android-evidence/emulator-abi.txt")" = x86_64
+          adb install "$RUNNER_TEMP/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          package=com.reactnativebarebones
+          adb shell am start -W -n "$package/.MainActivity"
+          check() {
+            local marker="$1" output="$2"
+            for i in $(seq 1 45); do
+              adb shell uiautomator dump /sdcard/d19-window.xml >/dev/null || true
+              adb pull /sdcard/d19-window.xml "$output" >/dev/null 2>&1 || true
+              if grep -q D19_ANDROID_FAILED "$output" 2>/dev/null; then cat "$output"; return 1; fi
+              if grep -q "$marker" "$output" 2>/dev/null; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          check D19_ANDROID_INITIAL_READY "$RUNNER_TEMP/android-evidence/initial.xml"
+          oldpid="$(adb shell pidof "$package" | tr -d '\r')"
+          test -n "$oldpid"
+          adb shell am force-stop "$package"
+          test -z "$(adb shell pidof "$package" | tr -d '\r' || true)"
+          adb shell am start -W -n "$package/.MainActivity"
+          check D19_ANDROID_REOPEN_READY "$RUNNER_TEMP/android-evidence/reopened.xml"
+          newpid="$(adb shell pidof "$package" | tr -d '\r')"
+          test -n "$newpid" && test "$newpid" != "$oldpid"
+          printf '{"sourceRevision":"%s","platform":"android-x86_64-emulator","nativeApkInstalled":true,"forceStopAndReopen":true,"ownerAndReplicationQualified":false}\n' "$GITHUB_SHA" > "$RUNNER_TEMP/android-evidence/result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-android-native-${{ github.sha }}
+          path: ${{ runner.temp }}/android-evidence/
+          if-no-files-found: warn
