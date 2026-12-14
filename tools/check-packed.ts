@@ -389,7 +389,11 @@ try {
   for (const archive of archives) {
     await cp(archive.path, join(consumer, "artifacts", archive.name === contracts ? "sync-contracts.tgz" : "sync-foundation.tgz"));
   }
-  await writeFile(join(consumer, "package.json"), await guideExample("implementation-manifest", "json"));
+  const guideManifest = await guideExample("implementation-manifest", "json");
+  const rootManifest = record(JSON.parse(await readFile(join(workspace, "package.json"), "utf8")));
+  assert.equal(record(JSON.parse(guideManifest)).packageManager, rootManifest.packageManager,
+    "The canonical installed SDK example must use the admitted package manager");
+  await writeFile(join(consumer, "package.json"), guideManifest);
   await run(consumer, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
   const portableLock = await readFile(join(consumer, "pnpm-lock.yaml"));
   await run(consumer, ["install", "--store-dir", storePath, "--offline", "--frozen-lockfile"]);
