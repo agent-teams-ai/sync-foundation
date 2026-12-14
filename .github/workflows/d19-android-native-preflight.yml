@@ -61,6 +61,13 @@ jobs:
               p[section][name] = range.replace(/^[~^]/, '');
             }
           }
+          // The qualification uses only React Native's own Text/View. The
+          // upstream demo's unused UI packages must not autolink native code.
+          // safe-area-context 5.5.2 fails against RN 0.87 (uiImplementation).
+          for (const name of ['react-native-safe-area-context', '@react-native/new-app-screen']) {
+            assert.ok(Object.hasOwn(p.dependencies, name));
+            delete p.dependencies[name];
+          }
           p.dependencies['@agent-teams/sync-foundation'] = 'file:artifacts/sync-foundation.tgz';
           for (const name of ['@powersync/diagnostics', '@rozenite/agent-bridge', '@rozenite/metro', '@rozenite/plugin-bridge']) {
             delete p.devDependencies[name];
