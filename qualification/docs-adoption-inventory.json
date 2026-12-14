@@ -1,0 +1,321 @@
+[
+  {
+    "path": "docs/architecture/first-relational-profile.md",
+    "metadata": {
+      "id": "docs.reference.relational-profile",
+      "type": "reference",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Reference PostgreSQL authority, PowerSync client projection and fixture ownership boundaries."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/architecture/module-adoption.md",
+    "metadata": {
+      "id": "docs.reference.module-adoption",
+      "type": "reference",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Sync feature module, independent contracts and optional composition adoption boundaries."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/integration/consumer-readiness.md",
+    "metadata": {
+      "id": "docs.how-to.consumer-readiness",
+      "type": "how-to",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Plan a consuming feature around its own authority, custody and qualified SDK surfaces."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/integration/offline-client-contracts.md",
+    "metadata": {
+      "id": "docs.reference.offline-client-contracts",
+      "type": "reference",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Feature-owned Notes reference contracts and explicitly scoped qualification."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/integration/offline-client-quickstart.md",
+    "metadata": {
+      "id": "docs.tutorial.standalone-notes",
+      "type": "tutorial",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Run the ordinary independent Notes frontend and backend using the qualified SDK archive."
+    },
+    "storage": "sidecar"
+  },
+  {
+    "path": "docs/integration/qualification.md",
+    "metadata": {
+      "id": "docs.reference.qualification",
+      "type": "reference",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Exact-source evidence and limits for supported and candidate Sync Foundation profiles."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/integration/sdk-design.md",
+    "metadata": {
+      "id": "docs.explanation.sdk-design",
+      "type": "explanation",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Historical SDK design reasoning and selected embedded-library engineering profile."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/integration/universal-sdk.md",
+    "metadata": {
+      "id": "docs.reference.universal-sdk",
+      "type": "reference",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Sync-specific adoption of the organization Universal SDK embedded-library profile."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/initial-implementation-plan.md",
+    "metadata": {
+      "id": "docs.reference.initial-implementation-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Retain the initial owner-directed design and private qualification history."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/offline-client-contracts-plan.md",
+    "metadata": {
+      "id": "docs.reference.offline-client-contracts-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical contract-first offline client and reference Host delivery plan."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/offline-reference-flows-plan.md",
+    "metadata": {
+      "id": "docs.reference.offline-reference-flows-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D7 offline-first reference qualification and merged baseline."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/offline-retention-recovery-plan.md",
+    "metadata": {
+      "id": "docs.reference.offline-retention-recovery-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D6 bounded retained outcome recovery and restore qualification plan."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/offline-sdk-boundary-completion-plan.md",
+    "metadata": {
+      "id": "docs.reference.offline-sdk-boundary-completion-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D11 completion and corrections to the standalone SDK boundary."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/offline-sdk-dx-plan.md",
+    "metadata": {
+      "id": "docs.reference.offline-sdk-dx-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D8 Universal SDK migration and local reference plan."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/private-release-qualification-plan.md",
+    "metadata": {
+      "id": "docs.reference.private-release-qualification-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Retained bounded private candidate release qualification plan."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/remaining-standalone-profiles-plan.md",
+    "metadata": {
+      "id": "docs.reference.remaining-standalone-profiles-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D13 through D16 remaining reference profile delivery scope."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/standalone-developer-experience-plan.md",
+    "metadata": {
+      "id": "docs.reference.standalone-developer-experience-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D12 independently runnable Notes developer experience plan."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/standalone-electron-qualification-plan.md",
+    "metadata": {
+      "id": "docs.reference.standalone-electron-qualification-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D17b native Electron standalone scope and acceptance."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/standalone-identity-qualification-plan.md",
+    "metadata": {
+      "id": "docs.reference.standalone-identity-qualification-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D17a Identity contract consumer qualification scope."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/standalone-process-qualification-plan.md",
+    "metadata": {
+      "id": "docs.reference.standalone-process-qualification-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D10 native process and package qualification plan."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/standalone-sdk-completion-plan.md",
+    "metadata": {
+      "id": "docs.reference.standalone-sdk-completion-plan",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Historical D9 standalone SDK completion and product-adoption exclusion."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/sync-foundation-conformance-and-platform-completion.md",
+    "metadata": {
+      "id": "docs.reference.d19-delivery",
+      "type": "reference",
+      "status": "proposed",
+      "owner": "architecture",
+      "summary": "Current D19 implementation and qualification ledger; proposed completion, not a release claim."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/plans/sync-live-composition-alignment.md",
+    "metadata": {
+      "id": "docs.reference.d18-live-composition",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "D18 contract and finite live composition delivery preceding D19."
+    },
+    "storage": "frontmatter"
+  },
+  {
+    "path": "docs/release/first-public-release.md",
+    "metadata": {
+      "id": "docs.reference.first-public-release",
+      "type": "reference",
+      "status": "active",
+      "owner": "architecture",
+      "summary": "Historical exact first 0.1.0 public npm release and signed provenance."
+    },
+    "storage": "sidecar"
+  },
+  {
+    "path": "docs/release/preflight-20261129/CHANGELOG.proposed.md",
+    "metadata": {
+      "id": "docs.reference.release-preflight-changelog",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Immutable historical changelog proposal, not current release status."
+    },
+    "storage": "sidecar"
+  },
+  {
+    "path": "docs/release/preflight-20261129/MIGRATION.proposed.md",
+    "metadata": {
+      "id": "docs.reference.release-preflight-migration",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Immutable historical migration proposal with prepublication conditions."
+    },
+    "storage": "sidecar"
+  },
+  {
+    "path": "docs/release/preflight-20261129/README.md",
+    "metadata": {
+      "id": "docs.reference.release-preflight",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Immutable historical November 29 private release preflight."
+    },
+    "storage": "sidecar"
+  },
+  {
+    "path": "docs/release/preflight-20261129/public-exposure.md",
+    "metadata": {
+      "id": "docs.reference.release-preflight-exposure",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Immutable historical proposed exposure review and retained source inventory."
+    },
+    "storage": "sidecar"
+  },
+  {
+    "path": "docs/release/preflight-20261129/release-route.md",
+    "metadata": {
+      "id": "docs.reference.release-preflight-route",
+      "type": "reference",
+      "status": "superseded",
+      "owner": "architecture",
+      "summary": "Immutable historical release route proposal and private tool qualification."
+    },
+    "storage": "sidecar"
+  }
+]

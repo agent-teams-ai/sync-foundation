@@ -1,0 +1,115 @@
+name: D19 native Docs adoption candidate
+on:
+  push:
+    branches: [qualification/d19-docs-native-adoption]
+permissions:
+  contents: read
+jobs:
+  docs-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - name: Generate missing bootstrap files without replacing existing authority
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/d19-docs"
+          mkdir "$out" "$RUNNER_TEMP/bootstrap"
+          git rev-parse HEAD > "$out/source-revision.txt"
+          git ls-files -z docs/release | xargs -0 sha256sum > "$out/immutable-release.sha256"
+          sha256sum pnpm-lock.yaml docs/integration/offline-client-quickstart.md docs/decisions/README.md >> "$out/immutable-release.sha256"
+          git init --quiet "$RUNNER_TEMP/bootstrap"
+          pnpm exec agent-teams-docs init --project-id agent-teams-ai/sync-foundation --owner architecture --dry-run --consumer "$RUNNER_TEMP/bootstrap" --json > "$out/bootstrap-plan.json"
+          digest="$(jq -er '.result.planDigest' "$out/bootstrap-plan.json")"
+          pnpm exec agent-teams-docs init --project-id agent-teams-ai/sync-foundation --owner architecture --apply --expect "$digest" --consumer "$RUNNER_TEMP/bootstrap" --json > "$out/bootstrap-apply.json"
+          test ! -e .docs-protocol
+          cp -a "$RUNNER_TEMP/bootstrap/.docs-protocol" .
+          test ! -e docs.config.yaml
+          cp "$RUNNER_TEMP/bootstrap/docs.config.yaml" .
+          for dir in explanation how-to reference tutorials; do
+            test ! -e "docs/$dir"
+            cp -a "$RUNNER_TEMP/bootstrap/docs/$dir" docs/
+          done
+          test ! -e docs/README.md
+          cp "$RUNNER_TEMP/bootstrap/docs/README.md" docs/
+          # The existing ADR index is authored and already valid. The native
+          # bootstrap's create-only conflict remains respected, not overwritten.
+          # The managed adapter, not portable bootstrap, owns the managed Skill,
+          # caller and AGENTS route in this actual consumer.
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+          import { parse, stringify } from 'yaml';
+          const inventory = JSON.parse(readFileSync('qualification/docs-adoption-inventory.json','utf8'));
+          const paths = readdirSync('docs',{recursive:true,withFileTypes:true}).filter(x=>x.isFile()&&x.name.endsWith('.md'))
+            .map(x=>x.parentPath+'/'+x.name).toSorted();
+          const sidecar = {};
+          for (const row of inventory) {
+            const content=readFileSync(row.path,'utf8');
+            assert.ok(!content.startsWith('---\n'),row.path);
+            assert.ok(content.startsWith('# '),row.path);
+            if(row.storage==='sidecar'){sidecar[row.path]=row.metadata;}
+            else {assert.equal(row.storage,'frontmatter');writeFileSync(row.path,'---\n'+stringify(row.metadata)+'---\n\n'+content);}
+          }
+          const unmanaged=paths.filter(path=>!readFileSync(path,'utf8').startsWith('---\n')&&!Object.hasOwn(sidecar,path));
+          assert.deepEqual(unmanaged,[], 'Every existing Markdown document must be explicitly admitted');
+          const authoring=parse(readFileSync('.docs-protocol/document-authoring.yaml','utf8'));
+          assert.equal(authoring.schemaVersion,3);
+          authoring.catalog.metadataSidecar={kind:'path-metadata-map',path:'.docs-protocol/retained-metadata.yaml'};
+          writeFileSync('.docs-protocol/document-authoring.yaml',stringify(authoring));
+          writeFileSync('.docs-protocol/retained-metadata.yaml',stringify({contract:'foundation.document-metadata-sidecar/v1',documents:sidecar}));
+          const index=readFileSync('docs/README.md','utf8');
+          writeFileSync('docs/README.md',index+'\n## Sync Foundation documentation\n\n- [Consumer quickstart](integration/offline-client-quickstart.md)\n- [Current qualification evidence](integration/qualification.md)\n- [Architecture and ownership](architecture/first-relational-profile.md)\n- [Current D19 plan](plans/sync-foundation-conformance-and-platform-completion.md)\n');
+          NODE
+          sha256sum --check "$out/immutable-release.sha256"
+      - name: Observe protected Cohort and native managed plan
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/d19-docs"
+          # Native authority retrieval + lock closure, not copied managed state.
+          pnpm exec agent-teams-docs-managed plan --consumer . --to docs-2026-12-12-typescript-starter-v3-r2 --json > "$out/managed-plan.json" || { cat "$out/managed-plan.json"; exit 1; }
+          jq -e '.outcome == "change-required" or .outcome == "current" or .plan.outcome == "change-required" or .plan.outcome == "current"' "$out/managed-plan.json"
+          digest="$(jq -er '.plan.planDigest' "$out/managed-plan.json")"
+          pnpm exec agent-teams-docs-managed apply --consumer . --expect "$digest" --json > "$out/managed-apply.json"
+          pnpm exec agent-teams-docs-managed check --consumer . --json > "$out/managed-check.json"
+          pnpm install --frozen-lockfile
+          sha256sum --check "$out/immutable-release.sha256"
+      - name: Run native documentation catalog and qualification operations
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/d19-docs"
+          for command in info doctor check; do
+            pnpm exec agent-teams-docs "$command" --consumer . --profile architecture/foundation/docs-protocol.yaml --json > "$out/docs-$command.json" || { cat "$out/docs-$command.json"; exit 1; }
+          done
+          pnpm exec agent-teams-docs find --consumer . --profile architecture/foundation/docs-protocol.yaml --text "D19" --json > "$out/docs-find.json"
+          pnpm exec agent-teams-docs context --consumer . --profile architecture/foundation/docs-protocol.yaml --text "offline" --max-documents 12 --json > "$out/docs-context.json"
+          pnpm exec agent-teams-docs-managed qualify --consumer . --json > "$out/managed-qualify.json" || { cat "$out/managed-qualify.json"; exit 1; }
+          sha256sum --check "$out/immutable-release.sha256"
+      - name: Retain only the observed candidate files and diagnostics
+        if: always()
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/d19-docs"
+          mkdir -p "$out"
+          git status --short > "$out/worktree-status.txt"
+          git diff --binary > "$out/managed-candidate.patch"
+          git ls-files --modified --others --exclude-standard -z > "$out/changed.zlist"
+          if [[ -s "$out/changed.zlist" ]]; then
+            tar --null -czf "$out/candidate.tgz" --files-from="$out/changed.zlist"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-docs-native-adoption-${{ github.sha }}
+          path: ${{ runner.temp }}/d19-docs/
+          if-no-files-found: error

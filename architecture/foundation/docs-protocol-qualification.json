@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 2,
+  "scenarios": [
+    {
+      "id": "sync-disposable-adr",
+      "type": "adr",
+      "intent": {
+        "id": "ADR-9000",
+        "title": "Qualify the independent Sync documentation consumer",
+        "owner": "architecture",
+        "summary": "Prove native preview/apply and manual ADR reachability in a disposable Sync consumer.",
+        "slug": "qualify-sync-docs-consumer"
+      },
+      "expected": {
+        "documentPath": "docs/decisions/9000-qualify-sync-docs-consumer.md",
+        "metadataStorage": "frontmatter",
+        "reachability": {
+          "state": "manual-required",
+          "indexPath": "docs/decisions/README.md",
+          "markdownLink": "[ADR-9000: Qualify the independent Sync documentation consumer](9000-qualify-sync-docs-consumer.md)"
+        }
+      }
+    }
+  ]
+}
