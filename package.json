@@ -3,10 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@11.28.10",
   "engines": {
     "node": "26.12.1",
-    "pnpm": "11.20.0"
+    "pnpm": "11.28.10"
   },
   "scripts": {
     "build": "stack-toolchain compile --project packages/sync-contracts/tsconfig.build.json && stack-toolchain compile --project packages/sync-foundation/tsconfig.build.json && node tools/embed-contract-types.ts",
@@ -36,15 +36,18 @@
     "test:example": "node tools/check-notes-example.ts"
   },
   "devDependencies": {
-    "@agent-teams/engineering-foundation": "4.0.3",
-    "@agent-teams/feature-module-standard": "0.4.4",
+    "@agent-teams/engineering-foundation": "4.3.3",
+    "@agent-teams/feature-module-standard": "0.4.16",
     "@agent-teams/release-checks": "0.1.0",
     "@changesets/cli": "3.1.0",
     "@get-modular/conformance": "0.5.3",
     "@types/node": "26.6.11",
-    "eslint": "10.3.0",
-    "stack-toolchain": "0.4.0",
+    "eslint": "10.16.0",
+    "stack-toolchain": "0.6.0",
     "yaml": "2.9.0",
-    "node-or-bun": "0.3.0"
+    "node-or-bun": "0.3.0",
+    "typescript": "7.0.2",
+    "@agent-teams/docs-protocol": "0.7.3",
+    "@agent-teams/docs-protocol-agent-teams": "0.11.2"
   }
 }

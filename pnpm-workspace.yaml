@@ -6,12 +6,12 @@ allowBuilds:
   bun: false
   # Electron native runtime is a separately hash-verified release artifact in CI.
   electron: false
-# GHSA-3924-r96c-gp9w and related advisories: pin the ESLint and filelist edges to patched minimatch 11.0.11.
+# GHSA-3924-r96c-gp9w and related advisories: pin the ESLint and filelist edges to patched minimatch 11.0.11 or newer.
 overrides:
-  "eslint@10.3.0>minimatch": 11.0.11
+  "eslint@10.16.0>minimatch": 11.0.12
   "filelist@1.0.6>minimatch": 11.0.11
   # GHSA-ghv9-86vm-4v8m: fix the development-only Windows command boundary.
-  "eslint@10.3.0>cross-spawn": 7.1.2
+  "eslint@10.16.0>cross-spawn": 7.1.2
   # GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c; see decision 0002.
   "workbox-build@7.4.1>glob": 14.0.6
 packageExtensions:
@@ -23,3 +23,6 @@ patchedDependencies:
   unconfig@7.5.0: patches/unconfig@7.5.0.patch
   workbox-core@7.4.1: patches/workbox-core@7.4.1.patch
   workbox-expiration@7.4.1: patches/workbox-expiration@7.4.1.patch
+
+# Verify the selected tooling and application peers instead of admitting mismatched installs.
+strictPeerDependencies: true

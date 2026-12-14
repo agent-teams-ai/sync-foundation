@@ -246,7 +246,7 @@ async function contractConsumer(root: string, archive: Archive) {
   const directory = join(root, "contracts-consumer");
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
-    name: "contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
+    name: "contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.28.10",
     dependencies: { [contracts]: "file:" + archive.path },
   }));
   await run(directory, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--no-frozen-lockfile"]);
@@ -268,7 +268,7 @@ async function gmContractConsumer(root: string, archive: Archive) {
   const directory = join(root, "gm-contract-consumer");
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
-    name: "gm-contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
+    name: "gm-contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.28.10",
     dependencies: { [contracts]: "file:" + archive.path, "@get-modular/assembly": "0.8.0",
       "@get-modular/core": "0.8.0", "@powersync/common": "2.5.0" },
     devDependencies: { "@types/node": "26.6.11" },

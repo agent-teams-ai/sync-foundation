@@ -31,7 +31,7 @@ jobs:
           node-version: "26.12.1"
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
         with:
-          version: "11.20.0"
+          version: "11.28.10"
           install: false
       - run: pnpm install --frozen-lockfile
       - name: Start the actual owner PostgreSQL with no network interface
@@ -86,7 +86,7 @@ jobs:
           node-version: "26.12.1"
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
         with:
-          version: "11.20.0"
+          version: "11.28.10"
           install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium --with-deps
@@ -247,7 +247,7 @@ jobs:
           node-version: "26.12.1"
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
         with:
-          version: "11.20.0"
+          version: "11.28.10"
           install: false
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -376,7 +376,7 @@ jobs:
           node-version: "26.12.1"
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
         with:
-          version: "11.20.0"
+          version: "11.28.10"
           install: false
       - run: pnpm install --frozen-lockfile
         env:
