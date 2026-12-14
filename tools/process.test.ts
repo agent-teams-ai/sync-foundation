@@ -76,7 +76,7 @@ await test("CMS qualification rejects no-op or altered required command bodies",
     return value;
   });
   checkCmsCommands(scripts, checks);
-  for (const command of ["architecture:check", "test:packed", "test:packed:services", "sdk:check", "check:static", "check"]) {
+  for (const command of ["architecture:check", "test:packed", "test:packed:services", "sdk:check", "check:changed", "check:fast", "check:static", "check"]) {
     assert.throws(() => {
       checkCmsCommands({ ...scripts, [command]: 'node -e "process.exit(0)"' }, checks);
     }, /unexpected CMS command body/u, command);

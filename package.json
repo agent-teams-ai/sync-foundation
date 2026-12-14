@@ -24,7 +24,7 @@
     "quality:coverage": "agent-teams-foundation quality check --consumer .",
     "lint:typed": "stack-toolchain lint",
     "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
-    "check:fast": "pnpm check:static",
+    "check:fast": "pnpm build && pnpm check:static",
     "test:browser": "pnpm --filter @agent-teams/sync-powersync-qualification test:browser",
     "test:packed:services": "node tools/check-packed.ts --services",
     "test:release": "node tools/check-release.ts",
@@ -33,7 +33,8 @@
     "test:release-workflow": "python3 tests/release-workflow.test.py",
     "test:process": "node --test tools/process.test.ts",
     "example:prepare": "pnpm build && node tools/prepare-notes-example.ts",
-    "test:example": "node tools/check-notes-example.ts"
+    "test:example": "node tools/check-notes-example.ts",
+    "check:changed": "agent-teams-foundation agent-workflow changed --consumer ."
   },
   "devDependencies": {
     "@agent-teams/engineering-foundation": "4.3.3",

@@ -26,6 +26,10 @@ Use actual owner schemas and scaffolding; do not bypass central gates.
 The candidate has a real FMS/CMS/source/format/quality profile and native
 `pnpm check` gate. Read [qualification](docs/integration/qualification.md)
 for its installed-artifact journeys and remaining admission boundaries.
+While editing, run `pnpm check:changed` for native Foundation changed-file routing.
+Before handoff run `pnpm check:fast` (build and repository-wide static gates),
+and before delivery run the authoritative `pnpm check` with all existing
+qualification journeys. Changed-file feedback is not a replacement for full CI.
 Prefer a few real E2E journeys over decorative unit tests; preserve required inherited checks.
 Record actual results and unsupported targets separately. Use one Draft PR
 for this related delivery; no merge, publication or production deployment

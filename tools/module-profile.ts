@@ -84,6 +84,8 @@ export function checkCmsCommands(value: unknown, checks: readonly string[]): voi
     "test:packed": "node tools/check-packed.ts",
     "test:packed:services": "node tools/check-packed.ts --services",
     "sdk:check": "pnpm check",
+    "check:changed": "agent-teams-foundation agent-workflow changed --consumer .",
+    "check:fast": "pnpm build && pnpm check:static",
     "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
     "check": "pnpm build && pnpm check:static && pnpm test:process && pnpm test && pnpm test:packed:services && pnpm test:example && pnpm test:release && pnpm test:release-workflow",
   };
