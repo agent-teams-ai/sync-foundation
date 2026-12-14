@@ -83,6 +83,9 @@ jobs:
           set -euo pipefail
           # Test-only one-shot worker. This deliberately proves reconstruction
           # after a known committed publication, not lost publication ACK.
+          # The separate business effect is committed by the real Notes receiver
+          # before SIGKILL, with neither local receipt nor FIFO acknowledgement.
+          /usr/lib/postgresql/19/bin/psql -X -v ON_ERROR_STOP=1 -h "$RUNNER_TEMP/d19-pg/socket" -U sync_fixture -d postgres -f init.sql
           cat > .d19-authority-preflight.mjs <<'JS'
           import assert from "node:assert/strict";
           import { fstatSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -92,8 +95,11 @@ jobs:
           import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
           import { routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
           import { createPowerSyncCommandRoute } from "@agent-teams/sync-foundation/powersync";
-          import { openClient } from "./client.ts";
-          import { uploadOptions } from "./notes.ts";
+          import { randomUUID, randomBytes } from "node:crypto";
+          import { Pool } from "pg";
+          import { openClient, enqueue } from "./client.ts";
+          import { uploadOptions, createNoteAuthoritySubmission } from "./notes.ts";
+          import { startAuthority } from "./authority.ts";
           import { candidate, domainId } from "./lmu.test-support.ts";
           const root = process.env.RUNNER_TEMP;
           assert.ok(root);
@@ -110,11 +116,45 @@ jobs:
           await store.install();
           const session = await store.open({domainId, incarnation: "d19-preflight-1", initial: candidate("A"), history: {maxAttempts: 4, maxBytes: 65536}, lock: {path: lockPath, fd}});
           const database = await openClient(join(root, "d19-pg", "client.sqlite"));
+          const first = process.env.SYNC_A4_PHASE === "publish";
+          const out = join(root, "d19-authority");
+          const intentPath = join(out, "original-command.json");
+          const pool = new Pool({host: join(root, "d19-pg", "socket"), database: "postgres", user: "sync_fixture"});
+          const receiver = await startAuthority(pool, "http://127.0.0.1:8080", randomBytes(32));
+          const submit = createNoteAuthoritySubmission(receiver.api, receiver.session);
+          const intent = first ? {requestId:randomUUID(), noteId:randomUUID(), expectedRevision:1, title:"original recovered effect"} : JSON.parse(await readFile(intentPath,"utf8"));
+          async function nativeQueue() {
+            const transaction = await database.getNextCrudTransaction();
+            assert.ok(transaction);
+            return transaction.crud.map(entry => ({id:entry.id, table:entry.table, op:entry.op, opData:entry.opData}));
+          }
+          async function ownerEvidence() {
+            const rows = (await pool.query("SELECT title, revision FROM notes WHERE id = $1",[intent.noteId])).rows;
+            assert.deepEqual(rows,[{title:intent.title,revision:2}]);
+            const receipts = (await pool.query("SELECT actor, request_id, fingerprint, status FROM command_receipts WHERE request_id = $1",[intent.requestId])).rows;
+            assert.equal(receipts.length,1);
+            assert.equal(receipts[0].actor,"fixture-owner");
+            assert.equal(receipts[0].status,"committed");
+            return {rows,receipts};
+          }
           const prepared = [];
           const preparation = createSyncPreparation(database, async description => {
             prepared.push(description.generationId);
             return {entry: routedPowerSyncEntry, host: {
-              routes: [createPowerSyncCommandRoute(uploadOptions(async () => {throw new Error("No business command in this preflight");}))],
+              routes: [createPowerSyncCommandRoute(uploadOptions(async command => {
+                assert.equal(description.generationId,"B");
+                assert.deepEqual(command,intent);
+                const result = await submit(command);
+                assert.equal(result,"committed");
+                if (first) {
+                  assert.equal((await database.getAll("SELECT status FROM receipts WHERE id = ?",[intent.requestId])).length,0);
+                  assert.deepEqual(await nativeQueue(), JSON.parse(await readFile(join(out,"original-fifo.json"),"utf8")));
+                  await writeFile(join(out,"owner-effect-before-kill.json"),JSON.stringify(await ownerEvidence())+"\n");
+                  process.kill(process.pid,"SIGKILL");
+                  throw new Error("Process should have terminated before returning the receipt");
+                }
+                return result;
+              }))],
               async fetchCredentials() {return null;}
             }};
           });
@@ -123,7 +163,6 @@ jobs:
             limits: {maxAttempts:4, maxCandidates:2, maxRetainedPredecessors:2, maxActiveWork:8}});
           assert.equal(attached.status, "attached");
           const runtime = attached.runtime;
-          const first = process.env.SYNC_A4_PHASE === "publish";
           const receiptPath = join(root,"d19-authority","original-publication.json");
           if (first) {
             assert.equal(session.inspect().ownerEpoch, "1");
@@ -137,18 +176,37 @@ jobs:
             assert.equal(original.receipt?.status, "committed");
             await writeFile(receiptPath, JSON.stringify(original) + "\n");
             await writeFile(join(root,"d19-authority","owner-before-kill.json"), JSON.stringify({pid: process.pid, owner: session.inspect(), prepared}) + "\n");
-            process.kill(process.pid, "SIGKILL");
+            await pool.query("INSERT INTO notes (id,owner_id,title,revision) VALUES ($1,$2,$3,1)",[intent.noteId,"fixture-owner","before edit"]);
+            await writeFile(intentPath,JSON.stringify(intent)+"\n");
+            await enqueue(database,intent);
+            await writeFile(join(out,"original-fifo.json"),JSON.stringify(await nativeQueue())+"\n");
+            await runtime.invoke("upload");
+            throw new Error("Expected real process death while original upload was in flight");
           } else {
+            // open advances the durable owner epoch; explicit reconcile fences
+            // delayed old writes by advancing it once more (LMU storage.ts).
+            assert.equal(session.inspect().ownerEpoch,"2");
             const state = await session.reconcile();
-            assert.equal(state.ownerEpoch, "2");
+            assert.equal(state.ownerEpoch, "3");
             assert.equal(state.head.generationId,"B");
             assert.deepEqual(prepared, ["B"]);
             assert.deepEqual(await session.original("to-B"), JSON.parse(await readFile(receiptPath,"utf8")));
             assert.deepEqual(await runtime.invoke("fetch-credentials"), {status:"returned",generationId:"B",value:{kind:"credentials",credentials:null}});
+            assert.equal((await database.getAll("SELECT status FROM receipts WHERE id = ?",[intent.requestId])).length,0);
+            assert.deepEqual(await nativeQueue(),JSON.parse(await readFile(join(out,"original-fifo.json"),"utf8")));
+            const committed = JSON.parse(await readFile(join(out,"owner-effect-before-kill.json"),"utf8"));
+            assert.deepEqual(await ownerEvidence(),committed);
+            assert.deepEqual(await runtime.invoke("upload"),{status:"returned",generationId:"B",value:{kind:"uploaded"}});
+            assert.equal(receiver.attempts.get(intent.requestId),1);
+            assert.equal(await database.getNextCrudTransaction(),null);
+            assert.deepEqual(await database.getAll("SELECT status,accepted_revision FROM receipts WHERE id = ?",[intent.requestId]),[{status:"committed",accepted_revision:2}]);
+            assert.deepEqual(await ownerEvidence(),committed);
             assert.equal((await session.close()).complete,true);
             await store.close();
             await database.close();
-            await writeFile(join(root,"d19-authority","reconstructed-owner.json"),JSON.stringify({sourceRevision:process.env.GITHUB_SHA,pid:process.pid,ownerEpoch:state.ownerEpoch,head:state.head,prepared,originalReceiptUnchanged:true,priorProcessKilled:true,publicationAckLost:false,businessEffectRecovery:false})+"\n");
+            await receiver.close();
+            await pool.end();
+            await writeFile(join(root,"d19-authority","reconstructed-owner.json"),JSON.stringify({sourceRevision:process.env.GITHUB_SHA,pid:process.pid,ownerEpoch:state.ownerEpoch,head:state.head,prepared,originalReceiptUnchanged:true,priorProcessKilled:true,publicationAckLost:false,businessEffectRecovery:true,originalFifoPreserved:true,ownerEffectUnchanged:true,localReceiptRecovered:true})+"\n");
           }
           JS
           lock="$RUNNER_TEMP/d19-pg/host.lock"
