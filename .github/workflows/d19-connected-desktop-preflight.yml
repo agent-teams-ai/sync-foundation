@@ -206,9 +206,10 @@ jobs:
           SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/desktop-connected-evidence
           SYNC_NATIVE_SERVICE_ROOT: ${{ runner.temp }}/native-powersync
         run: |
-          pnpm --filter @agent-teams/sync-powersync-qualification exec node --test desktop-notes.test.ts
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if (-not (Test-Path "$env:SYNC_QUALIFICATION_OUTPUT/packaged-electron-notes.json")) { throw 'Missing connected native packaged evidence' }
+          # Native pg_ctl uses PostgreSQL's supported restricted-token
+          # launcher on Windows. Keep it in this runner step rather than
+          # making a finite process executor own its daemonized children.
+          ./fixtures/powersync-node/desktop-windows-postgres.test-support.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

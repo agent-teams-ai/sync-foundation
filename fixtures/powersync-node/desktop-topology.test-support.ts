@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { isProcessRuntimeError } from "node-or-bun";
 import type { ProcessRunResult } from "node-or-bun";
@@ -35,7 +35,27 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
   const data = join(root, "desktop-pg");
   const endpoint = "http://127.0.0.1:" + String(config.powersyncPort);
   const pgEnv = { ...environment(), PGPASSWORD: "fixture" };
-  let postgres: { readonly cancel: AbortController; readonly completed: Promise<Outcome>; readonly observation: { outcome?: Outcome } } | undefined;
+  // The Windows runner step owns pg_ctl itself. It uses PostgreSQL's
+  // normal restricted-token launcher, without wrapping a daemonizing
+  // command in an executor that expects all inherited pipes to close.
+  let pgActive = false;
+  let sequence = 0;
+  const control = join(root, "pg-control");
+  async function pgControl(action: "start" | "stop") {
+    const key = "pg-" + String(++sequence) + "-" + action;
+    const request = join(control, key + ".request");
+    await writeFile(request + ".tmp", action, { flag: "wx" });
+    await rename(request + ".tmp", request);
+    let reply: string | undefined;
+    await eventually(async () => {
+      try { reply = await readFile(join(control, key + ".done"), "utf8"); return true; }
+      catch (failure) {
+        if (!(failure instanceof Error && "code" in failure && failure.code === "ENOENT")) { throw failure; }
+        return false;
+      }
+    }, "runner-owned native pg_ctl " + action);
+    assert.equal(reply?.trim(), "ok", "Native PostgreSQL control did not succeed");
+  }
   let initialized = false;
   let startCount = 0;
   let active: { readonly cancel: AbortController; readonly completed: Promise<Outcome>; readonly observation: { outcome?: Outcome } } | undefined;
@@ -58,31 +78,11 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
   }
   async function start() {
     assert.equal(active, undefined);
-    assert.equal(postgres, undefined);
+    assert.equal(pgActive, false);
     if (!initialized) { await prepare(); }
     await mkdir(output, { recursive: true });
-    // Own the actual foreground postmaster, not a daemonizing launcher
-    // whose descendants retain capture pipes. The native PG control API
-    // stops this exact cluster; the executor then observes the real exit.
-    const pgCancel = new AbortController();
-    const pgObservation: { outcome?: Outcome } = {};
-    const pgCompleted = processes.run({
-      command: join(bin, "postgres.exe"), args: ["-D", data], cwd: root,
-      environment: pgEnv, timeoutMs: 360_000, signal: pgCancel.signal, strictUtf8: true,
-    }).then((result): Outcome => {
-      const outcome = { kind: "exit", result } as const; pgObservation.outcome = outcome; return outcome;
-    }, (error: unknown): Outcome => {
-      const outcome = { kind: "error", error } as const; pgObservation.outcome = outcome; return outcome;
-    });
-    postgres = { cancel: pgCancel, completed: pgCompleted, observation: pgObservation };
-    await eventually(async () => {
-      assert.equal(pgObservation.outcome, undefined, "Native PostgreSQL exited before readiness");
-      const probe = await processes.run({ command: join(bin, "pg_isready.exe"),
-        args: ["-h", "127.0.0.1", "-p", "55432", "-U", "fixture", "-d", "postgres", "-t", "2"],
-        cwd: root, environment: pgEnv, timeoutMs: 5_000, strictUtf8: true });
-      assert.equal(probe.signal, null);
-      return probe.exitCode === 0;
-    }, "foreground native PostgreSQL readiness");
+    await pgControl("start");
+    pgActive = true;
     const args = ["-h", "127.0.0.1", "-p", "55432", "-U", "fixture"];
     if (!initialized) {
       await command("createdb", [...args, "fixture"]);
@@ -145,28 +145,9 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
         await assert.rejects(fetch(endpoint + "/probes/liveness", { signal: AbortSignal.timeout(2_000) }));
       }
     } finally {
-      const pg = postgres;
-      if (pg !== undefined) {
-        let stopFailure: unknown;
-        try {
-          assert.equal(pg.observation.outcome, undefined, "Native postmaster was not alive before shutdown");
-          await command("pg_ctl", ["stop", "-D", data, "-w", "-t", "30", "-m", "fast"]);
-        } catch (failure) {
-          stopFailure = failure;
-          pg.cancel.abort();
-        }
-        const outcome = await pg.completed;
-        postgres = undefined;
-        const captured = outcome.kind === "exit" ? outcome.result : isProcessRuntimeError(outcome.error) ? outcome.error.output : null;
-        if (captured !== null) {
-          await writeFile(join(output, "native-postgres-" + String(startCount) + ".stdout"), captured.stdout);
-          await writeFile(join(output, "native-postgres-" + String(startCount) + ".stderr"), captured.stderr);
-        }
-        if (stopFailure !== undefined) { throw stopFailure; }
-        assert.equal(outcome.kind, "exit");
-        assert.equal(outcome.result.exitCode, 0, outcome.result.stderr);
-        assert.equal(outcome.result.signal, null);
-        assert.equal(outcome.result.facts.incompleteCustody, false);
+      if (pgActive) {
+        await pgControl("stop");
+        pgActive = false;
         await assert.rejects(stat(join(data, "postmaster.pid")), { code: "ENOENT" });
       }
     }
