@@ -158,7 +158,44 @@ jobs:
           done
           pnpm exec agent-teams-docs find --consumer . --profile architecture/foundation/docs-protocol.yaml --text "D19" --json > "$out/docs-find.json"
           pnpm exec agent-teams-docs context --consumer . --profile architecture/foundation/docs-protocol.yaml --text "offline" --max-documents 12 --json > "$out/docs-context.json"
-          pnpm exec agent-teams-docs-managed qualify --consumer . --json > "$out/managed-qualify.json" || { cat "$out/managed-qualify.json"; exit 1; }
+          # Profile v4 is intentionally not admitted by the consumer
+          # qualify CLI. Central qualification must follow its protected
+          # registry/canary route. Here prove real local authoring instead.
+          cp docs/decisions/README.md "$out/original-adr-index.md"
+          args=(--consumer . --profile architecture/foundation/docs-protocol.yaml --type adr --id ADR-9000 --title "Qualify the independent Sync documentation consumer" --owner architecture --summary "Prove native preview/apply and manual ADR reachability in a disposable Sync consumer." --slug qualify-sync-docs-consumer --related ADR-0004 --json)
+          pnpm exec agent-teams-docs new "${args[@]}" --dry-run > "$out/native-authoring-preview.json"
+          cat "$out/native-authoring-preview.json"
+          digest="$(jq -er '.result.planDigest' "$out/native-authoring-preview.json")"
+          pnpm exec agent-teams-docs new "${args[@]}" --apply --expect "$digest" > "$out/native-authoring-apply.json"
+          test -s docs/decisions/9000-qualify-sync-docs-consumer.md
+          cp docs/decisions/9000-qualify-sync-docs-consumer.md "$out/generated-adr.md"
+          printf '\n- [ADR-9000: Qualify the independent Sync documentation consumer](9000-qualify-sync-docs-consumer.md)\n' >> docs/decisions/README.md
+          pnpm exec agent-teams-docs check --consumer . --profile architecture/foundation/docs-protocol.yaml --json > "$out/authored-check.json"
+          jq -e '.outcome == "success" and .result.valid == true' "$out/authored-check.json"
+          pnpm exec agent-teams-docs doctor --consumer . --profile architecture/foundation/docs-protocol.yaml --json > "$out/authored-doctor.json"
+          jq -e '.outcome == "success" and .result.transaction.state == "idle"' "$out/authored-doctor.json"
+          pnpm exec agent-teams-docs recover --consumer . --profile architecture/foundation/docs-protocol.yaml --json > "$out/authored-recover.json"
+          # Restore only the two deliberately mutated test paths. The
+          # disposable runner keeps its native transaction evidence.
+          cp "$out/original-adr-index.md" docs/decisions/README.md
+          rm docs/decisions/9000-qualify-sync-docs-consumer.md
+          pnpm docs:protocol:check > "$out/final-docs-check.log"
+          pnpm exec agent-teams-docs-managed check --consumer . --json > "$out/final-managed-check.json"
+          jq -e '.outcome == "current" and .issues == []' "$out/final-managed-check.json"
+          # Managed-state is exact generator output; other authored JSON and
+          # YAML stay in the existing native formatter scope.
+          formatter="$(node --input-type=module <<'NODE'
+          import { realpathSync,readFileSync } from 'node:fs';
+          import { dirname,join } from 'node:path';
+          const root=realpathSync(join(dirname(realpathSync('node_modules/stack-toolchain')),'oxfmt'));
+          const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
+          console.log(join(root,typeof pkg.bin==='string'?pkg.bin:pkg.bin.oxfmt));
+          NODE
+          )"
+          "$formatter" --write package.json docs.config.yaml architecture/foundation/docs-consumer-integration.json architecture/foundation/docs-protocol.yaml architecture/foundation/docs-protocol-qualification.json
+          pnpm exec agent-teams-docs-managed check --consumer . --json > "$out/formatted-managed-check.json"
+          jq -e '.outcome == "current" and .issues == []' "$out/formatted-managed-check.json"
+          pnpm check:fast 2>&1 | tee "$out/check-fast.log"
           sha256sum --check "$out/immutable-release.sha256"
       - name: Retain only the observed candidate files and diagnostics
         if: always()
@@ -169,6 +206,8 @@ jobs:
           git status --short > "$out/worktree-status.txt"
           git diff --binary > "$out/managed-candidate.patch"
           git ls-files --modified --others --exclude-standard -z > "$out/changed.zlist"
+          # Retain candidate source only, never native transaction backup archives.
+          if grep -zaq '^\.agent-teams-local/' "$out/changed.zlist"; then exit 1; fi
           if [[ -s "$out/changed.zlist" ]]; then
             tar --null -czf "$out/candidate.tgz" --files-from="$out/changed.zlist"
           fi

@@ -6,3 +6,6 @@
 /docs/release/preflight-20261129/release-checks-execution.json
 /docs/release/preflight-20261129/shipped-files.json
 /docs/release/preflight-20261129/sources.json
+
+# Exact generated managed consumer state; native adapter checks its bytes.
+/architecture/foundation/docs-protocol-managed-state.json

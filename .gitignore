@@ -6,3 +6,6 @@ dist/
 *.db
 *.db-shm
 *.db-wal
+
+# Native Docs/Repository Mutation local transaction evidence, not source.
+.agent-teams-local/
