@@ -1,13 +1,18 @@
 import { assemblyFor } from "@get-modular/assembly";
-import type { ModuleEntry } from "@get-modular/assembly";
-import type { ModuleDeclaration } from "@get-modular/core";
 import type { Resources } from "@get-modular/resources";
 import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from "@powersync/common";
 import type { CandidateDescription, PreparationPort } from "live-module-updates";
 import { createResourcesPreparation } from "live-module-updates/resources";
-import type { SyncCapabilities } from "../features/command-upload/composition/command-upload.contracts.js";
+import { PowerSyncHostContract } from "../features/command-upload/composition/command-upload.contracts.js";
+import type { SyncHostCapabilities } from "../features/command-upload/composition/command-upload.contracts.js";
+import type { RoutedPowerSyncConnectorOptions } from "../features/command-upload/composition/connector.js";
+import { prepareSyncUpload } from "./upload.root.js";
+import type { SyncUploadEntry } from "./upload.root.js";
 
-export type SyncUploadEntry = ModuleEntry<SyncCapabilities, ModuleDeclaration, PowerSyncBackendConnector>;
+export interface SyncUploadGeneration {
+  readonly entry: SyncUploadEntry;
+  readonly host: RoutedPowerSyncConnectorOptions;
+}
 export type SyncOperation = "fetch-credentials" | "upload";
 export type SyncOperationResult =
   | { readonly kind: "credentials"; readonly credentials: Awaited<ReturnType<PowerSyncBackendConnector["fetchCredentials"]>> }
@@ -29,20 +34,19 @@ function requireSyncOperation(value: unknown): asserts value is SyncOperation {
  */
 export function createSyncPreparation(
   database: CommonPowerSyncDatabase,
-  load: (candidate: CandidateDescription, resources: Resources) => SyncUploadEntry | PromiseLike<SyncUploadEntry>,
+  load: (candidate: CandidateDescription, resources: Resources) => SyncUploadGeneration | PromiseLike<SyncUploadGeneration>,
 ): PreparationPort<readonly [SyncOperation], SyncOperationResult> {
   let uploading = false;
   return createResourcesPreparation(async ({ request }, resources) => {
-    const entry = await load(request.candidate, resources);
-    const plan = await assemblyFor<SyncCapabilities>().prepare({
-      profileId: "sync-foundation/live-upload",
-      modules: [entry],
-      roots: { connector: entry },
-    });
+    const generation = await load(request.candidate, resources);
+    const plan = await prepareSyncUpload(assemblyFor<SyncHostCapabilities>(), generation.entry);
     if (plan.status !== "prepared") {
       throw new Error("Sync generation composition refused", { cause: plan });
     }
-    const built = await plan.prepared.run({ scope: resources });
+    const built = await plan.prepared.run({
+      scope: resources,
+      inputs: { host: { [PowerSyncHostContract.id]: generation.host } },
+    });
     if (built.status !== "succeeded") {
       throw new Error("Sync generation activation failed", { cause: built });
     }

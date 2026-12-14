@@ -16,6 +16,10 @@
     "./get-modular": {
       "types": "./dist/get-modular.d.ts",
       "import": "./dist/get-modular.js"
+    },
+    "./powersync": {
+      "types": "./dist/powersync.d.ts",
+      "import": "./dist/powersync.js"
     }
   },
   "agentTeamsArchitecture": {

@@ -1,2 +1,2 @@
-export { PowerSyncConnectorContract } from "@agent-teams/sync-contracts/get-modular";
-export type { SyncCapabilities } from "@agent-teams/sync-contracts/get-modular";
+export { PowerSyncConnectorContract, PowerSyncHostContract } from "@agent-teams/sync-contracts/get-modular";
+export type { SyncCapabilities, SyncHostCapabilities } from "@agent-teams/sync-contracts/get-modular";
