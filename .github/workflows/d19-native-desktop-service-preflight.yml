@@ -47,10 +47,11 @@ jobs:
           test "$actual" = "$(jq -er '."dist.integrity"' registry.json)"
           tar -xOzf "$archive" package/package.json > npm-manifest.json
           jq -e --arg version "$version" '.name == "@powersync/service-image" and .version == $version and (.bin."powersync-service" | type == "string")' npm-manifest.json
-          tar -tzf "$archive" > npm-files.txt"
+          tar -tzf "$archive" > npm-files.txt
           bin="$(jq -er '.bin."powersync-service"' npm-manifest.json)"
           grep -Fx "package/$bin" npm-files.txt
           rm "$archive"
+          cat image-runtime.json entrypoint.json registry.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
