@@ -15,6 +15,9 @@
     },
     "repository.agent-workflow": {
       "configPath": "architecture/foundation/repository-agent-workflow.yaml"
+    },
+    "workspace.dependency-declarations": {
+      "configPath": "architecture/foundation/dependency-declarations.yaml"
     }
   }
 }

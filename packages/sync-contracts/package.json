@@ -27,8 +27,8 @@
     "ownerDocument": "ADR-0003"
   },
   "peerDependencies": {
-    "@get-modular/assembly": "^0.8.0",
-    "@powersync/common": "^2.5.0"
+    "@get-modular/assembly": "catalog:",
+    "@powersync/common": "catalog:"
   },
   "peerDependenciesMeta": {
     "@get-modular/assembly": {
@@ -39,7 +39,7 @@
     }
   },
   "devDependencies": {
-    "@get-modular/assembly": "0.8.0",
-    "@powersync/common": "2.5.0"
+    "@get-modular/assembly": "catalog:",
+    "@powersync/common": "catalog:"
   }
 }
