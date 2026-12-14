@@ -58,3 +58,170 @@ jobs:
           name: d19-native-service-preflight-${{ github.sha }}
           path: ${{ runner.temp }}/service-preflight/
           if-no-files-found: error
+  native-windows-service:
+    needs: [exact-service-package]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24.22.3"
+      - name: Install the exact registry service and record its frozen native graph
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CI = 'true'
+          $root = Join-Path $env:RUNNER_TEMP 'native-powersync'
+          $evidence = Join-Path $root 'evidence'
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          Set-Location $root
+          npm init -y
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm install --save-exact --ignore-scripts --no-audit --no-fund @powersync/service-image@1.29.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item package-lock.json "$evidence/package-lock.json"
+          npm ci --offline --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash package-lock.json).Hash -ne (Get-FileHash "$evidence/package-lock.json").Hash) { throw 'Frozen native service lock changed' }
+          @'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { fileURLToPath } from 'node:url';
+          import { dirname, join } from 'node:path';
+          const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+          const image = lock.packages['node_modules/@powersync/service-image'];
+          assert.equal(image.version, '1.29.1');
+          assert.equal(image.integrity, 'sha512-l7njtfVn6kr7vw5cjNcbkThNt+rUvx6CfQlcxo2aG3kHUd/WejW+MkardmBEzri3XzMXlo/cclYWqUqI6F9fOw==');
+          assert.equal(lock.packages['node_modules/@powersync/service-module-core'].version, '0.3.5');
+          assert.equal(process.versions.node, '24.22.3');
+          // The pinned upstream npm service binds 0.0.0.0. A single,
+          // test-only, fail-closed change restricts its actual listener to
+          // loopback. No protocol, owner, storage or auth code changes.
+          const entry = fileURLToPath(import.meta.resolve('@powersync/service-module-core'));
+          const file = join(dirname(entry), 'CoreModule.js');
+          const source = readFileSync(file, 'utf8');
+          const pattern = /host:\s*(['"])0\.0\.0\.0\1/g;
+          assert.equal([...source.matchAll(pattern)].length, 1);
+          const local = source.replace(pattern, "host: '127.0.0.1'");
+          const digest = value => createHash('sha256').update(value).digest('hex');
+          writeFileSync(file, local);
+          writeFileSync('evidence/loopback-bind.json', JSON.stringify({
+            producer: 'b12e7776fd842c58cc774f3af97eb05ffbdb47c5',
+            package: '@powersync/service-module-core@0.3.5', file: 'CoreModule.js',
+            beforeSha256: digest(source), afterSha256: digest(local), replacedOccurrences: 1,
+            unsupportedNativeTestTopology: true,
+          }, null, 2)+'\n');
+          '@ | Set-Content -Encoding utf8 -Path verify-service.mjs
+          node verify-service.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $node = (Get-Command node).Source
+          "D19_SERVICE_NODE=$node" >> $env:GITHUB_ENV
+      - name: Start an isolated native PostgreSQL cluster and real PowerSync service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'native-powersync'
+          $evidence = Join-Path $root 'evidence'
+          $data = Join-Path $root 'postgres'
+          $bin = $env:PGBIN
+          if (-not (Test-Path (Join-Path $bin 'initdb.exe'))) { throw 'Missing native PostgreSQL executable' }
+          $version = & "$bin/postgres.exe" --version
+          $version | Set-Content "$evidence/postgres-version.txt"
+          if ($version -notmatch '17\.12') { throw "Unexpected runner PostgreSQL: $version" }
+          'fixture' | Set-Content "$root/pg-password.txt" -NoNewline
+          & "$bin/initdb.exe" -D $data -U fixture --encoding=UTF8 --no-locale --auth=scram-sha-256 "--pwfile=$root/pg-password.txt"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item "$root/pg-password.txt"
+          @"
+          listen_addresses = '127.0.0.1'
+          port = 55432
+          wal_level = logical
+          fsync = on
+          full_page_writes = on
+          synchronous_commit = on
+          "@ | Add-Content "$data/postgresql.conf"
+          & "$bin/pg_ctl.exe" start -D $data -l "$evidence/postgres.log" -w -t 45
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PGPASSWORD = 'fixture'
+          & "$bin/createdb.exe" -h 127.0.0.1 -p 55432 -U fixture fixture
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$bin/psql.exe" -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U fixture -d fixture -f "$env:GITHUB_WORKSPACE/fixtures/powersync-node/init.sql"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $settings = & "$bin/psql.exe" -XAt -h 127.0.0.1 -p 55432 -U fixture -d fixture -c "SELECT current_setting('server_version'),current_setting('listen_addresses'),current_setting('wal_level'),current_setting('fsync')"
+          if ($LASTEXITCODE -or $settings -notmatch '^17\.12.*\|127\.0\.0\.1\|logical\|on$') { throw "Unexpected native PG settings: $settings" }
+          $settings | Set-Content "$evidence/postgres-settings.txt"
+          Set-Location $root
+          $source = Get-Content "$env:GITHUB_WORKSPACE/fixtures/powersync-node/service.yaml" -Raw
+          if (($source | Select-String -Pattern 'pg:5432' -AllMatches).Matches.Count -ne 2) { throw 'Unexpected service config' }
+          $source.Replace('pg:5432','127.0.0.1:55432') | Set-Content service.yaml
+          Copy-Item "$env:GITHUB_WORKSPACE/fixtures/powersync-node/sync-config.yaml" sync-config.yaml
+          $key = & $env:D19_SERVICE_NODE -p "require('node:crypto').randomBytes(32).toString('base64url')"
+          if ($LASTEXITCODE -or $key.Length -ne 43) { throw 'Invalid fixture key' }
+          Write-Output "::add-mask::$key"
+          $env:PS_CLIENT_AUTH_KEY = $key
+          $env:PS_ENDPOINT = 'http://127.0.0.1:8080'
+          $env:POWERSYNC_CONFIG_PATH = "$root/service.yaml"
+          "PS_CLIENT_AUTH_KEY=$key" >> $env:GITHUB_ENV
+          "PS_ENDPOINT=$env:PS_ENDPOINT" >> $env:GITHUB_ENV
+          $entry = "$root/node_modules/@powersync/service-image/lib/entry.js"
+          $process = Start-Process -FilePath $env:D19_SERVICE_NODE -ArgumentList @($entry,'start','-r','unified','-c',"$root/service.yaml") -WorkingDirectory $root -RedirectStandardOutput "$evidence/service.stdout" -RedirectStandardError "$evidence/service.stderr" -PassThru
+          $process.Id | Set-Content "$root/service.pid"
+          $ready = $false
+          for ($i=0; $i -lt 60; $i++) {
+            if ($process.HasExited) { break }
+            try {
+              $probe = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/probes/liveness' -TimeoutSec 2
+              if ($probe.StatusCode -eq 200) { $ready=$true; break }
+            } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $ready) { Get-Content "$evidence/service.stderr" -Tail 60; throw 'Native PowerSync service did not become live' }
+          $listeners = @(Get-NetTCPConnection -LocalPort 8080 -State Listen)
+          if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne '127.0.0.1' -or $listeners[0].OwningProcess -ne $process.Id) { throw 'Service is not confined to the exact loopback listener' }
+          $listeners | Select-Object LocalAddress,LocalPort,OwningProcess | ConvertTo-Json | Set-Content "$evidence/service-listener.json"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Run the existing actual two-tab PostgreSQL and PowerSync journey
+        shell: pwsh
+        env:
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.sha }}
+          SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/native-powersync/evidence
+        run: |
+          pnpm build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm --filter @agent-teams/sync-powersync-qualification exec node --test --test-name-pattern="^two tabs share durable admission" browser.test.ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$env:SYNC_QUALIFICATION_OUTPUT/browser-shared-tab-writers.json")) { throw 'Missing actual browser witness' }
+      - name: Release only the disposable native services
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'native-powersync'
+          if (Test-Path "$root/service.pid") {
+            $id = [int](Get-Content "$root/service.pid")
+            $process = Get-Process -Id $id -ErrorAction SilentlyContinue
+            if ($process -and $process.Path -eq $env:D19_SERVICE_NODE) { Stop-Process -Id $id -Force }
+          }
+          if (Test-Path "$root/postgres/postmaster.pid") {
+            & "$env:PGBIN/pg_ctl.exe" stop -D "$root/postgres" -w -t 30 -m fast
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-windows-native-service-${{ github.sha }}
+          path: ${{ runner.temp }}/native-powersync/evidence/
+          if-no-files-found: warn
