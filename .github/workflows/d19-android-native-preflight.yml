@@ -129,7 +129,11 @@ jobs:
           test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
           test -s "$ANDROID_HOME/platforms/android-37.0/source.properties"
           cp "$ANDROID_HOME/platforms/android-37.0/source.properties" "$RUNNER_TEMP/android-evidence/compile-sdk.properties"
-          "$tools/sdkmanager" --install "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64"
+          "$tools/sdkmanager" --install "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64" "platform-tools" "emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          "$ANDROID_HOME/platform-tools/adb" version > "$RUNNER_TEMP/android-evidence/adb-version.txt"
+          "$ANDROID_HOME/emulator/emulator" -version > "$RUNNER_TEMP/android-evidence/emulator-version.txt" 2>&1
           "$tools/sdkmanager" --list_installed > "$RUNNER_TEMP/android-evidence/android-sdk.txt"
           echo no | "$tools/avdmanager" create avd --force --name d19-native --package "system-images;android-36;google_apis;x86_64"
       - name: Build actual embedded JS release APK using upstream debug signing only
@@ -145,26 +149,34 @@ jobs:
       - name: Install actual APK and assert original native FIFO survives process death
         run: |
           set -euo pipefail
+          adb="$ANDROID_HOME/platform-tools/adb"
+          test -x "$adb"
+          "$adb" start-server
           "$ANDROID_HOME/emulator/emulator" -avd d19-native -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/android-evidence/emulator.log" 2>&1 &
           emulator_pid=$!
-          trap 'adb emu kill || true; kill "$emulator_pid" 2>/dev/null || true' EXIT
-          timeout 180 adb wait-for-device
+          cleanup() {
+            "$adb" logcat -d -t 500 > "$RUNNER_TEMP/android-evidence/logcat.txt" 2>&1 || true
+            "$adb" emu kill || true
+            kill "$emulator_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          timeout 180 "$adb" wait-for-device || { tail -60 "$RUNNER_TEMP/android-evidence/emulator.log"; exit 1; }
           for i in $(seq 1 90); do
-            [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+            [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
             sleep 2
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          adb shell getprop ro.build.version.sdk > "$RUNNER_TEMP/android-evidence/emulator-api.txt"
-          adb shell getprop ro.product.cpu.abi > "$RUNNER_TEMP/android-evidence/emulator-abi.txt"
+          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          "$adb" shell getprop ro.build.version.sdk > "$RUNNER_TEMP/android-evidence/emulator-api.txt"
+          "$adb" shell getprop ro.product.cpu.abi > "$RUNNER_TEMP/android-evidence/emulator-abi.txt"
           test "$(tr -d '\r\n' < "$RUNNER_TEMP/android-evidence/emulator-abi.txt")" = x86_64
-          adb install "$RUNNER_TEMP/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          "$adb" install "$RUNNER_TEMP/mobile/android/app/build/outputs/apk/release/app-release.apk"
           package=com.reactnativebarebones
-          adb shell am start -W -n "$package/.MainActivity"
+          "$adb" shell am start -W -n "$package/.MainActivity"
           check() {
             local marker="$1" output="$2"
             for i in $(seq 1 45); do
-              adb shell uiautomator dump /sdcard/d19-window.xml >/dev/null || true
-              adb pull /sdcard/d19-window.xml "$output" >/dev/null 2>&1 || true
+              "$adb" shell uiautomator dump /sdcard/d19-window.xml >/dev/null || true
+              "$adb" pull /sdcard/d19-window.xml "$output" >/dev/null 2>&1 || true
               if grep -q D19_ANDROID_FAILED "$output" 2>/dev/null; then cat "$output"; return 1; fi
               if grep -q "$marker" "$output" 2>/dev/null; then return 0; fi
               sleep 2
@@ -172,13 +184,13 @@ jobs:
             return 1
           }
           check D19_ANDROID_INITIAL_READY "$RUNNER_TEMP/android-evidence/initial.xml"
-          oldpid="$(adb shell pidof "$package" | tr -d '\r')"
+          oldpid="$("$adb" shell pidof "$package" | tr -d '\r')"
           test -n "$oldpid"
-          adb shell am force-stop "$package"
-          test -z "$(adb shell pidof "$package" | tr -d '\r' || true)"
-          adb shell am start -W -n "$package/.MainActivity"
+          "$adb" shell am force-stop "$package"
+          test -z "$("$adb" shell pidof "$package" | tr -d '\r' || true)"
+          "$adb" shell am start -W -n "$package/.MainActivity"
           check D19_ANDROID_REOPEN_READY "$RUNNER_TEMP/android-evidence/reopened.xml"
-          newpid="$(adb shell pidof "$package" | tr -d '\r')"
+          newpid="$("$adb" shell pidof "$package" | tr -d '\r')"
           test -n "$newpid" && test "$newpid" != "$oldpid"
           printf '{"sourceRevision":"%s","platform":"android-x86_64-emulator","nativeApkInstalled":true,"forceStopAndReopen":true,"ownerAndReplicationQualified":false}\n' "$GITHUB_SHA" > "$RUNNER_TEMP/android-evidence/result.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
