@@ -115,6 +115,7 @@ async function runDurableAuthority(fixture: string) {
   assert.ok(sourceRevision !== undefined);
   await mkdir(output, { recursive: true });
   await runTool("bash", ["durable-owner.sh", process.execPath], { cwd: fixture, report: true, timeoutMs: 180_000 });
+  await runTool("bash", ["durable-owner.sh", process.execPath, "connected"], { cwd: fixture, report: true, timeoutMs: 180_000 });
 }
 
 async function qualifyInstalledHost(fixture: string, archiveBytes: Uint8Array) {

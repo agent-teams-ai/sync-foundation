@@ -6,11 +6,11 @@ import { isAbsolute, join } from "node:path";
 import { Pool } from "pg";
 import { openPostgresAuthorityStore } from "live-module-updates/postgres";
 import type { PostgresHostSession } from "live-module-updates/postgres";
-import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
+import { createConnectedSyncConnector, createSyncPreparation } from "@agent-teams/sync-foundation/live";
 import { routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
 import { createPowerSyncCommandRoute } from "@agent-teams/sync-foundation/powersync";
 import { enqueue, openClient } from "./client.ts";
-import { createNoteAuthoritySubmission, uploadOptions } from "./notes.ts";
+import { connector, createNoteAuthoritySubmission, uploadOptions } from "./notes.ts";
 import { createNotesClient } from "./notes-client.ts";
 import { parseNoteCommand, recoveryRecord } from "./notes-recovery.validation.ts";
 import type { RenameIntent } from "./notes-command.contracts.ts";
@@ -18,6 +18,7 @@ import { startAuthority } from "./authority.ts";
 import { candidate, domainId } from "./lmu.test-support.ts";
 import { startPublicationProxy } from "./publication-proxy.test-support.ts";
 import type { FaultObservation } from "./publication-proxy.test-support.ts";
+import { eventually } from "./replication.test-support.ts";
 
 function requiredPath(name: string): string {
   const value = process.env[name];
@@ -41,8 +42,10 @@ const first = phase === "publish";
 const lostPublication = process.env.SYNC_DURABLE_LOST_PUBLICATION === "1";
 const refusal = phase === "publish" || phase === "reopen" ? undefined : coldRefusals[phase];
 assert.ok(refusal === undefined || lostPublication, "Cold refusal cases use the original lost-publication domain");
-const scenarioDomain = lostPublication ? domainId + "/lost-publication" : domainId;
-const lockPath = join(root, lostPublication ? "host-lost-publication.lock" : "host.lock");
+const connectedCrash = process.env.SYNC_DURABLE_CONNECTED === "1";
+assert.ok(!connectedCrash || !lostPublication, "Connected effect loss is a separate native campaign");
+const scenarioDomain = lostPublication ? domainId + "/lost-publication" : connectedCrash ? domainId + "/connected-crash" : domainId;
+const lockPath = join(root, lostPublication ? "host-lost-publication.lock" : connectedCrash ? "host-connected.lock" : "host.lock");
 
 async function readEvidence(name: string): Promise<unknown> {
   const value: unknown = JSON.parse(await readFile(join(output, name), "utf8"));
@@ -108,6 +111,8 @@ function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Po
   const prepared: string[] = [];
   const credentialReads: string[] = [];
   const deniedRequests: string[] = [];
+  const connectedGate = { seeded: Promise.withResolvers<boolean>(), denialValidated: false, readmitted: false };
+  const transport = connector(receiver.api, receiver.session);
   const submit = createNoteAuthoritySubmission(receiver.api, receiver.session, () => { deniedRequests.push("access-denied"); });
   const preparation = createSyncPreparation(database, async description => {
     loaded.push(description.generationId);
@@ -125,24 +130,49 @@ function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Po
       routes: [createPowerSyncCommandRoute(uploadOptions(async command => {
         assert.equal(description.generationId, "B");
         assert.deepEqual(command, intent);
+        if (connectedCrash) {
+          if (first) {
+            assert.equal(await connectedGate.seeded.promise, true, "Do not submit before the original evidence is durable");
+          } else if (!connectedGate.readmitted) {
+            // The real native uploader has entered B. Reject its original at the
+            // HTTP receiver; do not perform another upload or acknowledge FIFO.
+            receiver.setSessionAccess(receiver.session, { allowed: false });
+            await assert.rejects(() => submit(command));
+            assert.ok(deniedRequests.includes("access-denied"));
+            assert.equal(receiver.attempts.has(intent.requestId), false);
+            await assertPending(database);
+            assert.deepEqual(await ownerEvidence(pool), await readEvidence("owner-effect-before-kill.json"));
+            assert.deepEqual(await retainedDraft(database), [newerDraft]);
+            connectedGate.denialValidated = true;
+            throw new Error("TEST original denied by actual receiver");
+          }
+          assert.equal(database.connected, true, "A real connected worker owns this upload");
+        }
         const result = await submit(command);
         assert.equal(result, "committed");
         if (first && !lostPublication) {
           await assertPending(database);
           await writeEvidence("owner-effect-before-kill.json", await ownerEvidence(pool));
+          if (connectedCrash) {
+            assert.ok(credentialReads.length > 0 && credentialReads.every(value => value === "B"));
+            assert.equal(receiver.attempts.get(intent.requestId), 1);
+            await writeEvidence("connected-before-kill.json", { sourceRevision, pid: process.pid,
+              connected: database.connected, generation: "B", nativeUpload: true, credentialReads });
+          }
           // The receiver committed; the connector cannot persist the local receipt or ACK the FIFO.
           process.kill(process.pid, "SIGKILL");
           throw new Error("Expected process death before returning the original receipt");
         }
         return result;
       }))],
-      fetchCredentials() {
+      async fetchCredentials() {
+        const value = connectedCrash ? await transport.fetchCredentials() : null;
         credentialReads.push(description.generationId);
-        return Promise.resolve(null);
+        return value;
       },
     } };
   });
-  return { preparation, loaded, prepared, credentialReads, deniedRequests };
+  return { preparation, loaded, prepared, credentialReads, deniedRequests, connectedGate };
 }
 
 /** Only this disposable worker owns these native resources. The preparation borrows the database. */
@@ -154,11 +184,18 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
   const store = await openPostgresAuthorityStore(proxy === undefined ? connection : { ...connection, host: proxy.host, port: proxy.port });
   cleanup.unshift(() => store.close());
   await store.install();
-  const pool = new Pool(connection);
+  // LMU retains its exact socket-only PG19 authority. The existing pinned
+  // service profile independently owns the actual replicated Notes database.
+  const pool = connectedCrash
+    ? new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture" })
+    : new Pool(connection);
   cleanup.unshift(() => pool.end());
-  const receiver = await startAuthority(pool, "http://127.0.0.1:8080", randomBytes(32));
+  const key = process.env.PS_CLIENT_AUTH_KEY;
+  assert.ok(!connectedCrash || (key !== undefined && key.length > 0), "Actual PowerSync service required");
+  const receiver = await startAuthority(pool, "http://127.0.0.1:8080",
+    connectedCrash && key !== undefined ? Buffer.from(key, "base64url") : randomBytes(32));
   cleanup.unshift(() => receiver.close());
-  const database = await openClient(join(root, lostPublication ? "client-lost-publication.sqlite" : "client.sqlite"));
+  const database = await openClient(join(root, lostPublication ? "client-lost-publication.sqlite" : connectedCrash ? "client-connected.sqlite" : "client.sqlite"));
   cleanup.unshift(async () => { await database.close(); });
   const session = await store.open({ domainId: scenarioDomain, incarnation: "d19-durable-1", initial: candidate("A"),
     history: { maxAttempts: 4, maxBytes: 65536 }, lock: inheritedLock() });
@@ -168,7 +205,7 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
   });
   const notes = createNotesClient(database, receiver.readAccess(receiver.session).access);
   cleanup.unshift(() => notes.close());
-  const { preparation, loaded, prepared, credentialReads, deniedRequests } = prepareOwner(database, pool, receiver,
+  const { preparation, loaded, prepared, credentialReads, deniedRequests, connectedGate } = prepareOwner(database, pool, receiver,
     proxy === undefined || fault === undefined ? undefined : () => {
       void proxy.arm().then(fault.resolve, fault.reject);
     });
@@ -185,8 +222,9 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
   }
   const attached = await attach();
   assert.equal(attached.status, "attached");
+  if (connectedCrash) { cleanup.unshift(() => database.disconnect()); }
   return { kind: "attached" as const, pool, receiver, database, notes, session,
-    runtime: attached.runtime, prepared, credentialReads, deniedRequests, fault };
+    runtime: attached.runtime, prepared, credentialReads, deniedRequests, fault, connectedGate };
 }
 
 type Owner = Extract<Awaited<ReturnType<typeof openOwner>>, { kind: "attached" }>;
@@ -253,6 +291,10 @@ async function seedOriginal(owner: Owner) {
   await pool.query("INSERT INTO notes (id,owner_id,title,revision) VALUES ($1,$2,$3,1)",
     [intent.noteId, "fixture-owner", "before edit"]);
   await writeEvidence("original-command.json", intent);
+  if (connectedCrash) {
+    await eventually(async () => (await database.getAll("SELECT id FROM notes WHERE id = ? AND revision = 1",
+      [intent.noteId])).length === 1, "actual replicated original before native queue admission");
+  }
   // This socket-only profile starts from an already retained local draft,
   // not a simulated replicated projection. The newer edit uses the real
   // Notes use case while the immutable original is in the native FIFO.
@@ -315,6 +357,18 @@ async function publishWithoutAcknowledgement(owner: Owner): Promise<never> {
   throw new Error("Expected process death before publication acknowledgement");
 }
 
+/** No control operations are admitted during this fixed committed-B crash
+ * campaign. The binding is the original durable publication receipt, not a
+ * second authority or a diagnostic snapshot. LMU still admits each call. */
+async function connectCommittedB(owner: Owner) {
+  const original = await owner.session.original("to-B");
+  assert.ok(original.status === "known" && original.receipt?.status === "committed");
+  const generation = original.receipt.head.generationId;
+  assert.equal(generation, "B");
+  const stable = createConnectedSyncConnector(owner.database, owner.runtime, () => generation);
+  await owner.database.connect(stable);
+}
+
 async function publish(owner: Owner): Promise<never> {
   const { session, runtime, prepared } = owner;
   assert.equal(session.inspect().ownerEpoch, "1");
@@ -328,8 +382,23 @@ async function publish(owner: Owner): Promise<never> {
   assert.equal(session.inspect().history.attempts, 1);
   await writeEvidence("original-publication.json", original);
   await writeEvidence("owner-before-kill.json", { pid: process.pid, owner: session.inspect(), prepared });
-  await seedOriginal(owner);
-  await runtime.invoke("upload");
+  if (connectedCrash) {
+    await connectCommittedB(owner);
+    await eventually(() => Promise.resolve(owner.database.connected), "actual PowerSync worker connected before original admission");
+    try {
+      await seedOriginal(owner);
+      owner.connectedGate.seeded.resolve(true);
+    } catch (error) {
+      owner.connectedGate.seeded.resolve(false);
+      throw error;
+    }
+    // No explicit upload invocation. The native worker must consume the
+    // original and terminate this actual process at the commit/receipt cut.
+    await eventually(() => Promise.resolve(false), "native connected worker did not reach process-loss barrier");
+  } else {
+    await seedOriginal(owner);
+    await runtime.invoke("upload");
+  }
   throw new Error("Expected SIGKILL during the original upload");
 }
 
@@ -348,30 +417,35 @@ async function recover(owner: Owner) {
   assert.deepEqual(prepared, ["B"]);
   assert.deepEqual(await session.original("to-B"), await readEvidence("original-publication.json"));
   assert.deepEqual(await session.original("never-admitted"), { status: "unknown" });
-  assert.deepEqual(await runtime.invoke("fetch-credentials"),
-    { status: "returned", generationId: "B", value: { kind: "credentials", credentials: null } });
-  assert.deepEqual(credentialReads, ["B"]);
+  if (!connectedCrash) {
+    assert.deepEqual(await runtime.invoke("fetch-credentials"),
+      { status: "returned", generationId: "B", value: { kind: "credentials", credentials: null } });
+    assert.deepEqual(credentialReads, ["B"]);
+  } else { assert.deepEqual(credentialReads, []); }
   await assertPending(database);
   const committed = lostPublication ? undefined : await readEvidence("owner-effect-before-kill.json");
   if (lostPublication) { await assertUnsent(pool); }
   else { assert.deepEqual(await ownerEvidence(pool), committed); }
   assert.deepEqual(await retainedDraft(database), [newerDraft]);
   assert.deepEqual(await retainedDraft(database), await readEvidence("retained-draft.json"));
-  // Reconstructing B/its lease is not authorization. The real HTTP receiver
-  // must refuse the same original under revoked access, before any effect.
-  receiver.setSessionAccess(receiver.session, { allowed: false });
-  const refused = await runtime.invoke("upload");
-  assert.equal(refused.status, "failed");
-  assert.equal(refused.generationId, "B");
-  assert.deepEqual(deniedRequests, ["access-denied"]);
-  assert.equal(receiver.attempts.has(intent.requestId), false);
-  await assertPending(database);
-  assert.deepEqual(await retainedDraft(database), [newerDraft]);
-  if (lostPublication) { await assertUnsent(pool); }
-  else { assert.deepEqual(await ownerEvidence(pool), committed); }
-  // Explicit fixture owner admission restores access, not the LMU lease.
-  receiver.setSessionAccess(receiver.session, { allowed: true });
-  assert.deepEqual(await runtime.invoke("upload"), { status: "returned", generationId: "B", value: { kind: "uploaded" } });
+  if (connectedCrash) { await recoverConnected(owner, before.pid); }
+  else {
+    // Reconstructing B/its lease is not authorization. The real HTTP receiver
+    // must refuse the same original under revoked access, before any effect.
+    receiver.setSessionAccess(receiver.session, { allowed: false });
+    const refused = await runtime.invoke("upload");
+    assert.equal(refused.status, "failed");
+    assert.equal(refused.generationId, "B");
+    assert.deepEqual(deniedRequests, ["access-denied"]);
+    assert.equal(receiver.attempts.has(intent.requestId), false);
+    await assertPending(database);
+    assert.deepEqual(await retainedDraft(database), [newerDraft]);
+    if (lostPublication) { await assertUnsent(pool); }
+    else { assert.deepEqual(await ownerEvidence(pool), committed); }
+    // Explicit fixture owner admission restores access, not the LMU lease.
+    receiver.setSessionAccess(receiver.session, { allowed: true });
+    assert.deepEqual(await runtime.invoke("upload"), { status: "returned", generationId: "B", value: { kind: "uploaded" } });
+  }
   assert.equal(receiver.attempts.get(intent.requestId), 1);
   assert.deepEqual(await retainedDraft(database), [newerDraft]);
   assert.equal(await database.getNextCrudTransaction(), null);
@@ -383,7 +457,33 @@ async function recover(owner: Owner) {
     originalReceiptUnchanged: true, priorProcessKilled: true, publicationAckLost: lostPublication,
     businessEffectRecovery: !lostPublication, originalFifoPreserved: true,
     ownerEffectUnchanged: !lostPublication, noReplayBeforeExplicitUpload: lostPublication, localReceiptRecovered: true,
-    revokedReceiverRefusedBeforeEffect: true, newerDraftPreserved: true, unknownPublicationOriginalNotFabricated: true };
+    revokedReceiverRefusedBeforeEffect: true, newerDraftPreserved: true, unknownPublicationOriginalNotFabricated: true,
+    actualConnectedWorkerCrashRecovery: connectedCrash, nativeRetryWithoutExplicitUpload: connectedCrash };
+}
+
+/** Reopen the same physical SQLite FIFO with a fresh LMU owner and actual
+ * service connection. Only the native worker may retry the original. */
+async function recoverConnected(owner: Owner, previousPid: number) {
+  const { database, receiver, connectedGate, credentialReads } = owner;
+  const prior = recoveryRecord(await readEvidence("connected-before-kill.json"));
+  assert.equal(prior.pid, previousPid);
+  assert.equal(prior.sourceRevision, sourceRevision);
+  assert.equal(prior.connected, true);
+  assert.equal(prior.nativeUpload, true);
+  assert.equal(prior.generation, "B");
+  await connectCommittedB(owner);
+  await eventually(() => Promise.resolve(connectedGate.denialValidated), "native worker's original rejected by real receiver");
+  assert.equal(receiver.attempts.has(intent.requestId), false);
+  await assertPending(database);
+  // The business receiver's owner explicitly restores access; no upload call
+  // or replay loop is issued by the test. Observe the native queue settle.
+  connectedGate.readmitted = true;
+  receiver.setSessionAccess(receiver.session, { allowed: true });
+  await eventually(async () => (await database.getNextCrudTransaction()) === null, "native retry of the original after re-admission");
+  await eventually(async () => (await database.getAll("SELECT id FROM notes WHERE id = ? AND revision = 2 AND title = ?",
+    [intent.noteId, intent.title])).length === 1, "actual replica converged with the original owner effect");
+  assert.equal(database.connected, true);
+  assert.ok(credentialReads.length > 0 && credentialReads.every(value => value === "B"));
 }
 
 // Process lifetime is the discriminator, not a simulation with an in-memory authority.

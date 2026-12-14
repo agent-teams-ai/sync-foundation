@@ -132,7 +132,23 @@ jobs:
         run: |
           set -euo pipefail
           /usr/lib/postgresql/19/bin/psql -X -v ON_ERROR_STOP=1 -h "$RUNNER_TEMP/d19-pg/socket" -U sync_fixture -d postgres -f fixtures/powersync-node/init.sql
-      - name: Recover original business effect and lost publication acknowledgement in the installed SDK
+      - name: Start independent actual PostgreSQL and PowerSync for connected process loss
+        working-directory: fixtures/powersync-node
+        run: |
+          image="$(node -p 'JSON.parse(require("node:fs").readFileSync("service-pin.json", "utf8")).powersync')"
+          bash ../../tools/pull-qualified-images.sh "$image" "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"
+          printf 'PS_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          key="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
+          echo "::add-mask::$key"
+          printf 'PS_CLIENT_AUTH_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          PS_IMAGE="$image" PS_CLIENT_AUTH_KEY="$key" docker compose up --pull never -d
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/probes/liveness >/dev/null; then exit 0; fi
+            echo "Waiting for PowerSync ($i/60)"
+            sleep 2
+          done
+          exit 1
+      - name: Recover original business effect, lost publication acknowledgement and connected process loss in the installed SDK
         env:
           SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/d19-authority
@@ -141,6 +157,14 @@ jobs:
           set -euo pipefail
           pnpm build
           node tools/check-packed.ts --durable-authority
+      - name: Stop only the disposable replication services
+        if: always()
+        working-directory: fixtures/powersync-node
+        run: |
+          if [ -n "${PS_IMAGE:-}" ] && [ -n "${PS_CLIENT_AUTH_KEY:-}" ]; then
+            docker compose logs --tail=150
+            docker compose down -v
+          fi
       - name: Stop only the disposable native cluster
         if: always()
         run: |
