@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runTool } from "./process.ts";
-import { checkCmsCommands } from "./module-profile.ts";
+import { checkCmsCommands, checkCmsDecision } from "./module-profile.ts";
 import { committedTree, git, isolatedEnvironment, requiredFile, sourceObservation } from "./release-observation.ts";
 
 await test("qualification commands await real completion, preserve exact env and reject nonzero exits", async () => {
@@ -87,4 +87,21 @@ await test("CMS qualification rejects no-op or altered required command bodies",
   assert.throws(() => {
     checkCmsCommands(scripts, checks.filter(command => command !== "pnpm test:packed:services"));
   }, /missing CMS command/u);
+});
+
+await test("CMS qualification requires canonical accepted ADR metadata and scoped acceptance", async () => {
+  const decision = await readFile(new URL("../docs/decisions/0004-independent-sync-contracts-and-live-composition.md", import.meta.url), "utf8");
+  checkCmsDecision(decision);
+  for (const [original, replacement] of [
+    ["id: ADR-0004", "id: ADR-0005"],
+    ["type: adr", "type: plan"],
+    ["status: accepted", "status: proposed"],
+    ["# ADR-0004:", "# ADR-0005:"],
+    ["Status: accepted direction;", "Status: proposed direction;"],
+  ] as const) {
+    assert.ok(decision.includes(original));
+    assert.throws(() => { checkCmsDecision(decision.replace(original, replacement)); });
+  }
+  assert.throws(() => { checkCmsDecision(decision.slice(decision.indexOf("# ADR-0004:"))); },
+    /missing CMS ADR frontmatter/u);
 });
