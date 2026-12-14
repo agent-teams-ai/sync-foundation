@@ -1,0 +1,161 @@
+name: D19 packaged desktop shell preflight
+on:
+  push:
+    branches: [qualification/d19-packaged-desktop]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Export the actual independent Notes example and native Host entry
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/desktop-preflight"
+          mkdir "$evidence"
+          pnpm example:prepare "$RUNNER_TEMP/notes-source"
+          jq -e --arg sha "$GITHUB_SHA" '.sourceRevision == $sha and .sourceDirty == false' "$RUNNER_TEMP/notes-source/example-manifest.json"
+          tar -czf "$evidence/notes-example.tgz" -C "$RUNNER_TEMP/notes-source" .
+          pnpm exec stack-toolchain compile --project fixtures/powersync-node/desktop.tsconfig.json
+          cp fixtures/powersync-node/dist/desktop/desktop-host.js "$evidence/main.js"
+          (cd "$evidence" && sha256sum notes-example.tgz main.js > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: d19-desktop-input-${{ github.sha }}
+          path: ${{ runner.temp }}/desktop-preflight/
+          if-no-files-found: error
+  native-shell:
+    needs: [prepare]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: win32-x64
+            sha256: 5099bdc11c6a78edff35851491c1f8228a1c2e844e1b376eee219402c42c6011
+          - os: macos-15
+            platform: darwin-arm64
+            sha256: 687f922034f1e991ab34ed7f47c4cb4e5c5e85e974b0ce155c22ce6d6f699aa3
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: d19-desktop-input-${{ github.sha }}
+          path: ${{ runner.temp }}/desktop-preflight
+      - name: Verify source-bound inputs and install independent Notes app
+        shell: bash
+        run: |
+          set -euo pipefail
+          input="$RUNNER_TEMP/desktop-preflight"
+          example="$RUNNER_TEMP/desktop-notes"
+          mkdir "$example"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { createHash } from 'node:crypto';
+          const dir = join(process.env.RUNNER_TEMP, 'desktop-preflight');
+          const sums = readFileSync(join(dir, 'SHA256SUMS'), 'utf8');
+          for (const name of ['notes-example.tgz', 'main.js']) {
+            const actual = createHash('sha256').update(readFileSync(join(dir, name))).digest('hex');
+            assert.ok(sums.includes(actual + '  ' + name + '\n'));
+          }
+          NODE
+          tar -xzf "$input/notes-example.tgz" -C "$example"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { createHash } from 'node:crypto';
+          const dir = join(process.env.RUNNER_TEMP, 'desktop-notes');
+          const manifest = JSON.parse(readFileSync(join(dir, 'example-manifest.json'), 'utf8'));
+          assert.equal(manifest.sourceRevision, process.env.GITHUB_SHA);
+          assert.equal(manifest.sourceDirty, false);
+          assert.equal(manifest.archiveSha256, createHash('sha256').update(readFileSync(join(dir,'artifacts/sync-foundation.tgz'))).digest('hex'));
+          NODE
+          printf 'SYNC_EXAMPLE_DIRECTORY=%s\n' "$example" >> "$GITHUB_ENV"
+          cd "$example"
+          pnpm install --frozen-lockfile
+      - name: Assemble and verify exact native Electron 44.10.1 distribution
+        shell: bash
+        env:
+          ELECTRON_PLATFORM: ${{ matrix.platform }}
+          ELECTRON_SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/sync-electron"
+          mkdir -p "$root/native"
+          curl --fail --location --silent --show-error --retry 2 "https://github.com/electron/electron/releases/download/v44.10.1/electron-v44.10.1-$ELECTRON_PLATFORM.zip" -o "$root/runtime.zip"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          assert.equal(process.platform + '-' + process.arch, process.env.ELECTRON_PLATFORM);
+          assert.equal(createHash('sha256').update(readFileSync(join(process.env.RUNNER_TEMP,'sync-electron/runtime.zip'))).digest('hex'), process.env.ELECTRON_SHA256);
+          NODE
+          if [[ "$ELECTRON_PLATFORM" == darwin-arm64 ]]; then
+            ditto -x -k "$root/runtime.zip" "$root/native"
+            app="$root/native/SyncNotes.app"
+            mv "$root/native/Electron.app" "$app"
+            mv "$app/Contents/MacOS/Electron" "$app/Contents/MacOS/SyncNotes"
+            /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable SyncNotes' "$app/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c 'Set :CFBundleName SyncNotes' "$app/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier ai.agent-teams.sync-notes-qualification' "$app/Contents/Info.plist"
+            executable="$app/Contents/MacOS/SyncNotes"
+            resource="$app/Contents/Resources/app"
+          else
+            unzip -q "$root/runtime.zip" -d "$root/native"
+            executable="$root/native/SyncNotes.exe"
+            mv "$root/native/electron.exe" "$executable"
+            resource="$root/native/resources/app"
+          fi
+          mkdir "$resource"
+          cp "$RUNNER_TEMP/desktop-preflight/main.js" "$resource/main.js"
+          printf '%s\n' '{"name":"sync-notes-desktop-reference","version":"0.0.0","private":true,"type":"module","main":"main.js"}' > "$resource/package.json"
+          if [[ "$ELECTRON_PLATFORM" == darwin-arm64 ]]; then
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+          fi
+          printf 'SYNC_DESKTOP_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Run real native packaged shell and offline restart
+        shell: bash
+        env:
+          ELECTRON_ENABLE_LOGGING: "1"
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.sha }}
+          SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/desktop-shell-evidence
+        run: pnpm --filter @agent-teams/sync-powersync-qualification exec node --test desktop-shell.test.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-desktop-shell-${{ matrix.os }}-${{ github.sha }}
+          path: ${{ runner.temp }}/desktop-shell-evidence/
+          if-no-files-found: warn
