@@ -205,7 +205,7 @@ await test("one declared-input GM preparation isolates two native owner and FIFO
     assert.equal(originalB.kind, "admitted");
     assert.notEqual(originalA.requestId, originalB.requestId);
     await Promise.all([a.roots.connector.uploadData(dbA), b.roots.connector.uploadData(dbB)]);
-    assert.deepEqual(submissions.toSorted(), ["A", "B"]);
+    assert.deepEqual(submissions.toSorted((left, right) => left.localeCompare(right)), ["A", "B"]);
     assert.deepEqual(ownerA.prepare("SELECT label FROM templates").all().map(row => row.label), ["only A"]);
     assert.deepEqual(ownerB.prepare("SELECT label FROM templates").all().map(row => row.label), ["only B"]);
     assert.deepEqual(await authorA.readCreation(originalA.requestId), { kind: "known", state: "created" });

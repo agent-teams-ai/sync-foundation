@@ -49,7 +49,7 @@ Estimates are additional changed authored LOC (implementation + tests/config/doc
 | D1 | P1 | Complete regression/compatibility, release candidate and actual external install | all applicable rows | 100–300 | 6/9/7 |
 | D2 | P1 | Independent review/fixes, merge, exact-main requalification, ledger | D1 | 50–150 docs | 5/9/8 |
 
-Initial estimate 2,750–6,800+ changed lines including tests/config/docs, excluding immutable retained standards and generated locks. Review after A1, A3, B2 and first native platform experiment. No new product framework or general portability abstraction. Reuse real D13–D18 fixtures and upstream conformance.
+Initial estimate 2,950–7,300+ changed lines including tests/config/docs, excluding immutable retained standards and generated locks. Review after A1, A3, B2 and first native platform experiment. No new product framework or general portability abstraction. Reuse real D13–D18 fixtures and upstream conformance.
 
 ## 4. A1/A2 — concrete GM and optional live seam
 
@@ -162,3 +162,8 @@ Release: preserve immutable npm 0.3.0 and never overwrite existing tarball. Cand
 - [ ] Separate publication record when explicitly authorized; production adoption not D19.
 
 Each checkbox records commit, actual job IDs, relevant artifacts and any supported/unsupported boundary. Do not close #8 while agreed native profiles remain unqualified. An actual missing owner approval/runner/credential affects that row only; proceed with independent code, review and checks. No decorative coverage score as acceptance.
+
+### A1/A2 initial implementation checkpoint
+
+- `0284f10c610a84b0c9dad0976fb227a74691d35e`: independent routed Host input, same connector descriptor revision, native GM required slot, stable logical entry and common static/live preparation root. The 0.4.0 unpublished loader accepts selected compatible entry plus Host ports. Existing 0.3.0 fixed-host API retained.
+- `e72c8a26083b2541579401393f9e5e06a37957f1`: independent GM contract consumer; two actual native owner/database runs and rejecting input/revision cases; selected B entry, in-flight A native resource read; FMS/CMS/source policy/pack closure updated. [CI 49318183502](https://github.com/agent-teams-ai/sync-foundation/actions/runs/49318183502) direct-local-no-WAN PASS; native build, FMS/CMS/typecheck passed but typed lint required an explicit string sort comparator in the new assertion. Fix comparator without changing expected evidence; full native qualification and review still pending. Do not mark A1/A2 complete from the partial run.
