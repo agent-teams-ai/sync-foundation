@@ -288,7 +288,8 @@
           "node:url",
           "node:child_process",
           "node:module",
-          "node:fs"
+          "node:fs",
+          "node:net"
         ],
         "runtimeReferences": []
       }

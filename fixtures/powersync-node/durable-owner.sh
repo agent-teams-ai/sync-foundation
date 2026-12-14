@@ -17,7 +17,6 @@ test -s "$SYNC_QUALIFICATION_OUTPUT/reconstructed-owner.json"
 
 # Separate native crash discriminator, same real PG cluster and SDK. A new
 # domain, stable lock inode, SQLite file and evidence folder avoid conflation.
-: "${SYNC_LMU_TEST_PROXY:?exact LMU test producer required}"
 export SYNC_DURABLE_LOST_PUBLICATION=1
 export SYNC_QUALIFICATION_OUTPUT="$SYNC_QUALIFICATION_OUTPUT/lost-publication"
 mkdir "$SYNC_QUALIFICATION_OUTPUT"

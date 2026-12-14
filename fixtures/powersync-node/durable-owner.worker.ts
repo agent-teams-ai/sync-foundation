@@ -3,7 +3,6 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { fstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { openPostgresAuthorityStore } from "live-module-updates/postgres";
 import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
@@ -15,6 +14,8 @@ import { parseNoteCommand, recoveryRecord } from "./notes-recovery.validation.ts
 import type { RenameIntent } from "./notes-command.contracts.ts";
 import { startAuthority } from "./authority.ts";
 import { candidate, domainId } from "./lmu.test-support.ts";
+import { startPublicationProxy } from "./publication-proxy.test-support.ts";
+import type { FaultObservation } from "./publication-proxy.test-support.ts";
 
 function requiredPath(name: string): string {
   const value = process.env[name];
@@ -91,34 +92,6 @@ async function assertPending(database: Awaited<ReturnType<typeof openClient>>) {
   assert.deepEqual(await nativeQueue(database), await readEvidence("original-fifo.json"));
 }
 
-interface FaultObservation {
-  readonly fault: "held-publish-readback";
-  readonly commitObserved: boolean;
-  readonly commitReplyForwarded: boolean;
-}
-interface PublicationProxy {
-  readonly host: string;
-  readonly port: number;
-  readonly arm: (kind: "held-publish-readback") => Promise<FaultObservation>;
-  readonly close: () => Promise<void>;
-}
-interface ProxyProducer {
-  readonly startPostgresHostProxy: (socketDirectory: string) => Promise<PublicationProxy>;
-}
-function isProxyProducer(value: unknown): value is ProxyProducer {
-  return typeof value === "object" && value !== null && "startPostgresHostProxy" in value &&
-    typeof value.startPostgresHostProxy === "function";
-}
-async function openPublicationProxy(socket: string): Promise<PublicationProxy> {
-  // TEST only: exact LMU producer checkout, no dependency or proxy in public SDK.
-  const module: unknown = await import(pathToFileURL(requiredPath("SYNC_LMU_TEST_PROXY")).href);
-  assert.ok(isProxyProducer(module));
-  const proxy = await module.startPostgresHostProxy(socket);
-  assert.equal(proxy.host, "127.0.0.1");
-  assert.ok(Number.isSafeInteger(proxy.port) && proxy.port > 0 && proxy.port <= 65535);
-  return proxy;
-}
-
 function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Pool,
   receiver: Awaited<ReturnType<typeof startAuthority>>, armPublication?: () => void) {
   const prepared: string[] = [];
@@ -155,7 +128,7 @@ function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Po
 /** Only this disposable worker owns these native resources. The preparation borrows the database. */
 async function openOwner(cleanup: (() => Promise<void>)[]) {
   const connection = { host: join(root, "socket"), database: "postgres", user: "sync_fixture" };
-  const proxy = lostPublication && first ? await openPublicationProxy(connection.host) : undefined;
+  const proxy = lostPublication && first ? await startPublicationProxy(connection.host) : undefined;
   if (proxy !== undefined) { cleanup.unshift(() => proxy.close()); }
   const fault = proxy === undefined ? undefined : Promise.withResolvers<FaultObservation>();
   const store = await openPostgresAuthorityStore(proxy === undefined ? connection : { ...connection, host: proxy.host, port: proxy.port });
@@ -172,7 +145,7 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
   cleanup.unshift(async () => { assert.equal((await session.close()).complete, true); });
   const { preparation, prepared, credentialReads } = prepareOwner(database, pool, receiver,
     proxy === undefined || fault === undefined ? undefined : () => {
-      void proxy.arm("held-publish-readback").then(fault.resolve, fault.reject);
+      void proxy.arm().then(fault.resolve, fault.reject);
     });
   const attached = await session.attach({ preparation,
     compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
