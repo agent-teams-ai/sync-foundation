@@ -108,7 +108,19 @@ await test("native packaged Notes shell reopens cold without an owner and refuse
     assert.equal(await readFile(originFile, "utf8"), binding);
     const second = await open(executable, url, profile, true);
     active = second.application;
+    // Cold reopen and service-worker control were already proven before
+    // changing Playwright's context flag; Electron's session network
+    // emulation does not consistently update navigator.onLine on Windows.
+    await second.application.context().setOffline(true);
     await second.page.waitForFunction(() => !navigator.onLine);
+    await assert.rejects(fetch(url, { signal: AbortSignal.timeout(5_000) }));
+    assert.equal(await second.page.evaluate(async endpoint => {
+      try {
+        const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(5_000) });
+        await response.body?.cancel();
+        return "reachable";
+      } catch { return "unreachable"; }
+    }, new URL("/reference-build.json?cold-shell-probe=1", url).href), "unreachable");
     await textIs(second.page, "app-version", "v2");
     await close(second.application);
     active = undefined;
