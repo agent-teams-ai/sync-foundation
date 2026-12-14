@@ -22,7 +22,9 @@
       "@changesets/cli",
       "@get-modular/conformance",
       "@types/pg",
-      "eslint"
+      "eslint",
+      "@mikro-orm/core",
+      "@mikro-orm/postgresql"
     ],
     "exactRegistryDevelopmentOnlyPackages": [
       "@agent-teams/engineering-foundation",

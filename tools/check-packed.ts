@@ -15,10 +15,11 @@ const workspace = resolve(import.meta.dirname, "..");
 const storePath = (await runTool("pnpm", ["store", "path"], { cwd: workspace })).trim();
 const options = process.argv.slice(2);
 assert.ok(options.length === 0 || (options.length === 1 &&
-  (options[0] === "--services" || options[0] === "--direct-no-wan" || options[0] === "--identity")));
+  (options[0] === "--services" || options[0] === "--direct-no-wan" || options[0] === "--identity" || options[0] === "--durable-authority")));
 const services = options[0] === "--services";
 const directNoWan = options[0] === "--direct-no-wan";
 const identity = options[0] === "--identity";
+const durableAuthority = options[0] === "--durable-authority";
 const sourceRevision = process.env.SYNC_QUALIFICATION_SOURCE_SHA;
 if (sourceRevision !== undefined) {
   assert.match(sourceRevision, /^[0-9a-f]{40}$/u);
@@ -106,13 +107,24 @@ async function runDirectNoWan(fixture: string) {
   ], { cwd: fixture, report: true, timeoutMs: 180_000 });
 }
 
+async function runDurableAuthority(fixture: string) {
+  const root = process.env.SYNC_DURABLE_ROOT;
+  const output = process.env.SYNC_QUALIFICATION_OUTPUT;
+  assert.ok(root !== undefined && isAbsolute(root), "the durable fixture needs its own native PostgreSQL root");
+  assert.ok(output !== undefined && isAbsolute(output));
+  assert.ok(sourceRevision !== undefined);
+  await mkdir(output, { recursive: true });
+  await runTool("bash", ["durable-owner.sh", process.execPath], { cwd: fixture, report: true, timeoutMs: 180_000 });
+}
+
 async function qualifyInstalledHost(fixture: string, archiveBytes: Uint8Array) {
   if (identity) {
     const expected = process.env.SYNC_IDENTITY_SDK_SHA256;
     assert.ok(expected !== undefined && /^[0-9a-f]{64}$/u.test(expected));
     assert.equal(digest(archiveBytes), expected, "Identity consumer must use the exact qualified SDK archive");
     await run(fixture, ["test:identity"]);
-  } else { await run(fixture, ["test"]); }
+  } else if (durableAuthority) { await runDurableAuthority(fixture); }
+  else { await run(fixture, ["test"]); }
   if (services) {
     await run(fixture, ["test:replication"]);
     await run(fixture, ["test:browser"]);
@@ -218,7 +230,7 @@ async function installedHosts(root: string, archives: readonly Archive[],
     gmContractOnlyConsumer: true,
     sdkOnlyConsumerSetup,
     serviceAndChromium: services,
-    directNoWan, identity,
+    directNoWan, identity, durableAuthority,
   };
   const output = process.env.SYNC_QUALIFICATION_OUTPUT;
   if (output !== undefined) {
@@ -344,13 +356,15 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
     "live-module-updates": { optional: true },
   });
   for (const section of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
-    for (const developmentOnly of [contracts, "node-or-bun"]) {
+    for (const developmentOnly of [contracts, "node-or-bun", "@mikro-orm/core", "@mikro-orm/postgresql"]) {
       assert.equal(record(manifest[section] ?? {})[developmentOnly], undefined,
         "the public SDK manifest must not reference development-only " + developmentOnly + ": " + section);
     }
   }
   assert.ok(!(await readdir(join(directory, "node_modules", "@agent-teams"))).includes("sync-contracts"),
     "the installed public consumer must not have the private package");
+  assert.ok(!(await readdir(join(directory, "node_modules"))).includes("@mikro-orm"),
+    "fixture-only optional authority peers must not enter the ordinary public consumer");
   assert.deepEqual(await fileDigests(join(installed, "dist")), await fileDigests(join(workspace, archive.root, "dist")));
   await cp(join(workspace, fixturePath, "portable-consumer.ts"), join(directory, "portable-consumer.ts"));
   await runTool(process.execPath, ["portable-consumer.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });

@@ -73,6 +73,88 @@ jobs:
         run: |
           docker logs --tail=100 sync-direct-pg || true
           docker rm --force sync-direct-pg || true
+  durable-authority:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - run: mkdir -p "$RUNNER_TEMP/d19-authority"
+      - name: Install the exact LMU qualified native PostgreSQL cohort
+        # Same pinned PGDG engine and signing-key fingerprint as LMU 0.4.0 source
+        # 1bdad4636500efd4adad0270d6f1aa18494dfab2. No published credentials.
+        env:
+          PG_VERSION: 19.0-2.pgdg24.04+1
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/d19-postgresql.asc"
+          gpg --batch --with-colons --show-keys "$RUNNER_TEMP/d19-postgresql.asc" > "$RUNNER_TEMP/d19-authority/postgresql-signing-key.txt"
+          test "$(awk -F: '$1 == "pub" { count++ } END { print count }' "$RUNNER_TEMP/d19-authority/postgresql-signing-key.txt")" = 1
+          test "$(awk -F: '$1 == "fpr" { print $10; exit }' "$RUNNER_TEMP/d19-authority/postgresql-signing-key.txt")" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          sudo install -D -m 0644 "$RUNNER_TEMP/d19-postgresql.asc" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          sudo rm -f /etc/apt/sources.list.d/pgdg.list
+          printf '%s\n' 'Types: deb' 'URIs: https://apt.postgresql.org/pub/repos/apt' 'Suites: noble-pgdg' 'Architectures: amd64' 'Components: main' 'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' | sudo tee /etc/apt/sources.list.d/pgdg.sources
+          sudo install -d /etc/postgresql-common
+          printf '%s\n' 'create_main_cluster = false' | sudo tee /etc/postgresql-common/createcluster.conf
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 apt-get -o Dpkg::Options::=--force-confold install --yes --no-install-recommends "postgresql-19=$PG_VERSION" "postgresql-client-19=$PG_VERSION" "libpq5=$PG_VERSION" 2>&1 | tee "$RUNNER_TEMP/d19-authority/postgresql-install.log"
+          test "$(cat /etc/postgresql-common/createcluster.conf)" = 'create_main_cluster = false'
+          pg_lsclusters --no-header | tee "$RUNNER_TEMP/d19-authority/postgresql-system-clusters.txt"
+          awk '$1 == "19" && $2 == "main" { found = 1 } END { exit found }' "$RUNNER_TEMP/d19-authority/postgresql-system-clusters.txt"
+          for package in postgresql-19 postgresql-client-19 libpq5; do
+            test "$(dpkg-query -W -f='${Version}' "$package")" = "$PG_VERSION"
+          done
+          dpkg-query -W -f='${Package}\t${Version}\n' postgresql-19 postgresql-client-19 libpq5 postgresql-common | tee "$RUNNER_TEMP/d19-authority/postgresql-packages.txt"
+      - name: Start a real durable socket-only PostgreSQL cluster
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/d19-pg"
+          mkdir -p "$root/socket"
+          bin=/usr/lib/postgresql/19/bin
+          "$bin/initdb" --pgdata "$root/data" --username sync_fixture --auth-local=trust --auth-host=reject --encoding=UTF8 --no-locale
+          printf "\nlisten_addresses = ''\nunix_socket_directories = '%s'\nunix_socket_permissions = 0700\nfsync = on\nfull_page_writes = on\nsynchronous_commit = on\n" "$root/socket" >> "$root/data/postgresql.conf"
+          "$bin/pg_ctl" --pgdata "$root/data" --log "$root/server.log" --wait --timeout=20 start
+          settings=$("$bin/psql" -X -A -t -h "$root/socket" -U sync_fixture -d postgres -c "SELECT current_setting('server_version_num'), current_setting('fsync'), current_setting('full_page_writes'), current_setting('synchronous_commit'), current_setting('listen_addresses')")
+          test "$settings" = '190000|on|on|on|'
+          printf '%s\n' "$settings" > "$RUNNER_TEMP/d19-authority/postgresql-settings.txt"
+      - name: Initialize the existing Notes owner schema
+        run: |
+          set -euo pipefail
+          /usr/lib/postgresql/19/bin/psql -X -v ON_ERROR_STOP=1 -h "$RUNNER_TEMP/d19-pg/socket" -U sync_fixture -d postgres -f fixtures/powersync-node/init.sql
+      - name: Recover the original committed effect with the exact independently installed SDK
+        env:
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/d19-authority
+          SYNC_DURABLE_ROOT: ${{ runner.temp }}/d19-pg
+        run: |
+          set -euo pipefail
+          pnpm build
+          node tools/check-packed.ts --durable-authority
+      - name: Stop only the disposable native cluster
+        if: always()
+        run: |
+          root="$RUNNER_TEMP/d19-pg"
+          if [ -f "$root/data/postmaster.pid" ]; then
+            /usr/lib/postgresql/19/bin/pg_ctl --pgdata "$root/data" --wait --timeout=20 --mode=fast stop
+          fi
+          if [ -f "$root/server.log" ]; then cp "$root/server.log" "$RUNNER_TEMP/d19-authority/postgresql-server.log"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: sync-durable-authority-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/d19-authority/
+          if-no-files-found: error
   native-sync:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -563,7 +645,7 @@ jobs:
           assert.match(source?.digest?.gitCommit ?? '', /^[0-9a-f]{40}$/, 'source commit is missing');
           if (process.env.RELEASE_NEW_PUBLISH === 'true') assert.equal(source.digest.gitCommit, process.env.RELEASE_SHA);
           NODE
-    needs: [native-sync, direct-local-no-wan]
+    needs: [native-sync, direct-local-no-wan, durable-authority]
     permissions:
       actions: read
       checks: read

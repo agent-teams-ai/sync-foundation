@@ -287,7 +287,8 @@
           "node:process",
           "node:url",
           "node:child_process",
-          "node:module"
+          "node:module",
+          "node:fs"
         ],
         "runtimeReferences": []
       }
