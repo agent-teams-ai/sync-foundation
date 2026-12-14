@@ -5,6 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { Pool } from "pg";
 import { openPostgresAuthorityStore } from "live-module-updates/postgres";
+import type { PostgresHostSession } from "live-module-updates/postgres";
 import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
 import { routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
 import { createPowerSyncCommandRoute } from "@agent-teams/sync-foundation/powersync";
@@ -28,10 +29,18 @@ const root = requiredPath("SYNC_DURABLE_ROOT");
 const output = requiredPath("SYNC_QUALIFICATION_OUTPUT");
 const sourceRevision = process.env.SYNC_QUALIFICATION_SOURCE_SHA;
 assert.ok(sourceRevision !== undefined && /^[0-9a-f]{40}$/u.test(sourceRevision));
+const coldRefusals = {
+  "refuse-missing": { epoch: "2", closedEpoch: "3", cause: /ENOENT/u, expectedLoads: ["B"] },
+  "refuse-corrupt": { epoch: "4", closedEpoch: "5", cause: /Committed Sync closure manifest differs/u, expectedLoads: ["B"] },
+  "refuse-incompatible": { epoch: "6", closedEpoch: "7", cause: /committed initial candidate is not compatible/u, expectedLoads: [] },
+} as const;
 const phase = process.argv[2];
-assert.ok(phase === "publish" || phase === "reopen");
+assert.ok(phase === "publish" || phase === "reopen" || phase === "refuse-missing" ||
+  phase === "refuse-corrupt" || phase === "refuse-incompatible");
 const first = phase === "publish";
 const lostPublication = process.env.SYNC_DURABLE_LOST_PUBLICATION === "1";
+const refusal = phase === "publish" || phase === "reopen" ? undefined : coldRefusals[phase];
+assert.ok(refusal === undefined || lostPublication, "Cold refusal cases use the original lost-publication domain");
 const scenarioDomain = lostPublication ? domainId + "/lost-publication" : domainId;
 const lockPath = join(root, lostPublication ? "host-lost-publication.lock" : "host.lock");
 
@@ -95,11 +104,20 @@ async function assertPending(database: Awaited<ReturnType<typeof openClient>>) {
 
 function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Pool,
   receiver: Awaited<ReturnType<typeof startAuthority>>, armPublication?: () => void) {
+  const loaded: string[] = [];
   const prepared: string[] = [];
   const credentialReads: string[] = [];
   const deniedRequests: string[] = [];
   const submit = createNoteAuthoritySubmission(receiver.api, receiver.session, () => { deniedRequests.push("access-denied"); });
-  const preparation = createSyncPreparation(database, description => {
+  const preparation = createSyncPreparation(database, async description => {
+    loaded.push(description.generationId);
+    assert.ok(description.generationId === "A" || description.generationId === "B");
+    assert.deepEqual(description, candidate(description.generationId), "Exact admitted Sync candidate required");
+    // This trusted TEST Host has two admitted entries, not a new registry.
+    // B's source-bound descriptor is retained independently of the LMU head.
+    if (description.generationId === "B") {
+      assert.deepEqual(await readEvidence("candidate-B.json"), description, "Committed Sync closure manifest differs");
+    }
     prepared.push(description.generationId);
     // LMU durable preparation has already reserved this original before loading B.
     if (description.generationId === "B") { armPublication?.(); }
@@ -124,7 +142,7 @@ function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Po
       },
     } };
   });
-  return { preparation, prepared, credentialReads, deniedRequests };
+  return { preparation, loaded, prepared, credentialReads, deniedRequests };
 }
 
 /** Only this disposable worker owns these native resources. The preparation borrows the database. */
@@ -144,26 +162,89 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
   cleanup.unshift(async () => { await database.close(); });
   const session = await store.open({ domainId: scenarioDomain, incarnation: "d19-durable-1", initial: candidate("A"),
     history: { maxAttempts: 4, maxBytes: 65536 }, lock: inheritedLock() });
-  cleanup.unshift(async () => { assert.equal((await session.close()).complete, true); });
+  cleanup.unshift(async () => {
+    assert.equal((await session.close()).complete, true);
+    if (refusal !== undefined) { assert.equal(session.inspect().ownerEpoch, refusal.closedEpoch); }
+  });
   const notes = createNotesClient(database, receiver.readAccess(receiver.session).access);
   cleanup.unshift(() => notes.close());
-  const { preparation, prepared, credentialReads, deniedRequests } = prepareOwner(database, pool, receiver,
+  const { preparation, loaded, prepared, credentialReads, deniedRequests } = prepareOwner(database, pool, receiver,
     proxy === undefined || fault === undefined ? undefined : () => {
       void proxy.arm().then(fault.resolve, fault.reject);
     });
-  const attached = await session.attach({ preparation,
-    compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
+  const attach = () => session.attach({ preparation,
+    compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId &&
+      proposed.contract.revision === (phase === "refuse-incompatible" ? "2" : "1")
       ? { status: "compatible" } : { status: "refused", reason: "incompatible" } },
     limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
   });
+  if (refusal !== undefined) {
+    const evidence = await verifyColdRefusal({ pool, receiver, database, session, attach,
+      loaded, prepared, credentialReads, deniedRequests }, refusal);
+    return { kind: "refused" as const, evidence };
+  }
+  const attached = await attach();
   assert.equal(attached.status, "attached");
-  return { pool, receiver, database, notes, session, runtime: attached.runtime, prepared, credentialReads, deniedRequests, fault };
+  return { kind: "attached" as const, pool, receiver, database, notes, session,
+    runtime: attached.runtime, prepared, credentialReads, deniedRequests, fault };
 }
 
-type Owner = Awaited<ReturnType<typeof openOwner>>;
+type Owner = Extract<Awaited<ReturnType<typeof openOwner>>, { kind: "attached" }>;
+
+type ColdRefusal = (typeof coldRefusals)[keyof typeof coldRefusals];
+interface ColdRefusalOwner {
+  readonly pool: Pool;
+  readonly receiver: Awaited<ReturnType<typeof startAuthority>>;
+  readonly database: Awaited<ReturnType<typeof openClient>>;
+  readonly session: PostgresHostSession;
+  readonly attach: () => Promise<unknown>;
+  readonly loaded: readonly string[];
+  readonly prepared: readonly string[];
+  readonly credentialReads: readonly string[];
+  readonly deniedRequests: readonly string[];
+}
+
+/** A fresh process must not substitute A or a new original for unavailable B. */
+async function verifyColdRefusal(owner: ColdRefusalOwner, expected: ColdRefusal) {
+  const before = owner.session.inspect();
+  assert.equal(before.ownerEpoch, expected.epoch);
+  assert.equal(before.serving, false);
+  assert.equal(before.head.generationId, "B");
+  assert.deepEqual(before.candidate, candidate("B"));
+  assert.equal(before.history.attempts, 1);
+  assert.deepEqual(await owner.session.original("to-B"), await readEvidence("original-publication.json"));
+  await assertPending(owner.database);
+  await assertUnsent(owner.pool);
+  await assert.rejects(owner.attach, (error: unknown) => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, "Committed generation reconstruction or attachment failed");
+    assert.ok(error.cause instanceof Error);
+    assert.match(error.cause.message, expected.cause);
+    return true;
+  });
+  const after = owner.session.inspect();
+  assert.equal(after.ownerEpoch, expected.epoch);
+  assert.equal(after.serving, false);
+  assert.equal(after.sealed, true);
+  assert.deepEqual(after.head, before.head);
+  assert.deepEqual(after.candidate, before.candidate);
+  assert.deepEqual(after.history, before.history);
+  assert.deepEqual(owner.loaded, expected.expectedLoads);
+  assert.deepEqual(owner.prepared, []);
+  assert.deepEqual(owner.credentialReads, []);
+  assert.deepEqual(owner.deniedRequests, []);
+  assert.equal(owner.receiver.attempts.size, 0);
+  await assertPending(owner.database);
+  await assertUnsent(owner.pool);
+  assert.deepEqual(await retainedDraft(owner.database), [newerDraft]);
+  assert.deepEqual(await retainedDraft(owner.database), await readEvidence("retained-draft.json"));
+  return { sourceRevision, pid: process.pid, phase, head: after.head, ownerEpoch: after.ownerEpoch,
+    closedEpoch: expected.closedEpoch, loaded: owner.loaded, refusedBeforeServing: true,
+    noFallbackOrNewAttempt: true, originalFifoPreserved: true, noOwnerEffect: true, newerDraftPreserved: true };
+}
 
 const newerDraft = { title: "newer unsent edit", revision: 2, base_revision: 1, format_version: 2 };
-async function retainedDraft(database: Owner["database"]) {
+async function retainedDraft(database: Awaited<ReturnType<typeof openClient>>) {
   return database.getAll("SELECT title, revision, base_revision, format_version FROM note_drafts WHERE id = ?", [intent.noteId]);
 }
 
@@ -257,10 +338,11 @@ async function recover(owner: Owner) {
   const before = recoveryRecord(await readEvidence("owner-before-kill.json"));
   assert.equal(typeof before.pid, "number");
   assert.notEqual(before.pid, process.pid);
-  // Acquisition advances the epoch; explicit reconciliation fences delayed writes once more.
-  assert.equal(session.inspect().ownerEpoch, "2");
+  // Each failed cold attach is closed and fenced before the next real acquisition.
+  // The effect-loss case still proves 1→2→3 without those intervening owners.
+  assert.equal(session.inspect().ownerEpoch, lostPublication ? "8" : "2");
   const state = await session.reconcile();
-  assert.equal(state.ownerEpoch, "3");
+  assert.equal(state.ownerEpoch, lostPublication ? "9" : "3");
   assert.equal(state.head.generationId, "B");
   assert.equal(state.history.attempts, 1);
   assert.deepEqual(prepared, ["B"]);
@@ -307,18 +389,21 @@ async function recover(owner: Owner) {
 // Process lifetime is the discriminator, not a simulation with an in-memory authority.
 const cleanup: (() => Promise<void>)[] = [];
 const failures: unknown[] = [];
-let recovered: Awaited<ReturnType<typeof recover>> | undefined;
+let result: { readonly name: string; readonly evidence: unknown } | undefined;
 try {
+  if (first) { await writeEvidence("candidate-B.json", candidate("B")); }
   const owner = await openOwner(cleanup);
-  if (first) {
+  if (owner.kind === "refused") { result = { name: phase + ".json", evidence: owner.evidence }; }
+  else if (first) {
     if (lostPublication) { await publishWithoutAcknowledgement(owner); }
     else { await publish(owner); }
   }
-  else { recovered = await recover(owner); }
+  else { result = { name: "reconstructed-owner.json", evidence: await recover(owner) }; }
 } catch (error) { failures.push(error); }
 for (const close of cleanup) {
   try { await close(); } catch (error) { failures.push(error); }
 }
 if (failures.length !== 0) { throw new AggregateError(failures, "Durable Sync owner qualification failed"); }
-assert.ok(recovered !== undefined);
-await writeEvidence("reconstructed-owner.json", recovered);
+assert.ok(result !== undefined);
+// Evidence exists only after every admitted owner, including a failed bootstrap, closes.
+await writeEvidence(result.name, result.evidence);
