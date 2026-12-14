@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 065da36a4d6768b57ef1385b255f29635491a729
+          ref: 49d43a70f67bf6d9f1a488630595894bf5ad9894
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -23,7 +23,7 @@ jobs:
       - name: Discover exact native documentation and formatter contracts
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 065da36a4d6768b57ef1385b255f29635491a729
+          test "$(git rev-parse HEAD)" = 49d43a70f67bf6d9f1a488630595894bf5ad9894
           out="$RUNNER_TEMP/d19-docs-format"
           mkdir -p "$out"
           git rev-parse HEAD > "$out/source-revision.txt"
@@ -45,8 +45,12 @@ jobs:
           printf 'format=%s\n' "$?" > "$out/exit-status.txt"
           pnpm exec agent-teams-docs init --help > "$out/docs-init-help.txt" 2>&1
           printf 'init-help=%s\n' "$?" >> "$out/exit-status.txt"
-          pnpm exec agent-teams-docs-managed plan --consumer . --to docs-2026-12-12-typescript-starter-v3-r2 --authority-revision 98fd9f0557a99c46d079ed68dabcfb4ee08ac90c --json > "$out/managed-plan.json" 2> "$out/managed-plan.stderr"
+          pnpm exec agent-teams-docs-managed plan --consumer . --to docs-2026-12-12-typescript-starter-v3-r2 --json > "$out/managed-plan.json" 2> "$out/managed-plan.stderr"
           printf 'managed-plan=%s\n' "$?" >> "$out/exit-status.txt"
+          pnpm exec agent-teams-docs init --project-id agent-teams-ai/sync-foundation --owner architecture --dry-run --consumer . --json > "$out/portable-init.json" 2> "$out/portable-init.stderr"
+          printf 'portable-init=%s\n' "$?" >> "$out/exit-status.txt"
+          pnpm --dir node_modules/stack-toolchain exec oxfmt --help > "$out/oxfmt-help.txt" 2>&1
+          printf 'oxfmt-help=%s\n' "$?" >> "$out/exit-status.txt"
           set -e
           git status --porcelain=v1 > "$out/worktree-status.txt"
           cat "$out/exit-status.txt"
