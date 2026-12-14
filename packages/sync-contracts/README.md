@@ -3,7 +3,8 @@
 Independently installable portable TypeScript contracts for owner-defined command
 submission, durable receipt persistence and pending-upload acknowledgement.
 The neutral root has no runtime imports. The separate `./get-modular` entry
-contains only the independently authored connector descriptor and capability types;
+contains independently authored connector and borrowed Host descriptors and capability types;
+the optional PowerSync route type/identity lives in its own non-GM subpath;
 it uses explicitly optional GM/PowerSync peers. No implementation or Foundation
 is needed. The implementation lives in `@agent-teams/sync-foundation`.
 

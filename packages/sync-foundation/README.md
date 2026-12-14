@@ -132,10 +132,18 @@ adopting the candidate; publication and product integration have their own gates
 
 ## Optional finite live preparation (0.4.0 candidate)
 
+For a reusable static assembly, call `prepareSyncUpload(assemblyFor<SyncHostCapabilities>())`
+from the optional GM entry, then run with `inputs: { host: { [PowerSyncHostContract.id]: options } }`.
+The stable `routedPowerSyncEntry` declares a required borrowed Host input:
+typed routes created by `createPowerSyncCommandRoute` and a credential port.
+Different runs supply different owner ports; the prepared graph holds neither.
+The older option-bound groups remain the published 0.3.0 fixed-host compatibility route.
+
 The Host constructs one `createSyncPreparation(database, load)` for its sole
-admitted uploader. The loader returns an already-admitted GM connector entry,
-for example `createPowerSyncEntry(featureOptions)` or
-`createRoutedPowerSyncEntry(options)`. Provide the native LMU compatibility,
+admitted uploader. The corrected unpublished 0.4.0 loader returns a compatible
+already-admitted entry and its borrowed inputs: `{ entry: routedPowerSyncEntry, host: options }`.
+The same declared-input root constructs the selected connector in the LMU
+Resources scope. Provide the native LMU compatibility,
 authority and initial generation ports. Use the existing LMU operation handles
 and reconciliation; no SDK-owned publication/permission policy is introduced.
 

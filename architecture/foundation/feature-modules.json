@@ -61,12 +61,14 @@
       "surfaces": {
         "public": [
           "packages/sync-contracts/src/features/command-upload/contracts/upload.ts",
-          "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts"
+          "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts",
+          "packages/sync-contracts/src/features/powersync-connector/contracts/route.ts"
         ]
       },
       "moduleAssembly": [
         "packages/sync-contracts/src/index.ts",
-        "packages/sync-contracts/src/get-modular.ts"
+        "packages/sync-contracts/src/get-modular.ts",
+        "packages/sync-contracts/src/powersync.ts"
       ],
       "generatedRoots": []
     },
@@ -117,7 +119,10 @@
         "packages/sync-foundation/src/contracts.ts",
         "packages/sync-foundation/src/get-modular-contracts.ts",
         "packages/sync-foundation/src/live.ts",
-        "packages/sync-foundation/src/composition/live-upload.ts"
+        "packages/sync-foundation/src/composition/live-upload.ts",
+        "packages/sync-foundation/src/composition/upload-host.declaration.ts",
+        "packages/sync-foundation/src/composition/upload-host.inputs.ts",
+        "packages/sync-foundation/src/composition/upload.root.ts"
       ],
       "generatedRoots": []
     }
@@ -143,12 +148,17 @@
       "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts",
       "packages/sync-contracts/src/get-modular.ts",
       "packages/sync-foundation/src/features/command-upload/composition/command-upload.contracts.ts",
-      "packages/sync-foundation/src/get-modular-contracts.ts"
+      "packages/sync-foundation/src/get-modular-contracts.ts",
+      "packages/sync-contracts/src/features/powersync-connector/contracts/route.ts",
+      "packages/sync-contracts/src/powersync.ts"
     ],
     "staticComposition": [
       "packages/sync-foundation/src/features/command-upload/composition/command-upload.declaration.ts",
       "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts",
-      "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts"
+      "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts",
+      "packages/sync-foundation/src/composition/upload-host.declaration.ts",
+      "packages/sync-foundation/src/composition/upload-host.inputs.ts",
+      "packages/sync-foundation/src/composition/upload.root.ts"
     ],
     "liveComposition": [
       "packages/sync-foundation/src/composition/live-upload.ts",

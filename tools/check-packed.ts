@@ -270,7 +270,7 @@ async function gmContractConsumer(root: string, archive: Archive) {
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "gm-contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
     dependencies: { [contracts]: "file:" + archive.path, "@get-modular/assembly": "0.8.0",
-      "@powersync/common": "2.5.0" },
+      "@get-modular/core": "0.8.0", "@powersync/common": "2.5.0" },
     devDependencies: { "@types/node": "26.6.11" },
   }));
   await run(directory, ["install", "--store-dir", storePath, "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile"]);
