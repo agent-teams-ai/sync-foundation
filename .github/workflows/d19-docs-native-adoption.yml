@@ -135,11 +135,18 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/d19-docs"
           # Native authority retrieval + lock closure, not copied managed state.
-          pnpm exec agent-teams-docs-managed plan --consumer . --to docs-2026-12-12-typescript-starter-v3-r2 --json > "$out/managed-plan.json" || { cat "$out/managed-plan.json"; exit 1; }
-          jq -e '.outcome == "change-required" or .outcome == "current" or .plan.outcome == "change-required" or .plan.outcome == "current"' "$out/managed-plan.json"
+          plan_exit=0
+          pnpm exec agent-teams-docs-managed plan --consumer . --to docs-2026-12-12-typescript-starter-v3-r2 --json > "$out/managed-plan.json" || plan_exit=$?
+          cat "$out/managed-plan.json"
+          # Native plan reports code 1 for a change-required plan, not a
+          # successful mutation. Accept only the exact expected operation
+          # set, outcome and empty diagnostics; do not swallow blocked plans.
+          test "$plan_exit" -eq 1
+          jq -e '.outcome == "change-required" and .issues == [] and .plan.issues == [] and .plan.outcome == "change-required" and (.plan.assets | map([.id,.action]) | sort) == ([["skill","create"],["caller-workflow","create"],["agents-route","replace"],["managed-state","create"],["package-manifest","replace"]] | sort)' "$out/managed-plan.json"
           digest="$(jq -er '.plan.planDigest' "$out/managed-plan.json")"
-          pnpm exec agent-teams-docs-managed apply --consumer . --expect "$digest" --json > "$out/managed-apply.json"
-          pnpm exec agent-teams-docs-managed check --consumer . --json > "$out/managed-check.json"
+          pnpm exec agent-teams-docs-managed apply --consumer . --expect "$digest" --json > "$out/managed-apply.json" || { cat "$out/managed-apply.json"; exit 1; }
+          pnpm exec agent-teams-docs-managed check --consumer . --json > "$out/managed-check.json" || { cat "$out/managed-check.json"; exit 1; }
+          jq -e '.outcome == "current" and .issues == []' "$out/managed-check.json"
           pnpm install --frozen-lockfile
           sha256sum --check "$out/immutable-release.sha256"
       - name: Run native documentation catalog and qualification operations
