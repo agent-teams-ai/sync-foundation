@@ -120,8 +120,28 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $node = (Get-Command node).Source
           "D19_SERVICE_NODE=$node" >> $env:GITHUB_ENV
-      - name: Start an isolated native PostgreSQL cluster and real PowerSync service
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Prepare the exact SDK and Chromium before starting the services
         shell: pwsh
+        run: |
+          pnpm build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Own native service processes and actual two-tab journey in the same step
+        shell: pwsh
+        env:
+          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.sha }}
+          SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/native-powersync/evidence
         run: |
           $ErrorActionPreference = 'Stop'
           $root = Join-Path $env:RUNNER_TEMP 'native-powersync'
@@ -165,8 +185,6 @@ jobs:
           $env:PS_CLIENT_AUTH_KEY = $key
           $env:PS_ENDPOINT = 'http://127.0.0.1:8080'
           $env:POWERSYNC_CONFIG_PATH = "$root/service.yaml"
-          "PS_CLIENT_AUTH_KEY=$key" >> $env:GITHUB_ENV
-          "PS_ENDPOINT=$env:PS_ENDPOINT" >> $env:GITHUB_ENV
           $entry = "$root/node_modules/@powersync/service-image/lib/entry.js"
           $process = Start-Process -FilePath $env:D19_SERVICE_NODE -ArgumentList @($entry,'start','-r','unified','-c',"$root/service.yaml") -WorkingDirectory $root -RedirectStandardOutput "$evidence/service.stdout" -RedirectStandardError "$evidence/service.stderr" -PassThru
           $process.Id | Set-Content "$root/service.pid"
@@ -182,29 +200,24 @@ jobs:
           $listeners = @(Get-NetTCPConnection -LocalPort 8080 -State Listen)
           if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne '127.0.0.1' -or $listeners[0].OwningProcess -ne $process.Id) { throw 'Service is not confined to the exact loopback listener' }
           $listeners | Select-Object LocalAddress,LocalPort,OwningProcess | ConvertTo-Json | Set-Content "$evidence/service-listener.json"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: "26.12.1"
-      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
-        with:
-          version: "11.28.10"
-          install: false
-      - run: pnpm install --frozen-lockfile
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      - name: Run the existing actual two-tab PostgreSQL and PowerSync journey
-        shell: pwsh
-        env:
-          SYNC_QUALIFICATION_SOURCE_SHA: ${{ github.sha }}
-          SYNC_QUALIFICATION_OUTPUT: ${{ runner.temp }}/native-powersync/evidence
-        run: |
-          pnpm build
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          pnpm --filter @agent-teams/sync-powersync-qualification exec playwright install chromium
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          pnpm --filter @agent-teams/sync-powersync-qualification exec node --test --test-name-pattern="^two tabs share durable admission" browser.test.ts
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if (-not (Test-Path "$env:SYNC_QUALIFICATION_OUTPUT/browser-shared-tab-writers.json")) { throw 'Missing actual browser witness' }
+          # A hosted Windows step may clean its descendants at step exit.
+          # Keep the service in this step and validate liveness around the test.
+          Set-Location $env:GITHUB_WORKSPACE
+          try {
+            $process.Refresh()
+            if ($process.HasExited) { throw "PowerSync exited before test: $($process.ExitCode)" }
+            if ((Invoke-WebRequest -Uri 'http://127.0.0.1:8080/probes/liveness' -TimeoutSec 2).StatusCode -ne 200) { throw 'Lost service liveness' }
+            pnpm --filter @agent-teams/sync-powersync-qualification exec node --test --test-name-pattern="^two tabs share durable admission" browser.test.ts
+            $testExit = $LASTEXITCODE
+            $process.Refresh()
+            if ($process.HasExited) { throw "PowerSync exited during test: $($process.ExitCode)" }
+            if ($testExit) { throw "Actual two-tab journey failed: $testExit" }
+            if (-not (Test-Path "$env:SYNC_QUALIFICATION_OUTPUT/browser-shared-tab-writers.json")) { throw 'Missing actual browser witness' }
+          } finally {
+            $process.Refresh()
+            @{pid=$process.Id; exited=$process.HasExited} | ConvertTo-Json | Set-Content "$evidence/service-after-journey.json"
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force; $process.WaitForExit() }
+          }
       - name: Release only the disposable native services
         if: always()
         shell: pwsh
