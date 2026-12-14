@@ -82,9 +82,16 @@ jobs:
           test -e /dev/kvm
           if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
           java -version 2>&1 | tee "$RUNNER_TEMP/android-evidence/java.txt"
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64"
-          sdkmanager --list_installed > "$RUNNER_TEMP/android-evidence/android-sdk.txt"
-          echo no | avdmanager create avd --force --name d19-native --package "system-images;android-36;google_apis;x86_64"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$tools/sdkmanager" ]]; then
+            tools="$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" -type f -print | sort -V | tail -n 1)"
+            tools="${tools%/sdkmanager}"
+          fi
+          test -x "$tools/sdkmanager" && test -x "$tools/avdmanager"
+          printf "%s\n" "$tools" > "$RUNNER_TEMP/android-evidence/sdkmanager-path.txt"
+          "$tools/sdkmanager" --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64"
+          "$tools/sdkmanager" --list_installed > "$RUNNER_TEMP/android-evidence/android-sdk.txt"
+          echo no | "$tools/avdmanager" create avd --force --name d19-native --package "system-images;android-36;google_apis;x86_64"
       - name: Build actual embedded JS release APK using upstream debug signing only
         run: |
           set -euo pipefail
@@ -101,7 +108,7 @@ jobs:
       - name: Install actual APK and assert original native FIFO survives process death
         run: |
           set -euo pipefail
-          emulator -avd d19-native -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/android-evidence/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd d19-native -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/android-evidence/emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'adb emu kill || true; kill "$emulator_pid" 2>/dev/null || true' EXIT
           timeout 180 adb wait-for-device
