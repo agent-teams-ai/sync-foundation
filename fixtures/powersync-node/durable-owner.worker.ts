@@ -10,6 +10,7 @@ import { routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
 import { createPowerSyncCommandRoute } from "@agent-teams/sync-foundation/powersync";
 import { enqueue, openClient } from "./client.ts";
 import { createNoteAuthoritySubmission, uploadOptions } from "./notes.ts";
+import { createNotesClient } from "./notes-client.ts";
 import { parseNoteCommand, recoveryRecord } from "./notes-recovery.validation.ts";
 import type { RenameIntent } from "./notes-command.contracts.ts";
 import { startAuthority } from "./authority.ts";
@@ -96,7 +97,8 @@ function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Po
   receiver: Awaited<ReturnType<typeof startAuthority>>, armPublication?: () => void) {
   const prepared: string[] = [];
   const credentialReads: string[] = [];
-  const submit = createNoteAuthoritySubmission(receiver.api, receiver.session);
+  const deniedRequests: string[] = [];
+  const submit = createNoteAuthoritySubmission(receiver.api, receiver.session, () => { deniedRequests.push("access-denied"); });
   const preparation = createSyncPreparation(database, description => {
     prepared.push(description.generationId);
     // LMU durable preparation has already reserved this original before loading B.
@@ -122,7 +124,7 @@ function prepareOwner(database: Awaited<ReturnType<typeof openClient>>, pool: Po
       },
     } };
   });
-  return { preparation, prepared, credentialReads };
+  return { preparation, prepared, credentialReads, deniedRequests };
 }
 
 /** Only this disposable worker owns these native resources. The preparation borrows the database. */
@@ -143,7 +145,9 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
   const session = await store.open({ domainId: scenarioDomain, incarnation: "d19-durable-1", initial: candidate("A"),
     history: { maxAttempts: 4, maxBytes: 65536 }, lock: inheritedLock() });
   cleanup.unshift(async () => { assert.equal((await session.close()).complete, true); });
-  const { preparation, prepared, credentialReads } = prepareOwner(database, pool, receiver,
+  const notes = createNotesClient(database, receiver.readAccess(receiver.session).access);
+  cleanup.unshift(() => notes.close());
+  const { preparation, prepared, credentialReads, deniedRequests } = prepareOwner(database, pool, receiver,
     proxy === undefined || fault === undefined ? undefined : () => {
       void proxy.arm().then(fault.resolve, fault.reject);
     });
@@ -153,17 +157,31 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
     limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
   });
   assert.equal(attached.status, "attached");
-  return { pool, receiver, database, session, runtime: attached.runtime, prepared, credentialReads, fault };
+  return { pool, receiver, database, notes, session, runtime: attached.runtime, prepared, credentialReads, deniedRequests, fault };
 }
 
 type Owner = Awaited<ReturnType<typeof openOwner>>;
 
+const newerDraft = { title: "newer unsent edit", revision: 2, base_revision: 1, format_version: 2 };
+async function retainedDraft(database: Owner["database"]) {
+  return database.getAll("SELECT title, revision, base_revision, format_version FROM note_drafts WHERE id = ?", [intent.noteId]);
+}
+
 async function seedOriginal(owner: Owner) {
-  const { pool, database } = owner;
+  const { pool, database, notes } = owner;
   await pool.query("INSERT INTO notes (id,owner_id,title,revision) VALUES ($1,$2,$3,1)",
     [intent.noteId, "fixture-owner", "before edit"]);
   await writeEvidence("original-command.json", intent);
+  // This socket-only profile starts from an already retained local draft,
+  // not a simulated replicated projection. The newer edit uses the real
+  // Notes use case while the immutable original is in the native FIFO.
+  await database.execute("INSERT INTO note_drafts (id,format_version,title,revision,base_revision) VALUES (?,2,?,1,1)",
+    [intent.noteId, intent.title]);
   await enqueue(database, intent);
+  assert.deepEqual(await notes.saveDraft({ noteId: intent.noteId, title: newerDraft.title, expectedDraftRevision: 1 }),
+    { kind: "saved", revision: 2 });
+  assert.deepEqual(await retainedDraft(database), [newerDraft]);
+  await writeEvidence("retained-draft.json", await retainedDraft(database));
   await writeEvidence("original-fifo.json", await nativeQueue(database));
 }
 
@@ -235,7 +253,7 @@ async function publish(owner: Owner): Promise<never> {
 }
 
 async function recover(owner: Owner) {
-  const { pool, receiver, database, session, runtime, prepared, credentialReads } = owner;
+  const { pool, receiver, database, session, runtime, prepared, credentialReads, deniedRequests } = owner;
   const before = recoveryRecord(await readEvidence("owner-before-kill.json"));
   assert.equal(typeof before.pid, "number");
   assert.notEqual(before.pid, process.pid);
@@ -247,6 +265,7 @@ async function recover(owner: Owner) {
   assert.equal(state.history.attempts, 1);
   assert.deepEqual(prepared, ["B"]);
   assert.deepEqual(await session.original("to-B"), await readEvidence("original-publication.json"));
+  assert.deepEqual(await session.original("never-admitted"), { status: "unknown" });
   assert.deepEqual(await runtime.invoke("fetch-credentials"),
     { status: "returned", generationId: "B", value: { kind: "credentials", credentials: null } });
   assert.deepEqual(credentialReads, ["B"]);
@@ -254,8 +273,25 @@ async function recover(owner: Owner) {
   const committed = lostPublication ? undefined : await readEvidence("owner-effect-before-kill.json");
   if (lostPublication) { await assertUnsent(pool); }
   else { assert.deepEqual(await ownerEvidence(pool), committed); }
+  assert.deepEqual(await retainedDraft(database), [newerDraft]);
+  assert.deepEqual(await retainedDraft(database), await readEvidence("retained-draft.json"));
+  // Reconstructing B/its lease is not authorization. The real HTTP receiver
+  // must refuse the same original under revoked access, before any effect.
+  receiver.setSessionAccess(receiver.session, { allowed: false });
+  const refused = await runtime.invoke("upload");
+  assert.equal(refused.status, "failed");
+  assert.equal(refused.generationId, "B");
+  assert.deepEqual(deniedRequests, ["access-denied"]);
+  assert.equal(receiver.attempts.has(intent.requestId), false);
+  await assertPending(database);
+  assert.deepEqual(await retainedDraft(database), [newerDraft]);
+  if (lostPublication) { await assertUnsent(pool); }
+  else { assert.deepEqual(await ownerEvidence(pool), committed); }
+  // Explicit fixture owner admission restores access, not the LMU lease.
+  receiver.setSessionAccess(receiver.session, { allowed: true });
   assert.deepEqual(await runtime.invoke("upload"), { status: "returned", generationId: "B", value: { kind: "uploaded" } });
   assert.equal(receiver.attempts.get(intent.requestId), 1);
+  assert.deepEqual(await retainedDraft(database), [newerDraft]);
   assert.equal(await database.getNextCrudTransaction(), null);
   assert.deepEqual(await database.getAll("SELECT status,accepted_revision FROM receipts WHERE id = ?", [intent.requestId]),
     [{ status: "committed", accepted_revision: 2 }]);
@@ -264,7 +300,8 @@ async function recover(owner: Owner) {
   return { sourceRevision, pid: process.pid, ownerEpoch: state.ownerEpoch, head: state.head, prepared,
     originalReceiptUnchanged: true, priorProcessKilled: true, publicationAckLost: lostPublication,
     businessEffectRecovery: !lostPublication, originalFifoPreserved: true,
-    ownerEffectUnchanged: !lostPublication, noReplayBeforeExplicitUpload: lostPublication, localReceiptRecovered: true };
+    ownerEffectUnchanged: !lostPublication, noReplayBeforeExplicitUpload: lostPublication, localReceiptRecovered: true,
+    revokedReceiverRefusedBeforeEffect: true, newerDraftPreserved: true, unknownPublicationOriginalNotFabricated: true };
 }
 
 // Process lifetime is the discriminator, not a simulation with an in-memory authority.
