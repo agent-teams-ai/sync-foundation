@@ -28,11 +28,21 @@ async function openDesktop(executablePath: string, url: string, profile: string,
       if (window === undefined) { throw new Error("Missing packaged renderer"); }
       const rendererPid = window.webContents.getOSProcessId();
       const metrics = app.getAppMetrics().find(metric => metric.pid === rendererPid);
-      const preferences = window.webContents.getLastWebPreferences();
+      // Pinned Electron TEST introspection only: the runtime method is not
+      // part of its public WebContents declaration. Refuse missing or invalid
+      // observations; OS sandbox is independently witnessed by process metrics.
+      const contents = window.webContents;
+      const readPreferences: unknown = Reflect.get(contents, "getLastWebPreferences");
+      if (typeof readPreferences !== "function") { throw new Error("Missing pinned renderer preferences witness"); }
+      const preferences: unknown = Reflect.apply(readPreferences, contents, []);
+      if (typeof preferences !== "object" || preferences === null ||
+          !("sandbox" in preferences) || !("contextIsolation" in preferences) || !("nodeIntegration" in preferences)) {
+        throw new Error("Invalid pinned renderer preferences witness");
+      }
       return { packaged: app.isPackaged, appPath: app.getAppPath(), version: process.versions.electron,
         platform: process.platform, arch: process.arch, rendererPid, noSandbox: app.commandLine.hasSwitch("no-sandbox"),
-        sandbox: preferences?.sandbox === true, contextIsolation: preferences?.contextIsolation === true,
-        nodeIntegration: preferences?.nodeIntegration === true, osSandbox: metrics?.sandboxed, integrity: metrics?.integrityLevel };
+        sandbox: preferences.sandbox === true, contextIsolation: preferences.contextIsolation === true,
+        nodeIntegration: preferences.nodeIntegration === true, osSandbox: metrics?.sandboxed, integrity: metrics?.integrityLevel };
     });
     assert.equal(witness.packaged, true, "Use the assembled native application, not Electron development launch");
     assert.equal(witness.version, "44.10.1");
