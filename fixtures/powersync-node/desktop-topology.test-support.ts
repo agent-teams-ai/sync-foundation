@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { isProcessRuntimeError } from "node-or-bun";
 import type { ProcessRunResult } from "node-or-bun";
@@ -61,8 +61,29 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
     assert.equal(pgActive, false);
     if (!initialized) { await prepare(); }
     await mkdir(output, { recursive: true });
-    await command("pg_ctl", ["start", "-D", data, "-l", join(output, "desktop-postgres.log"), "-w", "-t", "45"]);
-    pgActive = true;
+    // pg_ctl starts a long-lived Windows process that can retain inherited
+    // pipe handles after pg_ctl exits. Use the already-proved native Windows
+    // process boundary: redirect the launcher's streams to owned files, then
+    // wait on pg_ctl itself (not the PostgreSQL process tree).
+    const script = [
+      "$ErrorActionPreference='Stop'",
+      "$argsList=@('start','-D',('"' + $env:D19_PG_DATA + '"'),'-l',('"' + $env:D19_PG_LOG + '"'),'-w','-t','45')",
+      "$p=Start-Process -FilePath $env:D19_PG_CTL -ArgumentList $argsList -RedirectStandardOutput $env:D19_PG_CTL_OUT -RedirectStandardError $env:D19_PG_CTL_ERR -PassThru",
+      "if(-not $p.WaitForExit(55000)){ $p.Kill(); throw 'pg_ctl start deadline exceeded' }",
+      "exit $p.ExitCode",
+    ].join("; ");
+    try {
+      const result = await processes.run({ command: "pwsh", args: ["-NoProfile", "-NonInteractive", "-Command", script],
+        cwd: root, environment: { ...pgEnv, D19_PG_DATA: data, D19_PG_LOG: join(output, "desktop-postgres.log"),
+          D19_PG_CTL: join(bin, "pg_ctl.exe"), D19_PG_CTL_OUT: join(output, "pg-ctl-start.stdout"),
+          D19_PG_CTL_ERR: join(output, "pg-ctl-start.stderr") }, timeoutMs: 60_000, strictUtf8: true });
+      assert.equal(result.exitCode, 0, result.stderr);
+      assert.equal(result.signal, null);
+    } finally {
+      // A startup failure still owes shutdown when the native cluster exists.
+      pgActive = await stat(join(data, "postmaster.pid")).then(() => true, () => false);
+    }
+    assert.equal(pgActive, true);
     const args = ["-h", "127.0.0.1", "-p", "55432", "-U", "fixture"];
     if (!initialized) {
       await command("createdb", [...args, "fixture"]);
