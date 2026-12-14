@@ -89,7 +89,8 @@ jobs:
             assert.ok(sums.includes(actual + '  ' + name + '\n'));
           }
           NODE
-          tar -xzf "$input/notes-example.tgz" -C "$example"
+          # GNU tar treats a drive-letter archive path as a remote host.
+          (cd "$input" && tar -xzf notes-example.tgz -C "$example")
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import { readFileSync } from 'node:fs';
