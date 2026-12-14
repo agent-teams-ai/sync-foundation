@@ -141,7 +141,7 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
         assert.ok(isProcessRuntimeError(outcome.error));
         assert.equal(outcome.error.code, "cancelled");
         assert.equal(outcome.error.facts.incompleteCustody, false);
-        assert.ok(outcome.error.facts.observedExit !== undefined && outcome.error.facts.observedExit !== null);
+        assert.notEqual(outcome.error.facts.observedExit, null);
         await assert.rejects(fetch(endpoint + "/probes/liveness", { signal: AbortSignal.timeout(2_000) }));
       }
     } finally {
