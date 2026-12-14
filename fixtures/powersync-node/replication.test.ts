@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eventually } from "./replication.test-support.ts";
+import { eventually, flowEvidence } from "./replication.test-support.ts";
 import { test } from "node:test";
 import { Pool } from "pg";
 import { connector, enqueue, openClient } from "./client.ts";
@@ -12,12 +12,11 @@ import { createConnectedSyncConnector, createSyncPreparation } from "@agent-team
 import type { SyncOperation, SyncOperationResult } from "@agent-teams/sync-foundation/live";
 import { routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
 import { createPowerSyncCommandRoute } from "@agent-teams/sync-foundation/powersync";
-import { createUpdateRuntime } from "live-module-updates";
 import type { UpdateRuntime, UpdateHandle } from "live-module-updates";
-import { candidate, createAuthority, domainId } from "./lmu.test-support.ts";
+import { candidate, createAuthority, openSyncTestRuntime } from "./lmu.test-support.ts";
 import { serviceFixture, observeRevision } from "./reference-flows.test-support.ts";
 import { createNoteAuthoritySubmission, uploadOptions } from "./notes.ts";
-import { flowEvidence } from "./replication.test-support.ts";
+import type { RenameIntent } from "./notes.ts";
 
 await test("offline device reopens, retries lost commit acknowledgement and converges with second replica", { timeout: 300_000 }, async () => {
   const key = process.env.PS_CLIENT_AUTH_KEY;
@@ -112,6 +111,12 @@ await test("offline device reopens, retries lost commit acknowledgement and conv
 });
 
 
+async function assertOwnerCommitted(pool: Pool, intent: RenameIntent) {
+  assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [intent.noteId])).rows,
+    [{ title: intent.title, revision: 2 }]);
+  assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [intent.requestId])).rowCount, 1);
+}
+
 await test("connected native PowerSync uploads through a stable LMU connector without a second retry owner", { timeout: 300_000 }, async (t) => {
   const { pool, authority: receiver, device } = await serviceFixture(t);
   const active = await device("live-connected");
@@ -140,7 +145,7 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
     assert.equal(description.closureId, candidate(generation).closureId);
     assert.ok(generation === "A" || generation === "B");
     const session = generation === "A" ? aSession : bSession;
-    assert.ok(session);
+    assert.ok(session !== undefined && session.length > 0);
     const transport = connector(receiver.api, session);
     const submit = createNoteAuthoritySubmission(receiver.api, session);
     await resources.setup({
@@ -185,19 +190,7 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
     for (const intent of [first, second, stale]) {
       await pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'before', 1)", [intent.noteId]);
     }
-    const initial = preparation.open({
-      domainId, request: { attemptId: "initial-connected", candidate: candidate("A") }, baseline: authority.read(),
-    });
-    try {
-      const prepared = await initial.prepare();
-      runtime = createUpdateRuntime({
-        domainId, authority, preparation,
-        initial: { candidate: candidate("A"), invoke: prepared.invoke, release: initial.close },
-        compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
-          ? { status: "compatible" } : { status: "refused", reason: "schema-incompatible" } },
-        limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
-      });
-    } catch (error) { await initial.close(); throw error; }
+    runtime = await openSyncTestRuntime(authority, preparation);
     const stable = createConnectedSyncConnector(database, runtime, () => authority.read().head.generationId);
     await assert.rejects(() => stable.uploadData(foreign.database), /database mismatch/u);
     assert.equal(calls.length, 0);
@@ -212,9 +205,7 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
     assert.equal((await incompatible.handle.completion).planning.status, "refused");
     await enqueue(database, first);
     await eventually(() => Promise.resolve(aHeld), "native worker A committed and held its receipt");
-    assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [first.noteId])).rows,
-      [{ title: first.title, revision: 2 }]);
-    assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [first.requestId])).rowCount, 1);
+    await assertOwnerCommitted(pool, first);
     assert.equal((await database.getNextCrudTransaction())?.crud[0]?.id, first.requestId);
     assert.equal(database.connected, true);
     // Hold an actual A credential response obtained while A was current.
@@ -255,9 +246,7 @@ await test("connected native PowerSync uploads through a stable LMU connector wi
     assert.ok(calls.slice(1).every(value => value === "B:" + second.requestId));
     for (const intent of [first, second]) {
       assert.deepEqual(await database.getAll("SELECT status FROM receipts WHERE id = ?", [intent.requestId]), [{ status: "committed" }]);
-      assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [intent.requestId])).rowCount, 1);
-      assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [intent.noteId])).rows,
-        [{ title: intent.title, revision: 2 }]);
+      await assertOwnerCommitted(pool, intent);
     }
     assert.equal(database.connected, true);
     await database.disconnect();

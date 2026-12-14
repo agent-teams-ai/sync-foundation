@@ -22,7 +22,7 @@ import type {
   UpdateAuthority, UpdateHandle, UpdateRuntime,
 } from "live-module-updates";
 import { createResourcesPreparation } from "live-module-updates/resources";
-import { candidate, createAuthority, domainId } from "./lmu.test-support.ts";
+import { candidate, createAuthority, domainId, openSyncTestRuntime } from "./lmu.test-support.ts";
 
 type Action = "inspect" | "upload" | "hold-upload";
 type Reply = { readonly generation: string; readonly status: "ready" | "busy" | "uploaded" };
@@ -286,17 +286,7 @@ await test("public live Sync preparation retains committed in-flight A and admit
     const original = await authoring.createFromDraft(1);
     assert.equal(original.kind, "admitted");
     assert.equal((await authoring.saveName("Newer retained edit", 1)).kind, "saved");
-    const baseline = authority.read();
-    const initial = preparation.open({ domainId, request: { attemptId: "initial", candidate: candidate("A") }, baseline });
-    try {
-      const prepared = await initial.prepare();
-      runtime = createUpdateRuntime({ domainId, authority, preparation,
-        initial: { candidate: candidate("A"), invoke: prepared.invoke, release: initial.close },
-        compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
-          ? { status: "compatible" } : { status: "refused", reason: "schema-incompatible" } },
-        limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
-      });
-    } catch (error) { await initial.close(); throw error; }
+    runtime = await openSyncTestRuntime(authority, preparation);
     const incompatible = runtime.startUpdate({ attemptId: "incompatible", candidate: candidate("C", "2") });
     assert.equal(incompatible.status, "started");
     assert.equal((await incompatible.handle.completion).planning.status, "refused");

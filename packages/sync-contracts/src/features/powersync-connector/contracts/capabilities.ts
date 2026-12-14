@@ -1,7 +1,7 @@
 import { defineContract } from "@get-modular/assembly";
 import type { CapabilitiesOf } from "@get-modular/assembly";
 import type { PowerSyncBackendConnector } from "@powersync/common";
-import type { RoutedPowerSyncConnectorOptions } from "./route.js";
+import type { RoutedPowerSyncConnectorOptions } from "../../../powersync.js";
 
 export const PowerSyncConnectorContract = defineContract<PowerSyncBackendConnector>()({
   id: "sync-foundation/powersync-connector",

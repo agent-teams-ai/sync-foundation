@@ -1,4 +1,6 @@
-import type { CandidateDescription, Head, PublicationReceipt, PublicationRequest, UpdateAuthority } from "live-module-updates";
+import { createUpdateRuntime } from "live-module-updates";
+import type { CandidateDescription, Head, PreparationPort, PublicationReceipt, PublicationRequest, UpdateAuthority } from "live-module-updates";
+import type { SyncOperation, SyncOperationResult } from "@agent-teams/sync-foundation/live";
 
 export function candidate(generationId: string, revision = "1"): CandidateDescription {
   return {
@@ -46,3 +48,20 @@ export function createAuthority() {
   return { authority, published };
 }
 
+/** Shared finite TEST bootstrap; the caller retains database and receiver ownership. */
+export async function openSyncTestRuntime(
+  authority: UpdateAuthority,
+  preparation: PreparationPort<readonly [SyncOperation], SyncOperationResult>,
+) {
+  const initial = preparation.open({ domainId, request: { attemptId: "initial", candidate: candidate("A") }, baseline: authority.read() });
+  try {
+    const prepared = await initial.prepare();
+    return createUpdateRuntime({
+      domainId, authority, preparation,
+      initial: { candidate: candidate("A"), invoke: prepared.invoke, release: initial.close },
+      compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
+        ? { status: "compatible" } : { status: "refused", reason: "schema-incompatible" } },
+      limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
+    });
+  } catch (error) { await initial.close(); throw error; }
+}
