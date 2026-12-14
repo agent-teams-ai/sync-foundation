@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runTool } from "./process.ts";
+import { checkCmsCommands } from "./module-profile.ts";
 import { committedTree, git, isolatedEnvironment, requiredFile, sourceObservation } from "./release-observation.ts";
 
 await test("qualification commands await real completion, preserve exact env and reject nonzero exits", async () => {
@@ -59,4 +60,31 @@ await test("committed observation retains raw blobs and modes without changing t
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+await test("CMS qualification rejects no-op or altered required command bodies", async () => {
+  const manifest: unknown = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const profile: unknown = JSON.parse(await readFile(new URL("../architecture/foundation/feature-modules.json", import.meta.url), "utf8"));
+  assert.ok(typeof manifest === "object" && manifest !== null && "scripts" in manifest);
+  assert.ok(typeof manifest.scripts === "object" && manifest.scripts !== null);
+  const scripts = manifest.scripts;
+  assert.ok(typeof profile === "object" && profile !== null && "consumerModuleStandard" in profile);
+  const cms = profile.consumerModuleStandard;
+  assert.ok(typeof cms === "object" && cms !== null && "checks" in cms && Array.isArray(cms.checks));
+  const checks = cms.checks.map((value: unknown) => {
+    assert.ok(typeof value === "string");
+    return value;
+  });
+  checkCmsCommands(scripts, checks);
+  for (const command of ["architecture:check", "test:packed", "test:packed:services", "sdk:check", "check:static", "check"]) {
+    assert.throws(() => {
+      checkCmsCommands({ ...scripts, [command]: 'node -e "process.exit(0)"' }, checks);
+    }, /unexpected CMS command body/u, command);
+  }
+  assert.throws(() => {
+    checkCmsCommands({ ...scripts, "test:packed:services": "node tools/check-packed.ts" }, checks);
+  }, /unexpected CMS command body/u);
+  assert.throws(() => {
+    checkCmsCommands(scripts, checks.filter(command => command !== "pnpm test:packed:services"));
+  }, /missing CMS command/u);
 });

@@ -12,7 +12,9 @@ assert.throws(() => import.meta.resolve("@agent-teams/sync-contracts/dist/featur
   { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
 const manifest: unknown = JSON.parse(await readFile("node_modules/@agent-teams/sync-contracts/package.json", "utf8"));
 assert.ok(typeof manifest === "object" && manifest !== null);
-for (const dependencyKind of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
-  assert.ok(!Object.hasOwn(manifest, dependencyKind), "contract artifact must have no dependency declarations");
-}
+const fields = Object.fromEntries(Object.entries(manifest));
+assert.equal(fields.dependencies, undefined, "contract-only artifact must not require runtime packages");
+assert.equal(fields.optionalDependencies, undefined);
+assert.deepEqual(fields.peerDependencies, { "@get-modular/assembly": "^0.8.0", "@powersync/common": "^2.5.0" });
+assert.deepEqual(fields.peerDependenciesMeta, { "@get-modular/assembly": { optional: true }, "@powersync/common": { optional: true } });
 assert.throws(() => import.meta.resolve("node-or-bun"), { code: "ERR_MODULE_NOT_FOUND" });

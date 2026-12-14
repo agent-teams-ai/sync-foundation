@@ -4,15 +4,38 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./get-modular": {
+      "types": "./dist/get-modular.d.ts",
+      "import": "./dist/get-modular.js"
     }
   },
   "agentTeamsArchitecture": {
     "role": "platform",
     "ownerDocument": "ADR-0003"
+  },
+  "peerDependencies": {
+    "@get-modular/assembly": "^0.8.0",
+    "@powersync/common": "^2.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@get-modular/assembly": {
+      "optional": true
+    },
+    "@powersync/common": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@get-modular/assembly": "0.8.0",
+    "@powersync/common": "2.5.0"
   }
 }

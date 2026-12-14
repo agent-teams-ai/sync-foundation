@@ -9,6 +9,7 @@
   "lint": {
     "config": ".oxlintrc.type-aware.json",
     "paths": [
+      "packages/sync-contracts/src",
       "packages/sync-foundation/src",
       "packages/sync-foundation/tests",
       "fixtures/powersync-node",

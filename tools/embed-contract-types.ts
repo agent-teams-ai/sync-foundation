@@ -15,7 +15,7 @@ async function copyDeclarations(directory: string, prefix = ""): Promise<void> {
     assert.ok(!entry.isSymbolicLink(), "contract declarations must not redirect outside the package");
     if (entry.isDirectory()) {
       await copyDeclarations(directory, path);
-    } else if (entry.isFile() && entry.name.endsWith(".d.ts")) {
+    } else if (entry.isFile() && (entry.name.endsWith(".d.ts") || entry.name.endsWith(".js"))) {
       const target = join(destination, path);
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, await readFile(join(directory, path)));
@@ -24,6 +24,8 @@ async function copyDeclarations(directory: string, prefix = ""): Promise<void> {
 }
 
 await copyDeclarations(source);
+await readFile(join(destination, "get-modular.js"));
+await readFile(join(destination, "get-modular.d.ts"));
 const contractIndex = join(destination, "index.d.ts");
 await readFile(contractIndex);
 const contractModule = join(destination, "index.js");
@@ -33,12 +35,14 @@ async function rewriteDeclarations(directory: string, prefix = ""): Promise<void
     const path = join(prefix, entry.name);
     if (entry.isDirectory()) {
       await rewriteDeclarations(directory, path);
-    } else if (entry.isFile() && entry.name.endsWith(".d.ts")) {
+    } else if (entry.isFile() && (entry.name.endsWith(".d.ts") || entry.name.endsWith(".js"))) {
       const absolute = join(directory, path);
       const original = await readFile(absolute, "utf8");
       const relativeIndex = relative(dirname(absolute), contractModule).split(sep).join("/");
       const specifier = relativeIndex.startsWith(".") ? relativeIndex : "./" + relativeIndex;
-      const updated = original.replaceAll('"@agent-teams/sync-contracts"', '"' + specifier + '"');
+      const gmIndex = specifier.replace(/index\.js$/u, "get-modular.js");
+      const updated = original.replaceAll('"@agent-teams/sync-contracts/get-modular"', '"' + gmIndex + '"')
+        .replaceAll('"@agent-teams/sync-contracts"', '"' + specifier + '"');
       assert.ok(!updated.includes("@agent-teams/sync-contracts"),
         "published declarations must not reference the private workspace package");
       if (updated !== original) { await writeFile(absolute, updated); }
@@ -47,4 +51,4 @@ async function rewriteDeclarations(directory: string, prefix = ""): Promise<void
 }
 
 await rewriteDeclarations(sdkDist);
-process.stdout.write("Embedded portable contracts into the public SDK declaration tree\n");
+process.stdout.write("Embedded independently authored semantic and GM contracts into the public SDK\n");

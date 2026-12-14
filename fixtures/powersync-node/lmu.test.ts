@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, open, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -7,7 +8,13 @@ import { test } from "node:test";
 import { assemblyFor, declareModule, implement } from "@get-modular/assembly";
 import { required } from "@get-modular/core";
 import { PowerSyncDatabase, Schema, Table, column } from "@powersync/node";
-import { createPowerSyncGroup, PowerSyncConnectorContract } from "@agent-teams/sync-foundation/get-modular";
+import { createPowerSyncEntry, createPowerSyncGroup, PowerSyncConnectorContract } from "@agent-teams/sync-foundation/get-modular";
+import { PowerSyncConnectorContract as InertConnectorContract } from "@agent-teams/sync-foundation/get-modular/contracts";
+import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
+import type { SyncOperation, SyncOperationResult } from "@agent-teams/sync-foundation/live";
+import { createTemplateAuthoring } from "./templates-client.ts";
+import { createTemplateOwner, initializeTemplateOwner } from "./templates-owner.ts";
+import { templateSchema, templateUploadOptions } from "./templates-sync.ts";
 import type { SyncCapabilities } from "@agent-teams/sync-foundation/get-modular";
 import { createUpdateRuntime } from "live-module-updates";
 import type {
@@ -203,6 +210,7 @@ await test("packed LMU replaces a GM upload host while one durable queue and pen
     assert.equal(started.status, "started");
     update = started.handle;
     await published.promise;
+    assert.equal((await update.firstPublication).status, "unknown");
     const current = await runtime.invoke("inspect");
     assert.equal(current.status, "returned");
     assert.deepEqual(current.value, { generation: "B", status: "ready" });
@@ -248,5 +256,132 @@ await test("packed LMU replaces a GM upload host while one durable queue and pen
     await database.close();
     owner.close();
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("public live Sync preparation retains committed in-flight A and admits B through the sole native FIFO", { timeout: 120_000 }, async () => {
+  assert.equal(InertConnectorContract, PowerSyncConnectorContract, "old and new public paths share one descriptor identity");
+  const root = await mkdtemp(join(tmpdir(), "sync-public-live-"));
+  const owner = new DatabaseSync(join(root, "owner.sqlite"));
+  initializeTemplateOwner(owner);
+  const database = new PowerSyncDatabase({ schema: templateSchema,
+    database: { dbFilename: join(root, "client.sqlite"), implementation: { type: "better-sqlite3" } } });
+  const { authority } = createAuthority();
+  const authoring = createTemplateAuthoring(database, randomUUID);
+  const submit = createTemplateOwner(owner);
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const opened: string[] = [];
+  const released: string[] = [];
+  const credentialReads: string[] = [];
+  let loseBReceipt = true;
+  let runtime: UpdateRuntime<readonly [SyncOperation], SyncOperationResult> | undefined;
+  let update: UpdateHandle | undefined;
+  const preparation = createSyncPreparation(database, async (description, resources) => {
+    const generation = description.generationId;
+    assert.equal(description.closureId, candidate(generation).closureId);
+    assert.ok(["A", "B", "broken"].includes(generation));
+    const file = await resources.setup({ name: "native-connector-owner",
+      setup: () => open(join(root, generation + ".txt"), "w+"),
+      async cleanup(value) { await value.close(); released.push(generation); },
+    });
+    opened.push(generation);
+    await file.writeFile(generation);
+    if (generation === "broken") { throw new Error("Admitted test provider failed during preparation"); }
+    return createPowerSyncEntry({
+      ...templateUploadOptions(async (command) => {
+        // Real effect admission is owned by the receiver, not the LMU lease.
+        assert.equal(authority.read().head.generationId, generation);
+        const result = await submit(command);
+        if (generation === "A") {
+          entered.resolve();
+          await resume.promise;
+        } else if (loseBReceipt) {
+          loseBReceipt = false;
+          throw new Error("fixture-lost-B-receipt");
+        }
+        return result;
+      }),
+      async fetchCredentials() {
+        const bytes = Buffer.alloc(generation.length);
+        await file.read(bytes, 0, bytes.length, 0);
+        assert.equal(bytes.toString(), generation, "use the actual original generation resource");
+        credentialReads.push(generation);
+        return null;
+      },
+    });
+  });
+  try {
+    await database.init();
+    assert.equal((await authoring.saveName("First admitted edit", 0)).kind, "saved");
+    const original = await authoring.createFromDraft(1);
+    assert.equal(original.kind, "admitted");
+    assert.equal((await authoring.saveName("Newer retained edit", 1)).kind, "saved");
+    const baseline = authority.read();
+    const initial = preparation.open({ domainId, request: { attemptId: "initial", candidate: candidate("A") }, baseline });
+    try {
+      const prepared = await initial.prepare();
+      runtime = createUpdateRuntime({ domainId, authority, preparation,
+        initial: { candidate: candidate("A"), invoke: prepared.invoke, release: initial.close },
+        compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
+          ? { status: "compatible" } : { status: "refused", reason: "schema-incompatible" } },
+        limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
+      });
+    } catch (error) { await initial.close(); throw error; }
+    const incompatible = runtime.startUpdate({ attemptId: "incompatible", candidate: candidate("C", "2") });
+    assert.equal(incompatible.status, "started");
+    assert.equal((await incompatible.handle.completion).planning.status, "refused");
+    assert.deepEqual(opened, ["A"]);
+    const failed = runtime.startUpdate({ attemptId: "failed-prepare", candidate: candidate("broken") });
+    assert.equal(failed.status, "started");
+    assert.equal((await failed.handle.completion).preparation.status, "failed");
+    assert.deepEqual(released, ["broken"]);
+    const pending = runtime.invoke("upload");
+    await entered.promise;
+    assert.equal(owner.prepare("SELECT COUNT(*) AS count FROM applied").get()?.count, 1);
+    assert.deepEqual(await authoring.readCreation(original.requestId), { kind: "known", state: "pending-or-unknown" });
+    const successor = runtime.startUpdate({ attemptId: "replace", candidate: candidate("B") });
+    assert.equal(successor.status, "started");
+    update = successor.handle;
+    assert.equal((await update.firstPublication).status, "unknown");
+    assert.equal((await update.reconcile()).publication.status, "committed");
+    assert.deepEqual(await runtime.invoke("fetch-credentials"), { status: "returned", generationId: "B", value: { kind: "credentials", credentials: null } });
+    assert.deepEqual(credentialReads, ["B"]);
+    assert.deepEqual(await runtime.invoke("upload"), { status: "returned", generationId: "B", value: { kind: "busy" } });
+    assert.ok(await database.getNextCrudTransaction());
+    assert.deepEqual(released, ["broken"], "A still owns its in-flight operation after B is useful");
+    resume.resolve();
+    assert.deepEqual(await pending, { status: "returned", generationId: "A", value: { kind: "uploaded" } });
+    assert.equal((await update.completion).publication.status, "committed");
+    assert.deepEqual(released, ["broken", "A"]);
+    assert.equal(await database.getNextCrudTransaction(), null);
+    assert.deepEqual(await authoring.readCreation(original.requestId), { kind: "known", state: "created" });
+    const next = await authoring.createFromDraft(2);
+    assert.equal(next.kind, "admitted");
+    assert.notEqual(next.requestId, original.requestId);
+    const lost = await runtime.invoke("upload");
+    assert.equal(lost.status, "failed");
+    assert.equal(lost.generationId, "B");
+    assert.equal(owner.prepare("SELECT COUNT(*) AS count FROM applied").get()?.count, 2);
+    assert.deepEqual(await authoring.readCreation(next.requestId), { kind: "known", state: "pending-or-unknown" });
+    assert.ok(await database.getNextCrudTransaction(), "lost receipt must preserve the original FIFO head");
+    assert.deepEqual(await runtime.invoke("upload"), { status: "returned", generationId: "B", value: { kind: "uploaded" } });
+    assert.deepEqual(await authoring.readCreation(next.requestId), { kind: "known", state: "created" });
+    assert.equal(await database.getNextCrudTransaction(), null);
+    assert.equal(owner.prepare("SELECT COUNT(*) AS count FROM applied").get()?.count, 2);
+    assert.deepEqual(owner.prepare("SELECT label FROM templates ORDER BY label").all().map(row => row.label),
+      ["First admitted edit", "Newer retained edit"]);
+    assert.equal((await runtime.close()).complete, true);
+    assert.equal(runtime.inspect().ownershipReleased, true);
+    assert.deepEqual(released, ["broken", "A", "B"]);
+    assert.deepEqual(await database.getAll("SELECT label, revision FROM template_drafts"), [{ label: "Newer retained edit", revision: 2 }]);
+    assert.equal((await runtime.invoke("upload")).status, "refused");
+  } finally {
+    resume.resolve();
+    try { await update?.reconcile(); await runtime?.close(); }
+    finally {
+      try { await authoring.close(); await database.close(); }
+      finally { owner.close(); await rm(root, { recursive: true, force: true }); }
+    }
   }
 });

@@ -215,6 +215,7 @@ async function installedHosts(root: string, archives: readonly Archive[],
     contractsArchiveBytes: contract.bytes.byteLength,
     contractsFiles: artifactFiles[contracts],
     contractOnlyConsumer: true,
+    gmContractOnlyConsumer: true,
     sdkOnlyConsumerSetup,
     serviceAndChromium: services,
     directNoWan, identity,
@@ -260,6 +261,31 @@ async function contractConsumer(root: string, archive: Archive) {
   await runTool(process.execPath, ["consumer.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });
   await cp(join(workspace, fixturePath, "contracts-consumer.assertions.ts"), join(directory, "contracts-consumer.assertions.ts"));
   await runTool(process.execPath, ["contracts-consumer.assertions.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });
+}
+
+
+async function gmContractConsumer(root: string, archive: Archive) {
+  const directory = join(root, "gm-contract-consumer");
+  await mkdir(directory);
+  await writeFile(join(directory, "package.json"), JSON.stringify({
+    name: "gm-contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.20.0",
+    dependencies: { [contracts]: "file:" + archive.path, "@get-modular/assembly": "0.8.0",
+      "@powersync/common": "2.5.0" },
+    devDependencies: { "@types/node": "26.6.11" },
+  }));
+  await run(directory, ["install", "--store-dir", storePath, "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile"]);
+  const lock = await readFile(join(directory, "pnpm-lock.yaml"));
+  await run(directory, ["install", "--store-dir", storePath, "--offline", "--ignore-scripts", "--frozen-lockfile"]);
+  assert.deepEqual(await readFile(join(directory, "pnpm-lock.yaml")), lock);
+  await cp(join(workspace, fixturePath, "gm-contract-consumer.assertions.ts"), join(directory, "consumer.ts"));
+  await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
+    compilerOptions: { target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", strict: true,
+      noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, verbatimModuleSyntax: true,
+      skipLibCheck: false, noEmit: true, types: ["node"], lib: ["ES2024", "DOM", "DOM.Iterable"] },
+    files: ["consumer.ts"],
+  }));
+  await run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
+  await runTool(process.execPath, ["consumer.ts"], { cwd: directory, report: true, timeoutMs: 180_000 });
 }
 
 async function sdkContractsConsumer(root: string, archive: Archive) {
@@ -355,6 +381,7 @@ try {
   const contract = archives[0];
   assert.ok(contract !== undefined);
   await contractConsumer(root, contract);
+  await gmContractConsumer(root, contract);
   const implementation = archives.find((archive) => archive.name === sdk);
   assert.ok(implementation !== undefined);
   const sdkOnlyConsumerSetup = await sdkContractsConsumer(root, implementation);

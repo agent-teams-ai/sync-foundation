@@ -1,6 +1,6 @@
 {
   "name": "@agent-teams/sync-foundation",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": false,
   "type": "module",
   "files": [
@@ -26,11 +26,22 @@
     "./get-modular": {
       "types": "./dist/get-modular.d.ts",
       "import": "./dist/get-modular.js"
+    },
+    "./get-modular/contracts": {
+      "types": "./dist/get-modular-contracts.d.ts",
+      "import": "./dist/get-modular-contracts.js"
+    },
+    "./live": {
+      "types": "./dist/live.d.ts",
+      "import": "./dist/live.js"
     }
   },
   "peerDependencies": {
     "@powersync/common": "^2.5.0",
-    "@get-modular/assembly": "^0.8.0"
+    "@get-modular/assembly": "^0.8.0",
+    "@get-modular/core": "^0.8.0",
+    "@get-modular/resources": "^0.2.3",
+    "live-module-updates": "0.4.0"
   },
   "peerDependenciesMeta": {
     "@powersync/common": {
@@ -38,12 +49,23 @@
     },
     "@get-modular/assembly": {
       "optional": true
+    },
+    "@get-modular/core": {
+      "optional": true
+    },
+    "@get-modular/resources": {
+      "optional": true
+    },
+    "live-module-updates": {
+      "optional": true
     }
   },
   "devDependencies": {
     "@powersync/common": "2.5.0",
     "@get-modular/assembly": "0.8.0",
-    "@agent-teams/sync-contracts": "workspace:0.0.0"
+    "@get-modular/core": "0.8.0",
+    "@get-modular/resources": "0.2.3",
+    "live-module-updates": "0.4.0"
   },
   "agentTeamsArchitecture": {
     "role": "platform",
@@ -65,5 +87,8 @@
     "provenance": true,
     "registry": "https://registry.npmjs.org/"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "dependencies": {
+    "@agent-teams/sync-contracts": "workspace:0.0.0"
+  }
 }

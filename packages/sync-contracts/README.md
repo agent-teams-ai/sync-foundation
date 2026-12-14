@@ -2,8 +2,10 @@
 
 Independently installable portable TypeScript contracts for owner-defined command
 submission, durable receipt persistence and pending-upload acknowledgement.
-This private candidate has no runtime, optional engine, framework or Foundation
-dependencies. The implementation lives in `@agent-teams/sync-foundation`.
+The neutral root has no runtime imports. The separate `./get-modular` entry
+contains only the independently authored connector descriptor and capability types;
+it uses explicitly optional GM/PowerSync peers. No implementation or Foundation
+is needed. The implementation lives in `@agent-teams/sync-foundation`.
 
 ```ts
 import type { CommandUpload, PendingUpload } from "@agent-teams/sync-contracts";
@@ -20,3 +22,8 @@ SDK publication is tracked in [Sync Foundation issue #2](https://github.com/agen
 This archive remains a private qualification input. Independent public contract
 distribution needs its own owner decision and release qualification; see the
 [D10 distribution boundary](../../docs/plans/standalone-process-qualification-plan.md#contract-distribution-reconciliation).
+
+For independently authored GM wiring, select the optional contract subpath:
+`@agent-teams/sync-contracts/get-modular`. This private archive is qualified
+with exact peers independently of SDK implementation. Public SDK consumers use
+the equivalent `@agent-teams/sync-foundation/get-modular/contracts` entry.

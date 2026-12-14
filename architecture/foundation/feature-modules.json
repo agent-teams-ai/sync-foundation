@@ -12,7 +12,8 @@
   "architectureDocument": "docs/architecture/module-adoption.md",
   "decisionRecords": [
     "docs/decisions/0001-command-upload-sdk-candidate.md",
-    "docs/decisions/0003-local-authority-and-sdk-engineering.md"
+    "docs/decisions/0003-local-authority-and-sdk-engineering.md",
+    "docs/decisions/0004-independent-sync-contracts-and-live-composition.md"
   ],
   "productionRoots": [
     "packages"
@@ -45,15 +46,27 @@
               "root": "packages/sync-contracts/src/features/command-upload/contracts"
             }
           ]
+        },
+        {
+          "id": "powersync-connector",
+          "root": "packages/sync-contracts/src/features/powersync-connector",
+          "layers": [
+            {
+              "role": "contracts",
+              "root": "packages/sync-contracts/src/features/powersync-connector/contracts"
+            }
+          ]
         }
       ],
       "surfaces": {
         "public": [
-          "packages/sync-contracts/src/features/command-upload/contracts/upload.ts"
+          "packages/sync-contracts/src/features/command-upload/contracts/upload.ts",
+          "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts"
         ]
       },
       "moduleAssembly": [
-        "packages/sync-contracts/src/index.ts"
+        "packages/sync-contracts/src/index.ts",
+        "packages/sync-contracts/src/get-modular.ts"
       ],
       "generatedRoots": []
     },
@@ -93,14 +106,18 @@
         "compositionSurface": [
           "packages/sync-foundation/src/features/command-upload/composition/portable.ts",
           "packages/sync-foundation/src/features/command-upload/composition/connector.ts",
-          "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts"
+          "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts",
+          "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts"
         ]
       },
       "moduleAssembly": [
         "packages/sync-foundation/src/index.ts",
         "packages/sync-foundation/src/powersync.ts",
         "packages/sync-foundation/src/get-modular.ts",
-        "packages/sync-foundation/src/contracts.ts"
+        "packages/sync-foundation/src/contracts.ts",
+        "packages/sync-foundation/src/get-modular-contracts.ts",
+        "packages/sync-foundation/src/live.ts",
+        "packages/sync-foundation/src/composition/live-upload.ts"
       ],
       "generatedRoots": []
     }
@@ -113,9 +130,42 @@
   ],
   "consumerModuleStandard": {
     "repository": "agent-teams-ai/get-modular",
-    "commit": "a5f41853200aed26d692e89d768185013d629a12",
+    "commit": "0a7d5ed2b0a95d517ffcd3dac94373d1164a5f64",
     "path": "docs/architecture/common-assembly.md",
-    "digest": "sha256:ef5044eef1da7a01f3ca40323cd17d9f2597fc22b5abb905c7c77e5318b408d7",
-    "gate": "pnpm architecture:check"
+    "anchor": "consumer-module-standard",
+    "digest": "sha256:c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3",
+    "retained": "architecture/standards/get-modular-common-assembly.md",
+    "origin": "architecture/standards/get-modular-common-assembly.origin.json",
+    "acceptingDecision": "ADR-0004",
+    "decisionPath": "docs/decisions/0004-independent-sync-contracts-and-live-composition.md",
+    "gate": "pnpm architecture:check",
+    "contracts": [
+      "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts",
+      "packages/sync-contracts/src/get-modular.ts",
+      "packages/sync-foundation/src/features/command-upload/composition/command-upload.contracts.ts",
+      "packages/sync-foundation/src/get-modular-contracts.ts"
+    ],
+    "staticComposition": [
+      "packages/sync-foundation/src/features/command-upload/composition/command-upload.declaration.ts",
+      "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts",
+      "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts"
+    ],
+    "liveComposition": [
+      "packages/sync-foundation/src/composition/live-upload.ts",
+      "packages/sync-foundation/src/live.ts"
+    ],
+    "tests": [
+      "fixtures/powersync-node/template.test.ts",
+      "fixtures/powersync-node/mixed-queue.test.ts",
+      "fixtures/powersync-node/lmu.test.ts",
+      "fixtures/powersync-node/gm-contract-consumer.assertions.ts"
+    ],
+    "runtime": "trusted finite TEST Host; independent portable SDK; no dynamic admission claim",
+    "checks": [
+      "pnpm architecture:check",
+      "pnpm test:packed",
+      "pnpm test:packed:services",
+      "pnpm check"
+    ]
   }
 }

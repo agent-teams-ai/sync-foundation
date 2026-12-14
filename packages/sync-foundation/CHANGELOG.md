@@ -1,5 +1,11 @@
 # @agent-teams/sync-foundation
 
+## 0.4.0 (source candidate)
+
+### Minor Changes
+
+- Independently authored GM connector contracts, an inert public contract entry, explicit GM connector entries and an optional finite LMU preparation adapter. Keep existing entrypoints, one borrowed native FIFO and Host-owned effect authority. Qualify the new profile before publication.
+
 ## 0.3.0 (source candidate)
 
 ### Minor Changes
