@@ -100,7 +100,6 @@ export async function browserLiveJourney(t: TestContext) {
   assert.deepEqual(held.released, []);
   assert.ok(held.credentials.includes("A") && held.credentials.includes("B"));
   assert.deepEqual(await sharedWorkers(), initialWorkers);
-  owner.loseNextAcknowledgement();
   await observer.evaluate(intent => (globalThis as LiveGlobal).observer.enqueue(intent), second);
   await provider.evaluate(() => (globalThis as LiveGlobal).provider.release());
   assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.completed()), "committed");
@@ -109,7 +108,10 @@ export async function browserLiveJourney(t: TestContext) {
   const final = await provider.evaluate(() => (globalThis as LiveGlobal).provider.state());
   assert.equal(final.connected, true);
   assert.deepEqual(final.released, ["A"]);
-  assert.ok(final.calls.slice(1).length >= 2 && final.calls.slice(1).every(call => call === "B:" + second.requestId));
+  assert.equal(final.lostBReceipt, true);
+  assert.ok(final.calls.slice(1).length >= 2 && final.calls.slice(1).every(call => call === "B:" + second.requestId),
+    JSON.stringify({ calls: final.calls, first: first.requestId, second: second.requestId,
+      ownerAttempts: [owner.attempts.get(first.requestId), owner.attempts.get(second.requestId)] }));
   assert.equal(owner.attempts.get(first.requestId), 1);
   assert.ok((owner.attempts.get(second.requestId) ?? 0) >= 2);
   assert.deepEqual(await sharedWorkers(), initialWorkers);

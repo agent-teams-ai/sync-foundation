@@ -35,6 +35,7 @@ async function openProvider(target: string, aSession: string, firstId: string) {
   const credentials: string[] = [];
   const released: string[] = [];
   let bSession: string | undefined;
+  let lostBReceipt = false;
   const preparation = createSyncPreparation(database, async (description, resources) => {
     const generation = description.generationId;
     const session = generation === "A" ? aSession : bSession;
@@ -48,6 +49,13 @@ async function openProvider(target: string, aSession: string, firstId: string) {
         if (generation === "A" && intent.requestId === firstId) {
           entered.resolve();
           await resume.promise;
+        }
+        // Match the proven Node witness: discard a real B commit receipt at
+        // the connector boundary. Browser HTTP retry must not mask the fault.
+        if (generation === "B" && !lostBReceipt) {
+          if (receipt !== "committed") { throw new Error("B did not commit"); }
+          lostBReceipt = true;
+          throw new Error("TEST lost B receipt after receiver commit");
         }
         return receipt;
       }))],
@@ -65,7 +73,7 @@ async function openProvider(target: string, aSession: string, firstId: string) {
   return {
     entered: () => entered.promise,
     state: () => ({ connected: database.currentStatus.connected, calls: [...calls], credentials: [...credentials],
-      released: [...released], generation: authority.read().head.generationId }),
+      released: [...released], lostBReceipt, generation: authority.read().head.generationId }),
     async incompatible() {
       const result = runtime.startUpdate({ attemptId: "browser-incompatible", candidate: candidate("C", "2") });
       if (result.status !== "started") { throw new Error("expected attempt"); }
