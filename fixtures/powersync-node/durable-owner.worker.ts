@@ -99,11 +99,11 @@ interface FaultObservation {
 interface PublicationProxy {
   readonly host: string;
   readonly port: number;
-  arm(kind: "held-publish-readback"): Promise<FaultObservation>;
-  close(): Promise<void>;
+  readonly arm: (kind: "held-publish-readback") => Promise<FaultObservation>;
+  readonly close: () => Promise<void>;
 }
 interface ProxyProducer {
-  startPostgresHostProxy(socketDirectory: string): Promise<PublicationProxy>;
+  readonly startPostgresHostProxy: (socketDirectory: string) => Promise<PublicationProxy>;
 }
 function isProxyProducer(value: unknown): value is ProxyProducer {
   return typeof value === "object" && value !== null && "startPostgresHostProxy" in value &&
