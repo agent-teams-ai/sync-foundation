@@ -183,8 +183,8 @@ await test("one declared-input GM preparation isolates two native owner and FIFO
       inputs: { host: { [PowerSyncHostContract.id]: { ...portsA, routes: [] } } },
     });
     assert.equal(empty.status, "failed");
-    assert.deepEqual(submissions, []);
-    assert.deepEqual(credentials, []);
+    assert.equal(submissions.length, 0);
+    assert.equal(credentials.length, 0);
 
     const [a, b] = await Promise.all([
       prepared.prepared.run({ inputs: inputsA }),
