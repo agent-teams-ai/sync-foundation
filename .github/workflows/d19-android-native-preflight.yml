@@ -89,7 +89,13 @@ jobs:
           fi
           test -x "$tools/sdkmanager" && test -x "$tools/avdmanager"
           printf "%s\n" "$tools" > "$RUNNER_TEMP/android-evidence/sdkmanager-path.txt"
-          "$tools/sdkmanager" --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64"
+          # RN 0.87's declared compile/build-tools cohort is 37. Android's
+          # official SDK 17 is still documented as Cinnamon Bun Preview.
+          # Query the official channels, never install a random SDK or relabel 36.
+          "$tools/sdkmanager" --list --channel=3 > "$RUNNER_TEMP/android-evidence/sdk-available.txt"
+          grep -E 'platforms;android-(37|CinnamonBun)|build-tools;37' "$RUNNER_TEMP/android-evidence/sdk-available.txt" || true
+          "$tools/sdkmanager" --channel=3 --install "platforms;android-37" "build-tools;37.0.0"
+          "$tools/sdkmanager" --install "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64"
           "$tools/sdkmanager" --list_installed > "$RUNNER_TEMP/android-evidence/android-sdk.txt"
           echo no | "$tools/avdmanager" create avd --force --name d19-native --package "system-images;android-36;google_apis;x86_64"
       - name: Build actual embedded JS release APK using upstream debug signing only
