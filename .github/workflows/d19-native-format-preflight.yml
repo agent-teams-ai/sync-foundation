@@ -46,6 +46,9 @@ jobs:
           "$formatter" --version | tee "$out/formatter-version.txt"
           mapfile -t paths < <(node -p 'JSON.parse(require("node:fs").readFileSync("toolchain.config.json","utf8")).format.paths.join("\n")')
           "$formatter" --write "${paths[@]}"
+          node tools/quality-topology.ts --write
+          "$formatter" --write architecture/foundation/quality-source-topology.json
+          node tools/quality-topology.ts --check
           sha256sum --check "$out/immutable-inputs.sha256"
           git diff --name-only -z > "$out/changed.zlist"
           git diff --name-only > "$out/changed.txt"
@@ -68,8 +71,9 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm peers check
           pnpm check:fast 2>&1 | tee "$out/check-fast.log"
+          pnpm test:process 2>&1 | tee "$out/process-tests.log"
           sha256sum --check "$out/immutable-inputs.sha256"
-          (cd "$out" && sha256sum formatted-source.tgz native-format.patch format-check.json check-fast.log > SHA256SUMS)
+          (cd "$out" && sha256sum formatted-source.tgz native-format.patch format-check.json check-fast.log process-tests.log > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
