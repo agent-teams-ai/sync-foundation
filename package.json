@@ -42,7 +42,7 @@
     "@changesets/cli": "3.1.0",
     "@get-modular/conformance": "0.5.3",
     "@types/node": "26.6.11",
-    "eslint": "10.3.0",
+    "eslint": "10.16.0",
     "stack-toolchain": "0.6.0",
     "yaml": "2.9.0",
     "node-or-bun": "0.3.0",

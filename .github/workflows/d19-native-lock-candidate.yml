@@ -42,6 +42,8 @@ jobs:
           pnpm exec stack-toolchain --help > "$RUNNER_TEMP/d19-lock/stack-help.txt"
           pnpm exec agent-teams-foundation --help > "$RUNNER_TEMP/d19-lock/foundation-help.txt"
           pnpm exec agent-teams-docs --help > "$RUNNER_TEMP/d19-lock/docs-help.txt"
+          pnpm exec agent-teams-docs-managed --help > "$RUNNER_TEMP/d19-lock/docs-managed-help.txt"
+          pnpm peers check > "$RUNNER_TEMP/d19-lock/peer-check.txt"
           test "$(git diff --name-only | sort)" = "pnpm-lock.yaml"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
