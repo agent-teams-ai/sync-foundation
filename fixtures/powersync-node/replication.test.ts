@@ -8,6 +8,16 @@ import { test } from "node:test";
 import { Pool } from "pg";
 import { connector, enqueue, openClient } from "./client.ts";
 import { startAuthority } from "./authority.ts";
+import { createConnectedSyncConnector, createSyncPreparation } from "@agent-teams/sync-foundation/live";
+import type { SyncOperation, SyncOperationResult } from "@agent-teams/sync-foundation/live";
+import { routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
+import { createPowerSyncCommandRoute } from "@agent-teams/sync-foundation/powersync";
+import { createUpdateRuntime } from "live-module-updates";
+import type { UpdateRuntime, UpdateHandle } from "live-module-updates";
+import { candidate, createAuthority, domainId } from "./lmu.test-support.ts";
+import { serviceFixture, observeRevision } from "./reference-flows.test-support.ts";
+import { createNoteAuthoritySubmission, uploadOptions } from "./notes.ts";
+import { flowEvidence } from "./replication.test-support.ts";
 
 await test("offline device reopens, retries lost commit acknowledgement and converges with second replica", { timeout: 300_000 }, async () => {
   const key = process.env.PS_CLIENT_AUTH_KEY;
@@ -98,5 +108,155 @@ await test("offline device reopens, retries lost commit acknowledgement and conv
     await authority.close();
     await pool.end();
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+await test("connected native PowerSync uploads through a stable LMU connector without a second retry owner", { timeout: 300_000 }, async (t) => {
+  const { pool, authority: receiver, device } = await serviceFixture(t);
+  const active = await device("live-connected");
+  const foreign = await device("foreign-database");
+  const database = active.database;
+  const { authority } = createAuthority();
+  const resume = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  const credentials: string[] = [];
+  const released: string[] = [];
+  const aSession = receiver.session;
+  let bSession: string | undefined;
+  let aHeld = false;
+  let failedBReceipt = false;
+  let runtime: UpdateRuntime<readonly [SyncOperation], SyncOperationResult> | undefined;
+  let update: UpdateHandle | undefined;
+  const first = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "A committed" };
+  const second = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "B committed" };
+  const stale = { requestId: randomUUID(), noteId: randomUUID(), expectedRevision: 1, title: "stale effect" };
+  const preparation = createSyncPreparation(database, async (description, resources) => {
+    const generation = description.generationId;
+    assert.equal(description.closureId, candidate(generation).closureId);
+    assert.ok(generation === "A" || generation === "B");
+    const session = generation === "A" ? aSession : bSession;
+    assert.ok(session);
+    const transport = connector(receiver.api, session);
+    const submit = createNoteAuthoritySubmission(receiver.api, session);
+    await resources.setup({
+      name: "connected-receiver",
+      setup: () => session,
+      cleanup() { released.push(generation); },
+    });
+    return {
+      entry: routedPowerSyncEntry,
+      host: {
+        routes: [createPowerSyncCommandRoute(uploadOptions(async (intent) => {
+          calls.push(generation + ":" + intent.requestId);
+          // The actual receiver checks its current session before effect. An
+          // LMU invocation lease alone cannot authorize a business mutation.
+          const receipt = await submit(intent);
+          if (generation === "A" && intent.requestId === first.requestId) {
+            aHeld = true;
+            await resume.promise;
+          }
+          if (generation === "B" && intent.requestId === second.requestId && !failedBReceipt) {
+            failedBReceipt = true;
+            throw new Error("TEST lost B receipt after receiver commit");
+          }
+          return receipt;
+        }))],
+        async fetchCredentials() {
+          const value = await transport.fetchCredentials();
+          credentials.push(generation);
+          return value;
+        },
+      },
+    };
+  });
+  try {
+    for (const intent of [first, second, stale]) {
+      await pool.query("INSERT INTO notes (id, owner_id, title, revision) VALUES ($1, 'fixture-owner', 'before', 1)", [intent.noteId]);
+    }
+    const initial = preparation.open({
+      domainId, request: { attemptId: "initial-connected", candidate: candidate("A") }, baseline: authority.read(),
+    });
+    try {
+      const prepared = await initial.prepare();
+      runtime = createUpdateRuntime({
+        domainId, authority, preparation,
+        initial: { candidate: candidate("A"), invoke: prepared.invoke, release: initial.close },
+        compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
+          ? { status: "compatible" } : { status: "refused", reason: "schema-incompatible" } },
+        limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
+      });
+    } catch (error) { await initial.close(); throw error; }
+    const stable = createConnectedSyncConnector(database, runtime);
+    await assert.rejects(() => stable.uploadData(foreign.database), /database mismatch/u);
+    assert.deepEqual(calls, []);
+    // The actual SDK, not the test, calls uploadData for both original commands.
+    await database.connect(stable);
+    await observeRevision(active, first.noteId, 1, "before");
+    await observeRevision(active, second.noteId, 1, "before");
+    assert.equal(database.connected, true);
+    assert.ok(credentials.includes("A"));
+    const incompatible = runtime.startUpdate({ attemptId: "connected-incompatible", candidate: candidate("C", "2") });
+    assert.equal(incompatible.status, "started");
+    assert.equal((await incompatible.handle.completion).planning.status, "refused");
+    await enqueue(database, first);
+    await eventually(() => Promise.resolve(aHeld), "native worker A committed and held its receipt");
+    assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [first.noteId])).rows,
+      [{ title: first.title, revision: 2 }]);
+    assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [first.requestId])).rowCount, 1);
+    assert.equal((await database.getNextCrudTransaction())?.crud[0]?.id, first.requestId);
+    assert.equal(database.connected, true);
+    // Rotate the existing owner session, not the account or Target. The old
+    // receiver session can no longer acquire credentials or admit a new effect.
+    bSession = receiver.rotateSession("owner");
+    const successor = runtime.startUpdate({ attemptId: "connected-B", candidate: candidate("B") });
+    assert.equal(successor.status, "started");
+    update = successor.handle;
+    assert.equal((await update.firstPublication).status, "unknown");
+    assert.equal((await update.reconcile()).publication.status, "committed");
+    assert.ok(await stable.fetchCredentials(), "same connected callback selects B's actual credentials");
+    assert.ok(credentials.includes("B"));
+    await assert.rejects(() => connector(receiver.api, aSession).fetchCredentials());
+    await assert.rejects(() => createNoteAuthoritySubmission(receiver.api, aSession)(stale));
+    assert.equal(receiver.attempts.has(stale.requestId), false);
+    assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [stale.noteId])).rows,
+      [{ title: "before", revision: 1 }]);
+    await assert.rejects(() => stable.uploadData(database), /uploader busy/u);
+    assert.deepEqual(calls, ["A:" + first.requestId]);
+    assert.deepEqual(released, []);
+    assert.equal((await database.getNextCrudTransaction())?.crud[0]?.id, first.requestId);
+    assert.equal(database.connected, true);
+    await enqueue(database, second);
+    resume.resolve();
+    assert.equal((await update.completion).publication.status, "committed");
+    assert.deepEqual(released, ["A"]);
+    await eventually(async () => (await database.getNextCrudTransaction()) === null, "native retry drains B's original FIFO");
+    assert.equal(failedBReceipt, true);
+    assert.ok((receiver.attempts.get(second.requestId) ?? 0) >= 2, "the upstream worker retried B's lost receipt");
+    assert.equal(receiver.attempts.get(first.requestId), 1);
+    assert.equal(calls[0], "A:" + first.requestId);
+    assert.ok(calls.slice(1).every(value => value === "B:" + second.requestId));
+    for (const intent of [first, second]) {
+      assert.deepEqual(await database.getAll("SELECT status FROM receipts WHERE id = ?", [intent.requestId]), [{ status: "committed" }]);
+      assert.equal((await pool.query("SELECT request_id FROM command_receipts WHERE request_id = $1", [intent.requestId])).rowCount, 1);
+      assert.deepEqual((await pool.query("SELECT title, revision FROM notes WHERE id = $1", [intent.noteId])).rows,
+        [{ title: intent.title, revision: 2 }]);
+    }
+    assert.equal(database.connected, true);
+    await database.disconnect();
+    assert.equal((await runtime.close()).complete, true);
+    assert.deepEqual(released, ["A", "B"]);
+    await assert.rejects(() => stable.uploadData(database), /did not return/u);
+    await flowEvidence(t, "connected-native-live-sync", {
+      actualPostgreSQL: true, actualPowerSync: true, actualNativeSQLite: true,
+      oneStableConnector: true, hostDidNotReconnect: true, heldASettledAfterPublication: true,
+      staleSessionRefusedBeforeEffect: true, busyRefusedWithoutAck: true,
+      nativeRetryAfterLostBReceipt: true, originalOwnerEffects: 2, originalReceipts: 2,
+      scope: "Node/native cooperative operation TEST Host; not browser shared-worker or durable LMU recovery",
+    });
+  } finally {
+    resume.resolve();
+    try { if (database.connected) { await database.disconnect(); } }
+    finally { try { await update?.reconcile(); } finally { await runtime?.close(); } }
   }
 });

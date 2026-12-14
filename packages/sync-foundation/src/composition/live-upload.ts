@@ -1,7 +1,7 @@
 import { assemblyFor } from "@get-modular/assembly";
 import type { Resources } from "@get-modular/resources";
 import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from "@powersync/common";
-import type { CandidateDescription, PreparationPort } from "live-module-updates";
+import type { CandidateDescription, PreparationPort, UpdateRuntime } from "live-module-updates";
 import { createResourcesPreparation } from "live-module-updates/resources";
 import { PowerSyncHostContract } from "../features/command-upload/composition/command-upload.contracts.js";
 import type { SyncHostCapabilities } from "../features/command-upload/composition/command-upload.contracts.js";
@@ -68,4 +68,37 @@ export function createSyncPreparation(
       },
     };
   });
+}
+
+/**
+ * Stable callback surface for a Host's already-connected PowerSync database.
+ * LMU selects each admitted invocation. PowerSync alone schedules upload retries;
+ * a refused, failed or busy invocation is never a successful native upload.
+ * The Host retains database, session and receiver authority for the whole lifetime.
+ */
+export function createConnectedSyncConnector(
+  database: CommonPowerSyncDatabase,
+  runtime: Pick<UpdateRuntime<readonly [SyncOperation], SyncOperationResult>, "invoke">,
+): PowerSyncBackendConnector {
+  const invoke = runtime.invoke.bind(runtime);
+  async function run(operation: SyncOperation): Promise<SyncOperationResult> {
+    const outcome = await invoke(operation);
+    if (outcome.status !== "returned") {
+      throw new Error("Live Sync invocation did not return", { cause: outcome });
+    }
+    return outcome.value;
+  }
+  return {
+    async fetchCredentials() {
+      const result = await run("fetch-credentials");
+      if (result.kind !== "credentials") { throw new Error("Unexpected Live Sync credential result"); }
+      return result.credentials;
+    },
+    async uploadData(selectedDatabase) {
+      if (selectedDatabase !== database) { throw new Error("Live Sync database mismatch"); }
+      const result = await run("upload");
+      if (result.kind === "busy") { throw new Error("Live Sync uploader busy"); }
+      if (result.kind !== "uploaded") { throw new Error("Unexpected Live Sync upload result"); }
+    },
+  };
 }
