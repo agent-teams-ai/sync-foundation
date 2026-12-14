@@ -131,6 +131,7 @@
     "pnpm architecture:check",
     "pnpm quality:coverage:scope",
     "pnpm quality:coverage",
+    "pnpm format:check",
     "pnpm check"
   ],
   "consumerModuleStandard": {
@@ -175,6 +176,7 @@
       "pnpm architecture:check",
       "pnpm test:packed",
       "pnpm test:packed:services",
+      "pnpm format:check",
       "pnpm check"
     ]
   }

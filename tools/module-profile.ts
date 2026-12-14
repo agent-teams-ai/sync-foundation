@@ -76,7 +76,7 @@ function module(value: unknown) {
  */
 export function checkCmsCommands(value: unknown, checks: readonly string[]): void {
   const scripts = record(value);
-  const required = ["architecture:check", "test:packed", "test:packed:services", "check"];
+  const required = ["architecture:check", "test:packed", "test:packed:services", "format:check", "check"];
   for (const command of required) {
     assert.ok(checks.includes("pnpm " + command), "missing CMS command: " + command);
   }
@@ -87,7 +87,8 @@ export function checkCmsCommands(value: unknown, checks: readonly string[]): voi
     "sdk:check": "pnpm check",
     "check:changed": "agent-teams-foundation agent-workflow changed --consumer .",
     "check:fast": "pnpm build && pnpm check:static",
-    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
+    "format:check": "stack-toolchain format:check",
+    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm format:check && pnpm quality:coverage && pnpm foundation:check",
     "check": "pnpm build && pnpm check:static && pnpm test:process && pnpm test && pnpm test:packed:services && pnpm test:example && pnpm test:release && pnpm test:release-workflow",
   };
   for (const [name, route] of Object.entries(routes)) {
