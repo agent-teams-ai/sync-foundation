@@ -133,7 +133,14 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/emulator/emulator"
           "$ANDROID_HOME/platform-tools/adb" version > "$RUNNER_TEMP/android-evidence/adb-version.txt"
-          "$ANDROID_HOME/emulator/emulator" -version > "$RUNNER_TEMP/android-evidence/emulator-version.txt" 2>&1
+          # 49398020484 verified the official emulator lacks libpulse.so.0
+          # on the minimal Ubuntu runner. Use Ubuntu's signed native package.
+          test -f /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get --yes --no-install-recommends install libpulse0
+          dpkg-query -W libpulse0 > "$RUNNER_TEMP/android-evidence/emulator-system-deps.txt"
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" > "$RUNNER_TEMP/android-evidence/emulator-ldd.txt"
+          "$ANDROID_HOME/emulator/emulator" -version > "$RUNNER_TEMP/android-evidence/emulator-version.txt" 2>&1 || { cat "$RUNNER_TEMP/android-evidence/emulator-version.txt"; exit 1; }
           "$tools/sdkmanager" --list_installed > "$RUNNER_TEMP/android-evidence/android-sdk.txt"
           echo no | "$tools/avdmanager" create avd --force --name d19-native --package "system-images;android-36;google_apis;x86_64"
       - name: Build actual embedded JS release APK using upstream debug signing only
