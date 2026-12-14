@@ -328,6 +328,21 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
   await run(workspace, ["exec", "stack-toolchain", "compile", "--project", join(directory, "tsconfig.json")]);
   const installed = await realpath(join(directory, "node_modules", sdk));
   const manifest = record(JSON.parse(await readFile(join(installed, "package.json"), "utf8")));
+  // Exact authoring pins must not narrow the admitted public compatibility contract.
+  assert.deepEqual(manifest.peerDependencies, {
+    "@powersync/common": "^2.5.0",
+    "@get-modular/assembly": "^0.8.0",
+    "@get-modular/core": "^0.8.0",
+    "@get-modular/resources": "^0.2.3",
+    "live-module-updates": "0.4.0",
+  });
+  assert.deepEqual(manifest.peerDependenciesMeta, {
+    "@powersync/common": { optional: true },
+    "@get-modular/assembly": { optional: true },
+    "@get-modular/core": { optional: true },
+    "@get-modular/resources": { optional: true },
+    "live-module-updates": { optional: true },
+  });
   for (const section of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
     for (const developmentOnly of [contracts, "node-or-bun"]) {
       assert.equal(record(manifest[section] ?? {})[developmentOnly], undefined,
