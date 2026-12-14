@@ -37,11 +37,11 @@
     }
   },
   "peerDependencies": {
-    "@powersync/common": "^2.5.0",
-    "@get-modular/assembly": "^0.8.0",
-    "@get-modular/core": "^0.8.0",
-    "@get-modular/resources": "^0.2.3",
-    "live-module-updates": "0.4.0"
+    "@powersync/common": "catalog:",
+    "@get-modular/assembly": "catalog:",
+    "@get-modular/core": "catalog:",
+    "@get-modular/resources": "catalog:",
+    "live-module-updates": "catalog:"
   },
   "peerDependenciesMeta": {
     "@powersync/common": {
@@ -61,11 +61,11 @@
     }
   },
   "devDependencies": {
-    "@powersync/common": "2.5.0",
-    "@get-modular/assembly": "0.8.0",
-    "@get-modular/core": "0.8.0",
-    "@get-modular/resources": "0.2.3",
-    "live-module-updates": "0.4.0"
+    "@powersync/common": "catalog:",
+    "@get-modular/assembly": "catalog:",
+    "@get-modular/core": "catalog:",
+    "@get-modular/resources": "catalog:",
+    "live-module-updates": "catalog:"
   },
   "agentTeamsArchitecture": {
     "role": "platform",

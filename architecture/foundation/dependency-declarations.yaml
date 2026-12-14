@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "packageManager": {
+    "kind": "pnpm",
+    "workspaceManifest": "pnpm-workspace.yaml"
+  },
+  "policies": {
+    "externalDependencies": "catalog",
+    "catalogVersions": "exact",
+    "internalDependencies": "workspace-protocol",
+    "reservedScopes": [],
+    "developmentOnlyPackages": [
+      "@agent-teams/engineering-foundation",
+      "@agent-teams/feature-module-standard",
+      "@agent-teams/docs-protocol",
+      "@agent-teams/docs-protocol-agent-teams",
+      "@types/node",
+      "node-or-bun",
+      "stack-toolchain",
+      "typescript",
+      "@agent-teams/release-checks",
+      "@changesets/cli",
+      "@get-modular/conformance",
+      "@types/pg",
+      "eslint"
+    ],
+    "exactRegistryDevelopmentOnlyPackages": [
+      "@agent-teams/engineering-foundation",
+      "@agent-teams/feature-module-standard",
+      "@agent-teams/docs-protocol",
+      "@agent-teams/docs-protocol-agent-teams",
+      "@types/node",
+      "node-or-bun",
+      "stack-toolchain",
+      "typescript"
+    ]
+  }
+}

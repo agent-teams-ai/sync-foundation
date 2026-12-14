@@ -4,7 +4,7 @@ import { cp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { observeSourceGraph } from "@agent-teams/engineering-foundation/source-graph";
 import { parse, stringify } from "yaml";
-import { packSdkArchive } from "./pack-sdk.ts";
+import { exactCatalogPin, packSdkArchive } from "./pack-sdk.ts";
 import { runTool } from "./process.ts";
 
 const workspace = resolve(import.meta.dirname, "..");
@@ -38,10 +38,11 @@ function selectedEdges(lock: Record<string, unknown>, names: readonly string[]) 
     const edge = candidates.flatMap((entry) => [record(entry.dependencies ?? {})[name],
       record(entry.devDependencies ?? {})[name]]).find((value) => value !== undefined);
     const pinned = record(edge);
-    assert.ok(typeof pinned.specifier === "string" && /^\d+\.\d+\.\d+(?:[-+].+)?$/u.test(pinned.specifier),
+    const specifier = pinned.specifier === "catalog:" ? exactCatalogPin(lock, name) : pinned.specifier;
+    assert.ok(typeof specifier === "string" && /^\d+\.\d+\.\d+(?:[-+].+)?$/u.test(specifier),
       "Example dependencies reuse exact admitted native pins: " + name);
     assert.ok(typeof pinned.version === "string" && !pinned.version.startsWith("link:"));
-    selected[name] = edge;
+    selected[name] = { ...pinned, specifier };
   }
   return selected;
 }
@@ -174,6 +175,11 @@ export async function prepareNotesExample(destination: string, qualifiedArchive?
     const nativeConfiguration: unknown = parse(await readFile(join(workspace, "pnpm-workspace.yaml"), "utf8"));
     const configuration = record(nativeConfiguration);
     delete configuration.packages;
+    delete configuration.catalog;
+    delete configuration.catalogs;
+    delete configuration.catalogMode;
+    const standaloneLock = { ...nativeLock };
+    delete standaloneLock.catalogs;
     const patches = record(configuration.patchedDependencies ?? {});
     const patchInputs: Record<string, string> = {};
     for (const path of Object.values(patches)) {
@@ -185,7 +191,7 @@ export async function prepareNotesExample(destination: string, qualifiedArchive?
       patchInputs[path] = digest(bytes);
     }
     await writeFile(join(directory, "pnpm-workspace.yaml"), stringify(configuration));
-    await writeFile(join(directory, "pnpm-lock.yaml"), stringify({ ...nativeLock, importers: {
+    await writeFile(join(directory, "pnpm-lock.yaml"), stringify({ ...standaloneLock, importers: {
       ".": { dependencies: nativeDependencies, devDependencies: nativeDevelopment },
     } }));
     const parsedBase: unknown = JSON.parse(await readFile(join(workspace, "tsconfig.base.json"), "utf8"));
@@ -209,7 +215,7 @@ export async function prepareNotesExample(destination: string, qualifiedArchive?
       { cwd: directory, report: true, timeoutMs: 180_000 });
     const frozenLock = await readFile(join(directory, "pnpm-lock.yaml"));
     const parsedFrozen: unknown = parse(frozenLock.toString("utf8"));
-    const optionalContextChanges = verifyLockedGraph(nativeLock, record(parsedFrozen), archive);
+    const optionalContextChanges = verifyLockedGraph(standaloneLock, record(parsedFrozen), archive);
     const evidence = {
       qualification: "standalone-notes-example-inputs", sourceRevision, baseRevision, sourceDirty,
       profile: "single-feature-full-stream", archiveSha256: digest(archive), archiveBytes: archive.byteLength,
