@@ -21,7 +21,7 @@ type LiveGlobal = typeof globalThis & {
 
 export async function browserLiveJourney(t: TestContext) {
   const key = process.env.PS_CLIENT_AUTH_KEY;
-  assert.ok(key);
+  assert.ok(key !== undefined && key.length > 0);
   const resources: BrowserResources = { cleanup: [], pageErrors: [] };
   t.after(async () => {
     const errors: unknown[] = [];
@@ -78,7 +78,7 @@ export async function browserLiveJourney(t: TestContext) {
   async function sharedWorkers() {
     const { targetInfos } = await cdp.send("Target.getTargets");
     return targetInfos.filter(info => info.type === "shared_worker" && info.url.startsWith(new URL(server.url).origin))
-      .map(info => info.targetId).sort();
+      .map(info => info.targetId).toSorted();
   }
   const initialWorkers = await sharedWorkers();
   assert.ok(initialWorkers.length > 0, "Chromium must expose a real shared worker");
@@ -101,7 +101,7 @@ export async function browserLiveJourney(t: TestContext) {
   assert.ok(held.credentials.includes("A") && held.credentials.includes("B"));
   assert.deepEqual(await sharedWorkers(), initialWorkers);
   await observer.evaluate(intent => (globalThis as LiveGlobal).observer.enqueue(intent), second);
-  await provider.evaluate(() => (globalThis as LiveGlobal).provider.release());
+  await provider.evaluate(() => { (globalThis as LiveGlobal).provider.release(); });
   assert.equal(await provider.evaluate(() => (globalThis as LiveGlobal).provider.completed()), "committed");
   await eventually(async () => await observer.evaluate(() => (globalThis as LiveGlobal).observer.head()) === null,
     "actual browser shared worker retries and drains B");

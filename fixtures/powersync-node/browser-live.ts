@@ -95,11 +95,13 @@ async function openProvider(target: string, aSession: string, firstId: string) {
     },
     async close() {
       resume.resolve();
+      let complete = false;
       try { await database.disconnect(); }
       finally {
-        try { const result = await runtime.close(); return result.complete; }
+        try { complete = (await runtime.close()).complete; }
         finally { access.close(); await database.close(); }
       }
+      return complete;
     },
   };
 }
