@@ -131,7 +131,11 @@ async function updateRecoveryShell(page: Page) {
 }
 
 async function reconcileEditor(scenario: Scenario, running: ReadyApp, editor: RetainedEditor, known: boolean) {
-  let context = await chromium.launchPersistentContext(editor.profile, { headless: true });
+  // The previous app is cached under its original Service Worker. Prove
+  // the retained editor cold/offline before exposing it to a different
+  // deployed recovery-only asset graph. This avoids mixing network-served
+  // recovery HTML with the older worker/asset set during navigation.
+  let context = await chromium.launchPersistentContext(editor.profile, { headless: true, offline: true });
   const sent: string[] = [];
   const watch = (value: BrowserContext) => {
     value.on("request", (request) => {
@@ -145,7 +149,10 @@ async function reconcileEditor(scenario: Scenario, running: ReadyApp, editor: Re
     const page = await openPage(context, running.url, scenario.errors, []);
     await textIs(page, "saved-draft", editor.draftText);
     await textIs(page, "offline-status", "Ready to reopen offline");
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null && !navigator.onLine);
+    assert.deepEqual(sent, [], "cold original editor must not consult the restored owner");
+    await context.setOffline(false);
+    await page.waitForFunction(() => navigator.onLine);
     await updateRecoveryShell(page);
     await textIs(page, "saved-draft", editor.draftText);
     await textIs(page, "submission-status", "Pending or awaiting confirmation · original text: " + editor.pendingTitle);
