@@ -28,8 +28,9 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
   const node = requiredPath("D19_SERVICE_NODE");
   const bin = requiredPath("PGBIN");
   const output = requiredPath("SYNC_QUALIFICATION_OUTPUT");
-  assert.equal(process.platform, "win32");
-  assert.equal(process.arch, "x64");
+  const windows = process.platform === "win32";
+  assert.ok(windows || process.platform === "darwin");
+  assert.equal(process.arch, windows ? "x64" : "arm64");
   assert.equal(config.postgresPort, 55432);
   assert.equal(config.powersyncPort, 8080);
   const data = join(root, "desktop-pg");
@@ -41,7 +42,7 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
   let pgActive = false;
   let sequence = 0;
   const control = join(root, "pg-control");
-  async function pgControl(action: "start" | "stop") {
+  async function windowsPgControl(action: "start" | "stop") {
     const key = "pg-" + String(++sequence) + "-" + action;
     const request = join(control, key + ".request");
     await writeFile(request + ".tmp", action, { flag: "wx" });
@@ -60,12 +61,58 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
   let startCount = 0;
   let active: { readonly cancel: AbortController; readonly completed: Promise<Outcome>; readonly observation: { outcome?: Outcome } } | undefined;
   async function command(name: string, args: readonly string[]) {
-    const result = await processes.run({ command: join(bin, name + ".exe"), args, cwd: root,
+    const result = await processes.run({ command: join(bin, name + (windows ? ".exe" : "")), args, cwd: root,
       environment: pgEnv, timeoutMs: 60_000, strictUtf8: true });
     assert.equal(result.signal, null);
     assert.equal(result.exitCode, 0, result.stderr);
     return result.stdout;
   }
+  let macPostmaster: { readonly cancel: AbortController; readonly completed: Promise<Outcome>; readonly observation: { outcome?: Outcome } } | undefined;
+  async function macPgControl(action: "start" | "stop") {
+    assert.equal(process.platform, "darwin");
+    if (action === "start") {
+      assert.equal(macPostmaster, undefined);
+      const cancel = new AbortController();
+      const observation: { outcome?: Outcome } = {};
+      const completed = processes.run({
+        command: join(bin, "postgres"), args: ["-D", data], cwd: root,
+        environment: pgEnv, signal: cancel.signal, timeoutMs: 360_000, strictUtf8: true,
+      }).then((result): Outcome => {
+        const outcome = { kind: "exit", result } as const; observation.outcome = outcome; return outcome;
+      }, (error: unknown): Outcome => {
+        const outcome = { kind: "error", error } as const; observation.outcome = outcome; return outcome;
+      });
+      macPostmaster = { cancel, completed, observation };
+      try {
+        await eventually(async () => {
+          assert.equal(observation.outcome, undefined, "macOS postmaster exited before readiness");
+          const result = await processes.run({ command: join(bin, "pg_isready"), args: ["-h", "127.0.0.1", "-p", "55432", "-t", "2"],
+            cwd: root, environment: pgEnv, timeoutMs: 5_000, strictUtf8: true });
+          assert.equal(result.signal, null);
+          return result.exitCode === 0;
+        }, "macOS foreground PostgreSQL readiness");
+      } catch (error) {
+        cancel.abort(); await completed; macPostmaster = undefined; throw error;
+      }
+      return;
+    }
+    const current = macPostmaster;
+    assert.ok(current !== undefined);
+    try {
+      assert.equal(current.observation.outcome, undefined, "Native postmaster was not alive before shutdown");
+      await command("pg_ctl", ["stop", "-D", data, "-w", "-t", "30", "-m", "fast"]);
+      const outcome = await current.completed;
+      assert.equal(outcome.kind, "exit");
+      assert.equal(outcome.result.exitCode, 0, outcome.result.stderr);
+      assert.equal(outcome.result.signal, null);
+      assert.equal(outcome.result.facts.incompleteCustody, false);
+      await writeFile(join(output, "native-postgres-" + String(startCount) + ".stderr"), outcome.result.stderr);
+    } finally {
+      if (current.observation.outcome === undefined) { current.cancel.abort(); await current.completed; }
+      macPostmaster = undefined;
+    }
+  }
+  const pgControl = windows ? windowsPgControl : macPgControl;
   async function prepare() {
     assert.match(await command("postgres", ["--version"]), /17\.12/u);
     const password = join(root, "desktop-pg-password.txt");
@@ -116,12 +163,34 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
         return response.ok;
       } catch { return false; }
     }, "actual native service liveness");
-    const listener = await processes.run({ command: "pwsh", args: ["-NoProfile", "-NonInteractive", "-Command",
-      "$items=@(Get-NetTCPConnection -LocalPort 8080 -State Listen); if($items.Count -ne 1 -or $items[0].LocalAddress -ne '127.0.0.1'){exit 1}; $proc=Get-Process -Id $items[0].OwningProcess; if($proc.Path -ne $env:D19_SERVICE_NODE){exit 2}; $items | Select-Object LocalAddress,LocalPort,OwningProcess | ConvertTo-Json"],
-      cwd: root, environment: { ...environment(), D19_SERVICE_NODE: node }, timeoutMs: 15_000, strictUtf8: true });
-    assert.equal(listener.exitCode, 0, listener.stderr);
-    assert.equal(listener.signal, null);
-    await writeFile(join(output, "native-service-listener-" + String(startCount) + ".json"), listener.stdout);
+    if (windows) {
+      const listener = await processes.run({ command: "pwsh", args: ["-NoProfile", "-NonInteractive", "-Command",
+        "$items=@(Get-NetTCPConnection -LocalPort 8080 -State Listen); if($items.Count -ne 1 -or $items[0].LocalAddress -ne '127.0.0.1'){exit 1}; $proc=Get-Process -Id $items[0].OwningProcess; if($proc.Path -ne $env:D19_SERVICE_NODE){exit 2}; $items | Select-Object LocalAddress,LocalPort,OwningProcess | ConvertTo-Json"],
+        cwd: root, environment: { ...environment(), D19_SERVICE_NODE: node }, timeoutMs: 15_000, strictUtf8: true });
+      assert.equal(listener.exitCode, 0, listener.stderr);
+      assert.equal(listener.signal, null);
+      await writeFile(join(output, "native-service-listener-" + String(startCount) + ".json"), listener.stdout);
+    } else {
+      // Observe the actual native listener and its owning executable, not a
+      // configured URL. Refuse wildcard binds and a preexisting service.
+      const listener = await processes.run({ command: "/usr/sbin/lsof",
+        args: ["-nP", "-iTCP:8080", "-sTCP:LISTEN", "-Fpcn"], cwd: root,
+        environment: environment(), timeoutMs: 15_000, strictUtf8: true });
+      assert.equal(listener.exitCode, 0, listener.stderr);
+      assert.equal(listener.signal, null);
+      const rows = listener.stdout.trim().split("\n");
+      const pids = rows.filter(row => row.startsWith("p"));
+      assert.equal(pids.length, 1);
+      const pid = pids[0]?.slice(1);
+      assert.ok(pid !== undefined && /^\d+$/u.test(pid));
+      assert.deepEqual(rows.filter(row => row.startsWith("n")), ["n127.0.0.1:8080"]);
+      const executable = await processes.run({ command: "/bin/ps", args: ["-p", pid, "-o", "comm="],
+        cwd: root, environment: environment(), timeoutMs: 5_000, strictUtf8: true });
+      assert.equal(executable.exitCode, 0);
+      assert.equal(executable.stdout.trim(), node);
+      await writeFile(join(output, "native-service-listener-" + String(startCount) + ".json"),
+        JSON.stringify({ pid, address: "127.0.0.1", port: 8080, executable: executable.stdout.trim() })+"\n");
+    }
   }
   async function stopServices() {
     const current = active;
