@@ -30,7 +30,7 @@ async function waitMarker(marker: string, file: string) {
     let xml: string;
     try { xml = await windowXml(); } catch { return false; }
     if (xml.includes("D19_CONNECTED_FAILED")) {
-      const reason = /D19_CONNECTED_FAILED ([A-Z_]+)(?=")/u.exec(xml)?.[1] ?? "UNCLASSIFIED";
+      const reason = /D19_CONNECTED_FAILED ([A-Z_]+(?:[1-5][0-9]{2})?)(?=")/u.exec(xml)?.[1] ?? "UNCLASSIFIED";
       // Do not retain the raw UI tree, which can contain the secure input.
       assert.ok(output !== undefined);
       await mkdir(output, { recursive: true });
@@ -103,6 +103,22 @@ await test("installed Android PowerSync preserves offline original through actua
     }
   });
   await pool.query("INSERT INTO notes(id,owner_id,title,revision) VALUES ($1,'fixture-owner','before',1),($2,'fixture-other','foreign',1)", [noteId, otherId]);
+  // Establish the real host-side credential endpoint before entering the APK.
+  // Retain status codes only, never bearer values or response bodies.
+  const hostCredentialStatuses: number[] = [];
+  for (const session of [owner.session, owner.otherSession]) {
+    const response = await fetch(owner.api + "/credentials", {
+      headers: { Authorization: "Bearer " + session }, cache: "no-store",
+    });
+    hostCredentialStatuses.push(response.status);
+    await response.body?.cancel();
+  }
+  await mkdir(output, { recursive: true });
+  await writeFile(join(output, "host-credential-status.json"), JSON.stringify({
+    sourceRevision: process.env.SYNC_QUALIFICATION_SOURCE_SHA ?? null,
+    statuses: hostCredentialStatuses,
+  }, null, 2) + "\n");
+  assert.deepEqual(hostCredentialStatuses, [200, 200], "host credential preflight");
   await connectTransport();
   await launch();
   await waitMarker("D19_WAIT_INITIAL_SESSION", "initial");

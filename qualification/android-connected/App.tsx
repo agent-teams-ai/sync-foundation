@@ -38,7 +38,7 @@ async function until(predicate: () => Promise<boolean>, message: string) {
 async function credentials(account: "owner" | "other", session: string) {
   const response = await fetch(api + "/credentials", { headers: { Authorization: "Bearer " + session }, cache: "no-store" });
   if (response.status === 401 || response.status === 403) { throw new Error("ACCESS_REFUSED"); }
-  must(response.ok, "credential HTTP response");
+  must(response.ok, "CREDENTIAL_HTTP_" + response.status);
   const value = await response.json();
   let lease: CachedLease;
   try { lease = parseLease(value, account, target); } catch { throw new Error("SCOPE_REFUSED"); }
@@ -202,7 +202,6 @@ export default function App() {
       "two disposable sessions required": "SESSION_INPUT",
       "ACCESS_REFUSED": "ACCESS_REFUSED",
       "SCOPE_REFUSED": "SCOPE_REFUSED",
-      "credential HTTP response": "CREDENTIAL_HTTP",
       "exact native endpoint and admitted lease": "CREDENTIAL_LEASE",
       "Network request failed": "NETWORK_REQUEST",
       "actual owner projection unavailable": "OWNER_PROJECTION",
@@ -211,7 +210,8 @@ export default function App() {
       "owner saw other actor data": "OWNER_PROJECTION_LEAK",
       "other actor acquired FIFO": "FOREIGN_FIFO",
     };
-    const code = Object.hasOwn(codes, message) ? codes[message] : "UNCLASSIFIED";
+    const code = /^CREDENTIAL_HTTP_[1-5][0-9]{2}$/u.test(message)
+      ? message : Object.hasOwn(codes, message) ? codes[message] : "UNCLASSIFIED";
     setStatus("D19_CONNECTED_FAILED " + code);
   };
   useEffect(() => {
