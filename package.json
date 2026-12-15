@@ -3,11 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.20.0",
-  "engines": {
-    "node": "26.12.1",
-    "pnpm": "11.20.0"
-  },
   "scripts": {
     "build": "stack-toolchain compile --project packages/sync-contracts/tsconfig.build.json && stack-toolchain compile --project packages/sync-foundation/tsconfig.build.json && node tools/embed-contract-types.ts",
     "typecheck": "stack-toolchain compile --project tsconfig.quality.json",
@@ -23,8 +18,8 @@
     "quality:coverage:scope": "agent-teams-foundation quality check --consumer . --scope-only",
     "quality:coverage": "agent-teams-foundation quality check --consumer .",
     "lint:typed": "stack-toolchain lint",
-    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
-    "check:fast": "pnpm check:static",
+    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm format:check && pnpm quality:coverage && pnpm foundation:check",
+    "check:fast": "pnpm build && pnpm check:static",
     "test:browser": "pnpm --filter @agent-teams/sync-powersync-qualification test:browser",
     "test:packed:services": "node tools/check-packed.ts --services",
     "test:release": "node tools/check-release.ts",
@@ -33,18 +28,28 @@
     "test:release-workflow": "python3 tests/release-workflow.test.py",
     "test:process": "node --test tools/process.test.ts",
     "example:prepare": "pnpm build && node tools/prepare-notes-example.ts",
-    "test:example": "node tools/check-notes-example.ts"
+    "test:example": "node tools/check-notes-example.ts",
+    "check:changed": "agent-teams-foundation agent-workflow changed --consumer .",
+    "format:check": "stack-toolchain format:check"
   },
   "devDependencies": {
-    "@agent-teams/engineering-foundation": "4.0.3",
-    "@agent-teams/feature-module-standard": "0.4.4",
-    "@agent-teams/release-checks": "0.1.0",
-    "@changesets/cli": "3.1.0",
-    "@get-modular/conformance": "0.5.3",
+    "@agent-teams/docs-protocol": "0.7.3",
+    "@agent-teams/docs-protocol-agent-teams": "0.11.2",
+    "@agent-teams/engineering-foundation": "4.3.3",
+    "@agent-teams/feature-module-standard": "0.4.16",
+    "@agent-teams/release-checks": "catalog:",
+    "@changesets/cli": "catalog:",
+    "@get-modular/conformance": "catalog:",
     "@types/node": "26.6.11",
-    "eslint": "10.3.0",
-    "stack-toolchain": "0.4.0",
-    "yaml": "2.9.0",
-    "node-or-bun": "0.3.0"
-  }
+    "eslint": "catalog:",
+    "node-or-bun": "0.3.0",
+    "stack-toolchain": "0.6.0",
+    "typescript": "7.0.2",
+    "yaml": "catalog:"
+  },
+  "engines": {
+    "node": "26.12.1",
+    "pnpm": "11.28.10"
+  },
+  "packageManager": "pnpm@11.28.10"
 }

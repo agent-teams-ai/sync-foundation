@@ -1,0 +1,8 @@
+# Immutable release-qualification evidence from 2026-11-29.
+# Format active source/configuration normally; these exact historical bytes
+# are retained as evidence, not authoring inputs.
+/docs/release/preflight-20261129/dependency-licenses.json
+/docs/release/preflight-20261129/package-manifest.proposed.json
+/docs/release/preflight-20261129/release-checks-execution.json
+/docs/release/preflight-20261129/shipped-files.json
+/docs/release/preflight-20261129/sources.json

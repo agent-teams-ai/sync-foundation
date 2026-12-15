@@ -7,7 +7,5 @@
     "rootDir": "src",
     "noEmitOnError": true
   },
-  "include": [
-    "src/**/*.ts"
-  ]
+  "include": ["src/**/*.ts"]
 }

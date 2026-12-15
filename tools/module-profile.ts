@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { parse } from "yaml";
 import { STANDARD } from "@agent-teams/feature-module-standard";
 import type { LayerRole, SurfaceMap } from "@agent-teams/feature-module-standard/node";
 
@@ -75,7 +76,7 @@ function module(value: unknown) {
  */
 export function checkCmsCommands(value: unknown, checks: readonly string[]): void {
   const scripts = record(value);
-  const required = ["architecture:check", "test:packed", "test:packed:services", "check"];
+  const required = ["architecture:check", "test:packed", "test:packed:services", "format:check", "check"];
   for (const command of required) {
     assert.ok(checks.includes("pnpm " + command), "missing CMS command: " + command);
   }
@@ -84,12 +85,28 @@ export function checkCmsCommands(value: unknown, checks: readonly string[]): voi
     "test:packed": "node tools/check-packed.ts",
     "test:packed:services": "node tools/check-packed.ts --services",
     "sdk:check": "pnpm check",
-    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
+    "check:changed": "agent-teams-foundation agent-workflow changed --consumer .",
+    "check:fast": "pnpm build && pnpm check:static",
+    "format:check": "stack-toolchain format:check",
+    "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm format:check && pnpm quality:coverage && pnpm foundation:check",
     "check": "pnpm build && pnpm check:static && pnpm test:process && pnpm test && pnpm test:packed:services && pnpm test:example && pnpm test:release && pnpm test:release-workflow",
   };
   for (const [name, route] of Object.entries(routes)) {
     assert.equal(scripts[name], route, "unexpected CMS command body: " + name);
   }
+}
+
+/** Check the template's canonical ADR metadata and retain the scoped body decision. */
+export function checkCmsDecision(decision: string): void {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n\r?\n/u.exec(decision);
+  assert.ok(match?.[1] !== undefined, "missing CMS ADR frontmatter");
+  const metadata = record(parse(match[1]) as unknown);
+  assert.equal(metadata.id, "ADR-0004");
+  assert.equal(metadata.type, "adr");
+  assert.equal(metadata.status, "accepted");
+  const body = decision.slice(match[0].length);
+  assert.ok(body.startsWith("# ADR-0004:") && body.includes("Status: accepted direction;"),
+    "missing scoped CMS acceptance");
 }
 
 async function checkCmsProfile(profile: Record<string, unknown>) {
@@ -105,7 +122,7 @@ async function checkCmsProfile(profile: Record<string, unknown>) {
   assert.equal(cms.acceptingDecision, "ADR-0004");
   assert.ok(texts(profile.decisionRecords).includes(text(cms.decisionPath)));
   const decision = await readFile(text(cms.decisionPath), "utf8");
-  assert.ok(decision.startsWith("# ADR-0004:") && decision.includes("Status: accepted direction;"));
+  checkCmsDecision(decision);
   assert.equal(cms.gate, "pnpm architecture:check");
   const manifest = record(JSON.parse(await readFile("package.json", "utf8")));
   checkCmsCommands(manifest.scripts, texts(cms.checks));

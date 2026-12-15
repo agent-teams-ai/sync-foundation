@@ -15,14 +15,9 @@
     "docs/decisions/0003-local-authority-and-sdk-engineering.md",
     "docs/decisions/0004-independent-sync-contracts-and-live-composition.md"
   ],
-  "productionRoots": [
-    "packages"
-  ],
+  "productionRoots": ["packages"],
   "applicationRoots": [],
-  "excludedRoots": [
-    "fixtures",
-    "tools"
-  ],
+  "excludedRoots": ["fixtures", "tools"],
   "extensions": [],
   "deviations": [],
   "topology": {
@@ -61,12 +56,14 @@
       "surfaces": {
         "public": [
           "packages/sync-contracts/src/features/command-upload/contracts/upload.ts",
-          "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts"
+          "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts",
+          "packages/sync-contracts/src/features/powersync-connector/contracts/route.ts"
         ]
       },
       "moduleAssembly": [
         "packages/sync-contracts/src/index.ts",
-        "packages/sync-contracts/src/get-modular.ts"
+        "packages/sync-contracts/src/get-modular.ts",
+        "packages/sync-contracts/src/powersync.ts"
       ],
       "generatedRoots": []
     },
@@ -75,9 +72,7 @@
       "role": "platform",
       "root": "packages/sync-foundation",
       "sourceRoot": "packages/sync-foundation/src",
-      "testRoots": [
-        "packages/sync-foundation/tests"
-      ],
+      "testRoots": ["packages/sync-foundation/tests"],
       "testFeaturesRoot": "packages/sync-foundation/tests/features",
       "features": [
         {
@@ -117,7 +112,10 @@
         "packages/sync-foundation/src/contracts.ts",
         "packages/sync-foundation/src/get-modular-contracts.ts",
         "packages/sync-foundation/src/live.ts",
-        "packages/sync-foundation/src/composition/live-upload.ts"
+        "packages/sync-foundation/src/composition/live-upload.ts",
+        "packages/sync-foundation/src/composition/upload-host.declaration.ts",
+        "packages/sync-foundation/src/composition/upload-host.inputs.ts",
+        "packages/sync-foundation/src/composition/upload.root.ts"
       ],
       "generatedRoots": []
     }
@@ -126,6 +124,7 @@
     "pnpm architecture:check",
     "pnpm quality:coverage:scope",
     "pnpm quality:coverage",
+    "pnpm format:check",
     "pnpm check"
   ],
   "consumerModuleStandard": {
@@ -143,12 +142,17 @@
       "packages/sync-contracts/src/features/powersync-connector/contracts/capabilities.ts",
       "packages/sync-contracts/src/get-modular.ts",
       "packages/sync-foundation/src/features/command-upload/composition/command-upload.contracts.ts",
-      "packages/sync-foundation/src/get-modular-contracts.ts"
+      "packages/sync-foundation/src/get-modular-contracts.ts",
+      "packages/sync-contracts/src/features/powersync-connector/contracts/route.ts",
+      "packages/sync-contracts/src/powersync.ts"
     ],
     "staticComposition": [
       "packages/sync-foundation/src/features/command-upload/composition/command-upload.declaration.ts",
       "packages/sync-foundation/src/features/command-upload/composition/command-upload.module.ts",
-      "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts"
+      "packages/sync-foundation/src/features/command-upload/composition/command-upload.group.ts",
+      "packages/sync-foundation/src/composition/upload-host.declaration.ts",
+      "packages/sync-foundation/src/composition/upload-host.inputs.ts",
+      "packages/sync-foundation/src/composition/upload.root.ts"
     ],
     "liveComposition": [
       "packages/sync-foundation/src/composition/live-upload.ts",
@@ -165,6 +169,7 @@
       "pnpm architecture:check",
       "pnpm test:packed",
       "pnpm test:packed:services",
+      "pnpm format:check",
       "pnpm check"
     ]
   }

@@ -20,7 +20,16 @@ assert "github.event_name == 'workflow_dispatch'" in gate["condition"]
 assert "inputs.publish == true" in gate["condition"]
 assert gate["input"]["type"] == "boolean" and gate["input"]["default"] is False
 assert gate["version"]["type"] == "string" and gate["version"]["default"] == ""
-assert set(gate["needs"]) == {"native-sync", "direct-local-no-wan"}
+assert set(gate["needs"]) == {
+    "native-sync",
+    "direct-local-no-wan",
+    "durable-authority",
+    "portable-desktop",
+    "identity-consumer",
+    "packaged-electron",
+    "packaged-electron-windows",
+    "packaged-electron-macos",
+}
 version = json.loads((repo / "packages/sync-foundation/package.json").read_text())["version"]
 
 subprocess.run(

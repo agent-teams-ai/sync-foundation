@@ -10,9 +10,9 @@ an assertion that every SDK in the organization has already migrated.
 
 ## Accepted toolchain and standard status
 
-The authored embedded profile uses the existing admitted Foundation **4.0.3**,
-Feature Module Standard **0.4.4**, Stack **0.4.0**, Node **26.12.1** and pnpm
-**11.20.0**. All package pins remain exact and registry-resolved. The generation
+The D19 authored embedded candidate uses Foundation **4.3.3**,
+Feature Module Standard **0.4.16**, Stack **0.6.0**, Node **26.12.1** and pnpm
+**11.28.10**. The earlier published qualification retains its own exact toolchain evidence. All package pins remain exact and registry-resolved. The generation
 observer added in Foundation 4.2.1 is unnecessary for this authored library.
 The optional graph upgrade in central PR #507 is closed without merge and is
 not needed here. Foundation #511 is merged; the maintained [organization
@@ -103,7 +103,7 @@ Save this `package.json`:
   "name": "sync-sdk-consumer",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@11.28.10",
   "dependencies": {
     "@agent-teams/sync-foundation": "file:./artifacts/sync-foundation.tgz"
   }

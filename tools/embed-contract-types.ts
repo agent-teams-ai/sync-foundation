@@ -26,6 +26,8 @@ async function copyDeclarations(directory: string, prefix = ""): Promise<void> {
 await copyDeclarations(source);
 await readFile(join(destination, "get-modular.js"));
 await readFile(join(destination, "get-modular.d.ts"));
+await readFile(join(destination, "powersync.js"));
+await readFile(join(destination, "powersync.d.ts"));
 const contractIndex = join(destination, "index.d.ts");
 await readFile(contractIndex);
 const contractModule = join(destination, "index.js");
@@ -42,6 +44,7 @@ async function rewriteDeclarations(directory: string, prefix = ""): Promise<void
       const specifier = relativeIndex.startsWith(".") ? relativeIndex : "./" + relativeIndex;
       const gmIndex = specifier.replace(/index\.js$/u, "get-modular.js");
       const updated = original.replaceAll('"@agent-teams/sync-contracts/get-modular"', '"' + gmIndex + '"')
+        .replaceAll('"@agent-teams/sync-contracts/powersync"', '"' + specifier.replace(/index\.js$/u, "powersync.js") + '"')
         .replaceAll('"@agent-teams/sync-contracts"', '"' + specifier + '"');
       assert.ok(!updated.includes("@agent-teams/sync-contracts"),
         "published declarations must not reference the private workspace package");

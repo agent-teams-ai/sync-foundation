@@ -11,11 +11,12 @@ import type { CapabilitiesOf } from "@get-modular/assembly";
 import { compileComposition, required } from "@get-modular/core";
 import type { PowerSyncBackendConnector } from "@powersync/common";
 import {
-  PowerSyncConnectorContract,
+  PowerSyncConnectorContract, PowerSyncHostContract, prepareSyncUpload, routedPowerSyncEntry,
   UnsupportedCommandTransactionError as GroupUnsupportedCommandTransactionError,
 } from "@agent-teams/sync-foundation/get-modular";
-import type { SyncCapabilities } from "@agent-teams/sync-foundation/get-modular";
-import { createPowerSyncUploader, UnsupportedCommandTransactionError } from "@agent-teams/sync-foundation/powersync";
+import type { SyncCapabilities, SyncHostCapabilities } from "@agent-teams/sync-foundation/get-modular";
+import { createPowerSyncCommandRoute, createPowerSyncUploader, UnsupportedCommandTransactionError } from "@agent-teams/sync-foundation/powersync";
+import type { RoutedPowerSyncConnectorOptions } from "@agent-teams/sync-foundation/powersync";
 import { createTemplateAuthoring } from "./templates-client.ts";
 import { createTemplateOwner, initializeTemplateOwner } from "./templates-owner.ts";
 import { createTemplateSyncGroup, templateSchema, templateUploadOptions } from "./templates-sync.ts";
@@ -103,6 +104,130 @@ await test("independent template host composes the SDK with real GM and a SQLite
     await database.close();
     authority.close();
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+await test("one declared-input GM preparation isolates two native owner and FIFO runs", async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-input-runs-"));
+  const ownerA = new DatabaseSync(join(root, "owner-a.sqlite"));
+  const ownerB = new DatabaseSync(join(root, "owner-b.sqlite"));
+  initializeTemplateOwner(ownerA);
+  initializeTemplateOwner(ownerB);
+  const dbA = await openClient(join(root, "client-a.sqlite"));
+  const dbB = await openClient(join(root, "client-b.sqlite"));
+  const authorA = createTemplateAuthoring(dbA, randomUUID);
+  const authorB = createTemplateAuthoring(dbB, randomUUID);
+  const credentials: string[] = [];
+  const submissions: string[] = [];
+  let closedA = false;
+  function options(owner: DatabaseSync, name: string) {
+    const submit = createTemplateOwner(owner);
+    return {
+      routes: [createPowerSyncCommandRoute(templateUploadOptions((command) => {
+        submissions.push(name);
+        return submit(command);
+      }))],
+      fetchCredentials: () => {
+        credentials.push(name);
+        return Promise.resolve(null);
+      },
+    };
+  }
+  try {
+    const missing = await assemblyFor<SyncHostCapabilities>().prepare({
+      profileId: "fixture/missing-upload-host", modules: [routedPowerSyncEntry],
+      roots: { connector: routedPowerSyncEntry },
+    });
+    assert.equal(missing.status, "failed");
+    assert.equal(missing.error.code, "assembly.prepare.unresolved-binding");
+    const wrongContract = defineContract<RoutedPowerSyncConnectorOptions>()({
+      id: PowerSyncHostContract.id, revision: 2,
+    });
+    const wrongHost = declareModule({
+      moduleId: "fixture/wrong-upload-host", implementationId: "fixture/wrong-upload-host/input",
+      owner: { authority: "sync-qualification", path: ["wrong-upload-host"] },
+      provides: [wrongContract.provide()], slots: [],
+    });
+    const declarations = [routedPowerSyncEntry.declaration, wrongHost];
+    const incompatible = await compileComposition({
+      declarations,
+      profile: {
+        kind: "get-modular.composition-profile", schemaVersion: 1, profileId: "fixture/wrong-input-revision",
+        roots: [routedPowerSyncEntry.declaration.moduleId],
+        selections: declarations.map(({ moduleId, implementationId }) => ({ moduleId, implementationId })),
+        bindings: [{ consumerImplementationId: routedPowerSyncEntry.declaration.implementationId,
+          slotId: "host", providerImplementationIds: [wrongHost.implementationId] }],
+      },
+    });
+    assert.equal(incompatible.ok, false);
+    assert.deepEqual(incompatible.diagnostics.map(({ code }) => code), ["binding.compatibility-mismatch"]);
+
+    const prepared = await prepareSyncUpload(assemblyFor<SyncHostCapabilities>());
+    assert.equal(prepared.status, "prepared");
+    const portsA = options(ownerA, "A");
+    const portsB = options(ownerB, "B");
+    const inputsA = { host: { [PowerSyncHostContract.id]: portsA } };
+    const inputsB = { host: { [PowerSyncHostContract.id]: portsB } };
+    const extraInput = { ...inputsA, unexpected: {} };
+    const extra = await prepared.prepared.run({ inputs: extraInput });
+    assert.equal(extra.status, "failed");
+    assert.equal(extra.phase, "inputs");
+    assert.equal(extra.code, "assembly.run.invalid-inputs");
+    assert.deepEqual(extra.created, []);
+    const extraCapability = { host: { ...inputsA.host, unexpected: true } };
+    const extraPort = await prepared.prepared.run({ inputs: extraCapability });
+    assert.equal(extraPort.status, "failed");
+    assert.equal(extraPort.code, "assembly.run.invalid-inputs");
+    assert.deepEqual(extraPort.created, []);
+    const empty = await prepared.prepared.run({
+      inputs: { host: { [PowerSyncHostContract.id]: { ...portsA, routes: [] } } },
+    });
+    assert.equal(empty.status, "failed");
+    assert.equal(submissions.length, 0);
+    assert.equal(credentials.length, 0);
+
+    const [a, b] = await Promise.all([
+      prepared.prepared.run({ inputs: inputsA }),
+      prepared.prepared.run({ inputs: inputsB }),
+    ]);
+    assert.equal(a.status, "succeeded");
+    assert.equal(b.status, "succeeded");
+    assert.notEqual(a.roots.connector, b.roots.connector);
+    portsA.fetchCredentials = () => { throw new Error("mutable option must not retarget a prepared run"); };
+    assert.equal(await a.roots.connector.fetchCredentials(), null);
+    assert.equal(await b.roots.connector.fetchCredentials(), null);
+    assert.deepEqual(credentials, ["A", "B"]);
+    assert.equal((await authorA.saveName("only A", 0)).kind, "saved");
+    assert.equal((await authorB.saveName("only B", 0)).kind, "saved");
+    const originalA = await authorA.createFromDraft(1);
+    const originalB = await authorB.createFromDraft(1);
+    assert.equal(originalA.kind, "admitted");
+    assert.equal(originalB.kind, "admitted");
+    assert.notEqual(originalA.requestId, originalB.requestId);
+    await Promise.all([a.roots.connector.uploadData(dbA), b.roots.connector.uploadData(dbB)]);
+    assert.deepEqual(submissions.toSorted((left, right) => left.localeCompare(right)), ["A", "B"]);
+    assert.deepEqual(ownerA.prepare("SELECT label FROM templates").all().map(row => row.label), ["only A"]);
+    assert.deepEqual(ownerB.prepare("SELECT label FROM templates").all().map(row => row.label), ["only B"]);
+    assert.deepEqual(await authorA.readCreation(originalA.requestId), { kind: "known", state: "created" });
+    assert.deepEqual(await authorB.readCreation(originalB.requestId), { kind: "known", state: "created" });
+    assert.equal(await dbA.getNextCrudTransaction(), null);
+    assert.equal(await dbB.getNextCrudTransaction(), null);
+    await authorA.close();
+    await dbA.close();
+    ownerA.close();
+    closedA = true;
+    assert.equal(await b.roots.connector.fetchCredentials(), null);
+    assert.deepEqual(credentials, ["A", "B", "B"]);
+    assert.deepEqual(await authorB.readCreation(originalB.requestId), { kind: "known", state: "created" });
+  } finally {
+    try {
+      if (!closedA) {
+        try { await authorA.close(); await dbA.close(); } finally { ownerA.close(); }
+      }
+    } finally {
+      try { await authorB.close(); await dbB.close(); }
+      finally { ownerB.close(); await rm(root, { recursive: true, force: true }); }
+    }
   }
 });
 
