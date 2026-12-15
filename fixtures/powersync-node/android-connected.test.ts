@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createConnection, createServer } from "node:net";
+import type { Socket } from "node:net";
 import { test } from "node:test";
 import { Pool } from "pg";
 import { startAuthority } from "./authority.ts";
@@ -68,24 +70,69 @@ async function authenticate(session: string) {
 }
 async function pid() { return command(["shell", "pidof", packageId], [0, 1]); }
 async function launch() { await command(["shell", "am", "start", "-W", "-n", packageId + "/.MainActivity"]); }
+// adb reverse --remove removes the forwarding rule, but existing HTTP
+// connections may outlive that rule. This disposable loopback-only test link
+// owns its sockets so the offline phase also cuts previously opened streams.
+async function openTestLink(destinationPort: number) {
+  const sockets = new Set<Socket>();
+  const track = (socket: Socket) => {
+    sockets.add(socket);
+    socket.once("close", () => { sockets.delete(socket); });
+    return socket;
+  };
+  const server = createServer(client => {
+    track(client);
+    const upstream = track(createConnection({ host: "127.0.0.1", port: destinationPort }));
+    client.on("error", () => { upstream.destroy(); });
+    upstream.on("error", () => { client.destroy(); });
+    client.once("close", () => { upstream.destroy(); });
+    upstream.once("close", () => { client.destroy(); });
+    client.pipe(upstream).pipe(client);
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  assert.ok(address !== null && typeof address !== "string");
+  return {
+    port: address.port,
+    async close() {
+      const closed = new Promise<void>((resolve, reject) => {
+        server.close(error => { if (error === undefined) { resolve(); } else { reject(error); } });
+      });
+      for (const socket of sockets) { socket.destroy(); }
+      await closed;
+      assert.equal(server.listening, false);
+    },
+  };
+}
+
 await test("installed Android PowerSync preserves offline original through actual process restart and native retry", { timeout: 360_000 }, async t => {
   const key = process.env.PS_CLIENT_AUTH_KEY;
   assert.ok(key !== undefined && key.length > 0 && output !== undefined);
   assert.match(await command(["devices"]), /emulator-\d+\s+device/u);
   const pool = new Pool({ connectionString: "postgresql://fixture:fixture@127.0.0.1:55432/fixture" });
   const owner = await startAuthority(pool, "http://127.0.0.1:8080", Buffer.from(key, "base64url"), { targetId: target });
-  let forwarded = false;
+  const links: Awaited<ReturnType<typeof openTestLink>>[] = [];
+  const forwarded: string[] = [];
   async function connectTransport() {
-    assert.equal(forwarded, false);
-    await command(["reverse", "tcp:4174", "tcp:" + new URL(owner.api).port]);
-    await command(["reverse", "tcp:8080", "tcp:8080"]);
-    forwarded = true;
+    assert.equal(forwarded.length, 0);
+    assert.equal(links.length, 0);
+    for (const [devicePort, hostPort] of [[4174, Number(new URL(owner.api).port)], [8080, 8080]] as const) {
+      const link = await openTestLink(hostPort);
+      links.push(link);
+      const device = "tcp:" + String(devicePort);
+      await command(["reverse", device, "tcp:" + String(link.port)]);
+      forwarded.push(device);
+    }
   }
   async function disconnectTransport() {
-    if (!forwarded) { return; }
-    await command(["reverse", "--remove", "tcp:4174"]);
-    await command(["reverse", "--remove", "tcp:8080"]);
-    forwarded = false;
+    const closed = await Promise.allSettled(links.splice(0).map(link => link.close()));
+    const removed = await Promise.allSettled(forwarded.splice(0).map(device => command(["reverse", "--remove", device])));
+    for (const result of [...closed, ...removed]) {
+      if (result.status === "rejected") { throw result.reason; }
+    }
     const remaining = await command(["reverse", "--list"]);
     assert.ok(!remaining.includes("tcp:4174") && !remaining.includes("tcp:8080"));
   }

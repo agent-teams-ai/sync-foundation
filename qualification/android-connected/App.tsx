@@ -52,9 +52,10 @@ async function unreachable(url: string) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    let rejected = false;
-    try { await fetch(url, { signal: controller.signal }); } catch { rejected = true; }
-    must(rejected, "offline test transport remained reachable");
+    let response: Response;
+    try { response = await fetch(url, { signal: controller.signal, headers: { "Cache-Control": "no-store" } }); }
+    catch { return; }
+    throw new Error("OFFLINE_HTTP_" + response.status);
   } finally { clearTimeout(timer); }
 }
 async function open(account: "owner" | "other") {
@@ -166,7 +167,9 @@ class NativeJourney {
       return "D19_CONNECTED_QUEUED";
     } catch (error) {
       // Only the fixed fixture phase crosses the UI boundary, not arbitrary error details.
-      throw new Error("QUEUE_" + phase, { cause: error });
+      const detail = error instanceof Error && /^OFFLINE_HTTP_[1-5][0-9]{2}$/u.test(error.message)
+        ? "_" + error.message : "";
+      throw new Error("QUEUE_" + phase + detail, { cause: error });
     }
   }
   async reconnect(session: string) {
@@ -230,7 +233,7 @@ export default function App() {
       "owner saw other actor data": "OWNER_PROJECTION_LEAK",
       "other actor acquired FIFO": "FOREIGN_FIFO",
     };
-    const code = /^(?:CREDENTIAL_HTTP_[1-5][0-9]{2}|QUEUE_(?:API_OFFLINE|SERVICE_OFFLINE|SCOPE|INITIAL_DRAFT|ENQUEUE|NEWER_DRAFT|EXPORT_DRAFT|FIFO|WITNESS|RECEIPT_ABSENT|CLIENT_CLOSE|DATABASE_CLOSE))$/u.test(message)
+    const code = /^(?:CREDENTIAL_HTTP_[1-5][0-9]{2}|QUEUE_(?:API_OFFLINE(?:_OFFLINE_HTTP_[1-5][0-9]{2})?|SERVICE_OFFLINE(?:_OFFLINE_HTTP_[1-5][0-9]{2})?|SCOPE|INITIAL_DRAFT|ENQUEUE|NEWER_DRAFT|EXPORT_DRAFT|FIFO|WITNESS|RECEIPT_ABSENT|CLIENT_CLOSE|DATABASE_CLOSE))$/u.test(message)
       ? message : Object.hasOwn(codes, message) ? codes[message] : "UNCLASSIFIED";
     setStatus("D19_CONNECTED_FAILED " + code);
   };
