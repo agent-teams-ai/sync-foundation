@@ -29,7 +29,18 @@ async function waitMarker(marker: string, file: string) {
   await eventually(async () => {
     let xml: string;
     try { xml = await windowXml(); } catch { return false; }
-    if (xml.includes("D19_CONNECTED_FAILED")) { throw new Error("Native connected fixture reported failure"); }
+    if (xml.includes("D19_CONNECTED_FAILED")) {
+      const reason = /D19_CONNECTED_FAILED ([A-Z_]+)(?=")/u.exec(xml)?.[1] ?? "UNCLASSIFIED";
+      // Do not retain the raw UI tree, which can contain the secure input.
+      assert.ok(output !== undefined);
+      await mkdir(output, { recursive: true });
+      await writeFile(join(output, file + "-failure.json"), JSON.stringify({
+        sourceRevision: process.env.SYNC_QUALIFICATION_SOURCE_SHA ?? null,
+        expectedMarker: marker,
+        reason,
+      }, null, 2) + "\n");
+      throw new Error("Native connected fixture reported failure: " + marker + " / " + reason);
+    }
     if (!xml.includes(marker)) { return false; }
     witnessed = xml;
     return true;

@@ -194,7 +194,26 @@ export default function App() {
   const journey = useRef<NativeJourney | null>(null);
   const [status, setStatus] = useState("D19_CONNECTED_RUNNING");
   const [session, setSession] = useState("");
-  const fail = (error: unknown) => setStatus("D19_CONNECTED_FAILED " + String(error));
+  // Expose a bounded fixture diagnostic, never a session, token, HTTP body or
+  // arbitrary native error text, to the installed-app automation observer.
+  const fail = (error: unknown) => {
+    const message = error instanceof Error ? error.message : "";
+    const codes: Readonly<Record<string, string>> = {
+      "two disposable sessions required": "SESSION_INPUT",
+      "ACCESS_REFUSED": "ACCESS_REFUSED",
+      "SCOPE_REFUSED": "SCOPE_REFUSED",
+      "credential HTTP response": "CREDENTIAL_HTTP",
+      "exact native endpoint and admitted lease": "CREDENTIAL_LEASE",
+      "Network request failed": "NETWORK_REQUEST",
+      "actual owner projection unavailable": "OWNER_PROJECTION",
+      "actual other projection unavailable": "OTHER_PROJECTION",
+      "foreign actor saw owner data": "FOREIGN_PROJECTION",
+      "owner saw other actor data": "OWNER_PROJECTION_LEAK",
+      "other actor acquired FIFO": "FOREIGN_FIFO",
+    };
+    const code = Object.hasOwn(codes, message) ? codes[message] : "UNCLASSIFIED";
+    setStatus("D19_CONNECTED_FAILED " + code);
+  };
   useEffect(() => {
     void open("owner").then(async db => {
       const value = new NativeJourney(db);
