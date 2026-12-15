@@ -192,7 +192,7 @@ jobs:
           console.log(join(root,typeof pkg.bin==='string'?pkg.bin:pkg.bin.oxfmt));
           NODE
           )"
-          "$formatter" --write package.json docs.config.yaml architecture/foundation/docs-consumer-integration.json architecture/foundation/docs-protocol.yaml architecture/foundation/docs-protocol-qualification.json architecture/foundation/feature-modules.json
+          "$formatter" --write package.json docs.config.yaml .docs-protocol/metadata.schema.json architecture/foundation/docs-consumer-integration.json architecture/foundation/docs-protocol.yaml architecture/foundation/docs-protocol-qualification.json architecture/foundation/feature-modules.json
           node tools/quality-topology.ts --write
           "$formatter" --write architecture/foundation/quality-source-topology.json
           node tools/quality-topology.ts --check
