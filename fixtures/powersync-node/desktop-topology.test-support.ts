@@ -21,25 +21,11 @@ function environment() {
 type Outcome = { readonly kind: "exit"; readonly result: ProcessRunResult } |
   { readonly kind: "error"; readonly error: unknown };
 
-/** Test-only lifecycle of the exact separately qualified loopback service.
- * No changes to the ordinary Docker CLI, SDK, or production owner.
- */
-function nativeServices(directory: string, config: ReferenceAppConfig, root: string) {
-  const node = requiredPath("D19_SERVICE_NODE");
-  const bin = requiredPath("PGBIN");
-  const output = requiredPath("SYNC_QUALIFICATION_OUTPUT");
-  const windows = process.platform === "win32";
-  assert.ok(windows || process.platform === "darwin");
-  assert.equal(process.arch, windows ? "x64" : "arm64");
-  assert.equal(config.postgresPort, 55432);
-  assert.equal(config.powersyncPort, 8080);
-  const data = join(root, "desktop-pg");
-  const endpoint = "http://127.0.0.1:" + String(config.powersyncPort);
+function nativePostgres(root: string, bin: string, data: string, output: string, windows: boolean) {
   const pgEnv = { ...environment(), PGPASSWORD: "fixture" };
   // The Windows runner step owns pg_ctl itself. It uses PostgreSQL's
   // normal restricted-token launcher, without wrapping a daemonizing
   // command in an executor that expects all inherited pipes to close.
-  let pgActive = false;
   let sequence = 0;
   const control = join(root, "pg-control");
   async function windowsPgControl(action: "start" | "stop") {
@@ -57,9 +43,6 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
     }, "runner-owned native pg_ctl " + action);
     assert.equal(reply?.trim(), "ok", "Native PostgreSQL control did not succeed");
   }
-  let initialized = false;
-  let startCount = 0;
-  let active: { readonly cancel: AbortController; readonly completed: Promise<Outcome>; readonly observation: { outcome?: Outcome } } | undefined;
   async function command(name: string, args: readonly string[]) {
     const result = await processes.run({ command: join(bin, name + (windows ? ".exe" : "")), args, cwd: root,
       environment: pgEnv, timeoutMs: 60_000, strictUtf8: true });
@@ -68,7 +51,7 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
     return result.stdout;
   }
   let macPostmaster: { readonly cancel: AbortController; readonly completed: Promise<Outcome>; readonly observation: { outcome?: Outcome } } | undefined;
-  async function macPgControl(action: "start" | "stop") {
+  async function macPgControl(action: "start" | "stop", startCount: number) {
     assert.equal(process.platform, "darwin");
     if (action === "start") {
       assert.equal(macPostmaster, undefined);
@@ -112,7 +95,33 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
       macPostmaster = undefined;
     }
   }
-  const pgControl = windows ? windowsPgControl : macPgControl;
+  return {
+    command,
+    control(action: "start" | "stop", startCount: number) {
+      return windows ? windowsPgControl(action) : macPgControl(action, startCount);
+    },
+  };
+}
+
+/** Test-only lifecycle of the exact separately qualified loopback service.
+ * No changes to the ordinary Docker CLI, SDK, or production owner.
+ */
+function nativeServices(directory: string, config: ReferenceAppConfig, root: string) {
+  const node = requiredPath("D19_SERVICE_NODE");
+  const bin = requiredPath("PGBIN");
+  const output = requiredPath("SYNC_QUALIFICATION_OUTPUT");
+  const windows = process.platform === "win32";
+  assert.ok(windows || process.platform === "darwin");
+  assert.equal(process.arch, windows ? "x64" : "arm64");
+  assert.equal(config.postgresPort, 55432);
+  assert.equal(config.powersyncPort, 8080);
+  const data = join(root, "desktop-pg");
+  const endpoint = "http://127.0.0.1:" + String(config.powersyncPort);
+  const { command, control: pgControl } = nativePostgres(root, bin, data, output, windows);
+  let pgActive = false;
+  let initialized = false;
+  let startCount = 0;
+  let active: { readonly cancel: AbortController; readonly completed: Promise<Outcome>; readonly observation: { outcome?: Outcome } } | undefined;
   async function prepare() {
     assert.match(await command("postgres", ["--version"]), /17\.12/u);
     const password = join(root, "desktop-pg-password.txt");
@@ -128,7 +137,7 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
     assert.equal(pgActive, false);
     if (!initialized) { await prepare(); }
     await mkdir(output, { recursive: true });
-    await pgControl("start");
+    await pgControl("start", startCount);
     pgActive = true;
     const args = ["-h", "127.0.0.1", "-p", "55432", "-U", "fixture"];
     if (!initialized) {
@@ -215,7 +224,7 @@ function nativeServices(directory: string, config: ReferenceAppConfig, root: str
       }
     } finally {
       if (pgActive) {
-        await pgControl("stop");
+        await pgControl("stop", startCount);
         pgActive = false;
         await assert.rejects(stat(join(data, "postmaster.pid")), { code: "ENOENT" });
       }
