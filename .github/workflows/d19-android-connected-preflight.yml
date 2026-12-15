@@ -27,6 +27,7 @@ jobs:
           pnpm example:prepare "$RUNNER_TEMP/notes-source"
           jq -e --arg sha "$GITHUB_SHA" '.sourceRevision == $sha and .sourceDirty == false' "$RUNNER_TEMP/notes-source/example-manifest.json"
           cp "$RUNNER_TEMP/notes-source/example-manifest.json" "$RUNNER_TEMP/android-evidence/"
+          pnpm typecheck
       - name: Obtain maintained native upstream app at the compatible release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,7 +47,7 @@ jobs:
           cp "$RUNNER_TEMP/notes-source"/notes*.ts "$app/notes/"
           cp "$RUNNER_TEMP/notes-source/artifacts/sync-foundation.tgz" "$app/artifacts/"
           cp qualification/android-connected/App.tsx "$app/App.tsx"
-          cp "$RUNNER_TEMP/notes-source/browser-credentials.ts" "$app/notes/"
+          cp "$RUNNER_TEMP/notes-source/browser-credentials.ts" "$RUNNER_TEMP/notes-source/browser-contracts.ts" "$app/notes/"
           cd "$app"
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -73,6 +74,7 @@ jobs:
           for (const name of ['@powersync/diagnostics', '@rozenite/agent-bridge', '@rozenite/metro', '@rozenite/plugin-bridge']) {
             delete p.devDependencies[name];
           }
+          p.devDependencies.typescript = '7.0.2';
           p.packageManager = 'pnpm@11.28.10';
           writeFileSync('package.json', JSON.stringify(p,null,2)+'\n');
           writeFileSync('metro.config.js', "const { getDefaultConfig } = require('@react-native/metro-config');\nmodule.exports = getDefaultConfig(__dirname);\n");
@@ -93,6 +95,22 @@ jobs:
           pnpm install --frozen-lockfile
           cmp pnpm-lock.yaml "$RUNNER_TEMP/android-evidence/pnpm-lock.yaml"
           node -e 'const a=require("node:assert/strict");for(const [n,v] of [["@powersync/common","2.5.0"],["@powersync/react-native","2.4.1"],["@op-engineering/op-sqlite","18.1.1"],["react-native","0.87.0"]])a.equal(require("./node_modules/"+n+"/package.json").version,v)'
+      - name: Strictly typecheck the maintained native app and its actual imported closure
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile"
+          pnpm exec tsc --version | tee "$RUNNER_TEMP/android-evidence/typescript-version.txt"
+          grep -Fx 'Version 7.0.2' "$RUNNER_TEMP/android-evidence/typescript-version.txt"
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          writeFileSync('tsconfig.d19.json', JSON.stringify({
+            extends: './tsconfig.json',
+            compilerOptions: { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
+              skipLibCheck: false, noEmit: true, allowImportingTsExtensions: true },
+            include: ['App.tsx']
+          }, null, 2) + '\n');
+          NODE
+          pnpm exec tsc --project tsconfig.d19.json
       - name: Verify installed native fetch request URL and no-store policy
         run: |
           set -euo pipefail

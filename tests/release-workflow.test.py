@@ -27,6 +27,8 @@ assert set(gate["needs"]) == {
     "portable-desktop",
     "identity-consumer",
     "packaged-electron",
+    "packaged-electron-windows",
+    "packaged-electron-macos",
 }
 version = json.loads((repo / "packages/sync-foundation/package.json").read_text())["version"]
 

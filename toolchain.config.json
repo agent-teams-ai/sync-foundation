@@ -2,9 +2,7 @@
   "schemaVersion": 1,
   "profile": "typescript-node",
   "typecheck": {
-    "projects": [
-      "tsconfig.quality.json"
-    ]
+    "projects": ["tsconfig.quality.json"]
   },
   "lint": {
     "config": ".oxlintrc.type-aware.json",
@@ -17,13 +15,6 @@
     ]
   },
   "format": {
-    "paths": [
-      "*.json",
-      "*.yaml",
-      "packages",
-      "fixtures",
-      "tools",
-      "architecture"
-    ]
+    "paths": ["*.json", "*.yaml", "packages", "fixtures", "tools", "architecture"]
   }
 }

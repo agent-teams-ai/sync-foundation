@@ -8,7 +8,8 @@ import { _electron as electron } from "playwright";
 import type { ElectronApplication, Page } from "playwright";
 import { press } from "./browser-recovery.test-support.ts";
 import { readReferenceAppConfig } from "./reference-app.config.ts";
-import { normal, launch, ready, stop, ownerSnapshot, textIs, processes, record, digest } from "./standalone-browser.test-support.ts";
+import { normal, ownerSnapshot, textIs, processes, record, digest } from "./standalone-browser.test-support.ts";
+import { desktopTopology } from "./desktop-topology.test-support.ts";
 import { flowEvidence } from "./replication.test-support.ts";
 
 async function openDesktop(executablePath: string, url: string, profile: string, offline: boolean) {
@@ -25,20 +26,44 @@ async function openDesktop(executablePath: string, url: string, profile: string,
     const witness = await application.evaluate(({ app, BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0];
       if (window === undefined) { throw new Error("Missing packaged renderer"); }
+      const rendererPid = window.webContents.getOSProcessId();
+      const metrics = app.getAppMetrics().find(metric => metric.pid === rendererPid);
+      // Pinned Electron TEST introspection only: the runtime method is not
+      // part of its public WebContents declaration. Refuse missing or invalid
+      // observations; OS sandbox is independently witnessed by process metrics.
+      const contents = window.webContents;
+      const readPreferences: unknown = Reflect.get(contents, "getLastWebPreferences");
+      if (typeof readPreferences !== "function") { throw new Error("Missing pinned renderer preferences witness"); }
+      const preferences: unknown = Reflect.apply(readPreferences, contents, []);
+      if (typeof preferences !== "object" || preferences === null ||
+          !("sandbox" in preferences) || !("contextIsolation" in preferences) || !("nodeIntegration" in preferences)) {
+        throw new Error("Invalid pinned renderer preferences witness");
+      }
       return { packaged: app.isPackaged, appPath: app.getAppPath(), version: process.versions.electron,
-        rendererPid: window.webContents.getOSProcessId(), noSandbox: app.commandLine.hasSwitch("no-sandbox") };
+        platform: process.platform, arch: process.arch, rendererPid, noSandbox: app.commandLine.hasSwitch("no-sandbox"),
+        sandbox: preferences.sandbox === true, contextIsolation: preferences.contextIsolation === true,
+        nodeIntegration: preferences.nodeIntegration === true, osSandbox: metrics?.sandboxed, integrity: metrics?.integrityLevel };
     });
     assert.equal(witness.packaged, true, "Use the assembled native application, not Electron development launch");
     assert.equal(witness.version, "44.10.1");
-    assert.match(witness.appPath.replaceAll("\\", "/"), /\/resources\/app$/u);
+    assert.match(witness.appPath.replaceAll("\\", "/"), /\/resources\/app$/iu);
+    assert.deepEqual([witness.platform, witness.arch], [process.platform, process.arch]);
+    assert.equal(witness.sandbox, true);
+    assert.equal(witness.contextIsolation, true);
+    assert.equal(witness.nodeIntegration, false);
     assert.equal(witness.noSandbox, false);
     assert.ok(Number.isSafeInteger(witness.rendererPid) && witness.rendererPid > 1);
-    // Actual Linux renderer, not merely configured BrowserWindow preferences.
-    const nativeStatus = await readFile("/proc/" + String(witness.rendererPid) + "/status", "utf8");
-    assert.match(nativeStatus, /^NoNewPrivs:\s*1$/mu);
-    assert.match(nativeStatus, /^Seccomp:\s*2$/mu);
+    // Actual OS-level witness, not merely configured BrowserWindow preferences.
+    if (process.platform === "linux") {
+      const nativeStatus = await readFile("/proc/" + String(witness.rendererPid) + "/status", "utf8");
+      assert.match(nativeStatus, /^NoNewPrivs:\s*1$/mu);
+      assert.match(nativeStatus, /^Seccomp:\s*2$/mu);
+    } else {
+      assert.equal(witness.osSandbox, true);
+      if (process.platform === "win32") { assert.ok(witness.integrity === "low" || witness.integrity === "untrusted"); }
+    }
     assert.equal(await page.evaluate(() => "syncFixture" in globalThis || "require" in globalThis || "process" in globalThis), false);
-    return { application, page };
+    return { application, page, witness };
   } catch (failure) { await application.close(); throw failure; }
 }
 
@@ -85,26 +110,29 @@ await test("installed standalone Notes UI survives a packaged Electron cold offl
   const profile = join(root, "profile");
   await mkdir(profile);
   let desktop: ElectronApplication | undefined;
-  let backend: ReturnType<typeof launch> | undefined;
+  let topology: ReturnType<typeof desktopTopology> | undefined;
+  let backend: Awaited<ReturnType<ReturnType<typeof desktopTopology>["startOwner"]>> | undefined;
   let ownsServices = false;
   t.after(async () => {
     try { if (desktop !== undefined) { await desktop.close(); } }
     finally {
-      try { if (backend !== undefined) { await stop(directory, backend); } }
+      try { await backend?.close(); }
       finally {
-        try { if (ownsServices) { await normal(directory, "services:down"); } }
+        try { if (ownsServices) { await topology?.stopServices(); } }
         finally { await rm(root, { recursive: true, force: true }); }
       }
     }
   });
   const frozenLock = await readFile(join(directory, "pnpm-lock.yaml"));
-  await normal(directory, "init");
+  await normal(directory, "init", process.env.SYNC_NATIVE_SERVICE_ROOT === undefined ? [] :
+    ["--postgres-port", "55432", "--powersync-port", "8080"]);
   const config = await readReferenceAppConfig(directory);
   await normal(directory, "build");
+  topology = desktopTopology(directory, config);
   ownsServices = true;
-  await normal(directory, "services:up");
-  backend = launch(directory);
-  const running = await ready(directory, backend);
+  await topology.startServices();
+  backend = await topology.startOwner();
+  const running = backend;
   const first = await openDesktop(executable, running.url, profile, false);
   desktop = first.application;
   const pageErrors: string[] = [];
@@ -150,9 +178,9 @@ await test("installed standalone Notes UI survives a packaged Electron cold offl
 
   // A cold restart must not depend on a browser online-state flag or an
   // emulation API: the actual scoped HTTP owner and replication are down.
-  await stop(directory, backend, running.url);
+  await backend.close();
   backend = undefined;
-  await normal(directory, "services:down");
+  await topology.stopServices();
   await assert.rejects(fetch(new URL("/reference-build.json", running.url), { signal: AbortSignal.timeout(5_000) }));
   const otherOrigin = new URL(running.url);
   otherOrigin.port = otherOrigin.port === "9" ? "10" : "9";
@@ -168,9 +196,9 @@ await test("installed standalone Notes UI survives a packaged Electron cold offl
   assert.equal(await transportProbe(second.page, running.url), "unreachable");
   await textIs(second.page, "saved-draft", newer + " · draft 2");
   await textIs(second.page, "submission-status", "Pending or awaiting confirmation · original text: " + original);
-  await normal(directory, "services:up");
-  backend = launch(directory);
-  const resumed = await ready(directory, backend);
+  await topology.startServices();
+  backend = await topology.startOwner();
+  const resumed = backend;
   assert.equal(resumed.url, running.url);
   assert.equal(resumed.noteId, running.noteId);
   assert.notEqual(resumed.session, running.session);
@@ -212,6 +240,9 @@ await test("installed standalone Notes UI survives a packaged Electron cold offl
     ownerEffects: 1, ownerReceipts: 1, originalBytesStable: true, twoCleanNativeExits: true,
     actualOwnerAndReplicationStoppedDuringReopen: true, uncachedTransportProbed: true,
     concurrentProfileRefused: true, otherOriginRefused: true, originalReceiptBound: true, commandSha256: digest(command),
+    nativeServiceTopology: process.env.SYNC_NATIVE_SERVICE_ROOT !== undefined,
+    rendererSandboxWitness: second.witness, osSandboxInspected: true,
+    sdkArchiveSha256: digest(await readFile(join(directory, "artifacts/sync-foundation.tgz"))),
     productionDistribution: false,
   });
 });

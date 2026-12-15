@@ -41,10 +41,12 @@ async function credentials(account: "owner" | "other", session: string) {
   const response = await fetch(api + "/credentials", { headers: { Authorization: "Bearer " + session, "Cache-Control": "no-store" } });
   if (response.status === 401 || response.status === 403) { throw new Error("ACCESS_REFUSED"); }
   must(response.ok, "CREDENTIAL_HTTP_" + response.status);
-  const value = await response.json();
+  const value: unknown = await response.json();
   let lease: CachedLease;
   try { lease = parseLease(value, account, target); } catch { throw new Error("SCOPE_REFUSED"); }
-  must(lease.expiresAt > Date.now() && value.endpoint === endpoint && typeof value.token === "string" && value.token.length > 0,
+  must(lease.expiresAt > Date.now() && typeof value === "object" && value !== null &&
+    "endpoint" in value && value.endpoint === endpoint && "token" in value &&
+    typeof value.token === "string" && value.token.length > 0,
     "exact native endpoint and admitted lease");
   return { lease, credentials: { endpoint, token: value.token } };
 }
