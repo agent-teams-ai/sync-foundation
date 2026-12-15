@@ -36,7 +36,9 @@ async function until(predicate: () => Promise<boolean>, message: string) {
   throw new Error(message);
 }
 async function credentials(account: "owner" | "other", session: string) {
-  const response = await fetch(api + "/credentials", { headers: { Authorization: "Bearer " + session }, cache: "no-store" });
+  // React Native uses whatwg-fetch, whose cache option appends a query
+  // parameter to GET URLs. Keep the exact owner route and no-store HTTP policy.
+  const response = await fetch(api + "/credentials", { headers: { Authorization: "Bearer " + session, "Cache-Control": "no-store" } });
   if (response.status === 401 || response.status === 403) { throw new Error("ACCESS_REFUSED"); }
   must(response.ok, "CREDENTIAL_HTTP_" + response.status);
   const value = await response.json();

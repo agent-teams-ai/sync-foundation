@@ -93,6 +93,29 @@ jobs:
           pnpm install --frozen-lockfile
           cmp pnpm-lock.yaml "$RUNNER_TEMP/android-evidence/pnpm-lock.yaml"
           node -e 'const a=require("node:assert/strict");for(const [n,v] of [["@powersync/common","2.5.0"],["@powersync/react-native","2.4.1"],["@op-engineering/op-sqlite","18.1.1"],["react-native","0.87.0"]])a.equal(require("./node_modules/"+n+"/package.json").version,v)'
+      - name: Verify installed native fetch request URL and no-store policy
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createRequire } from 'node:module';
+          import { writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const rootRequire = createRequire(join(process.cwd(), 'package.json'));
+          const nativeRequire = createRequire(rootRequire.resolve('react-native/package.json'));
+          const { Request } = nativeRequire('whatwg-fetch');
+          assert.equal(nativeRequire('whatwg-fetch/package.json').version, '3.6.20');
+          const url = 'http://127.0.0.1:4174/credentials';
+          const before = new Request(url, { cache: 'no-store' });
+          const after = new Request(url, { headers: { 'Cache-Control': 'no-store' } });
+          assert.match(before.url, /^http:\/\/127\.0\.0\.1:4174\/credentials\?_=[0-9]+$/u);
+          assert.equal(after.url, url);
+          assert.equal(after.headers.get('Cache-Control'), 'no-store');
+          writeFileSync(join(process.env.RUNNER_TEMP, 'android-evidence', 'fetch-route.json'), JSON.stringify({
+            version: '3.6.20', previousCacheOptionChangesRoute: true, requestHeaderPreservesRoute: true
+          }, null, 2) + '\n');
+          NODE
       - name: Diagnose exact official Gradle plugin resolution before installing the SDK
         run: |
           set -euo pipefail
