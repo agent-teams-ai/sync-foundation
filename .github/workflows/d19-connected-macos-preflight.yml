@@ -68,8 +68,8 @@ jobs:
           mkdir -p "$out"
           brew info --json=v2 postgresql@17 > "$out/postgres-formula.json"
           jq -e '.formulae[0].versions.stable == "17.12" and .formulae[0].bottle.stable.files.arm64_sequoia.sha256 == "f17b6e907936d9e02b6b860e876feb66c5da3cc89906c1b80e52d5b849d56138"' "$out/postgres-formula.json"
-          brew fetch --force --bottle postgresql@17
-          bottle="$(brew --cache --force-bottle postgresql@17)"
+          brew fetch --force --bottle-tag=arm64_sequoia postgresql@17
+          bottle="$(brew --cache --bottle-tag=arm64_sequoia postgresql@17)"
           printf '%s  %s\n' f17b6e907936d9e02b6b860e876feb66c5da3cc89906c1b80e52d5b849d56138 "$bottle" | shasum -a 256 -c
           brew install --force-bottle postgresql@17
           bin="$(brew --prefix postgresql@17)/bin"
