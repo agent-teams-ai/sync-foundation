@@ -97,7 +97,7 @@ function nativePostgres(root: string, bin: string, data: string, output: string,
   }
   return {
     command,
-    control(action: "start" | "stop", startCount: number) {
+    control: (action: "start" | "stop", startCount: number) => {
       return windows ? windowsPgControl(action) : macPgControl(action, startCount);
     },
   };
