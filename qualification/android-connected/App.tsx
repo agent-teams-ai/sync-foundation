@@ -133,23 +133,41 @@ class NativeJourney {
     return "D19_CONNECTED_PROJECTED";
   }
   async queueOffline() {
-    await unreachable(api + "/credentials");
-    await unreachable(endpoint + "/probes/liveness");
-    must(this.lease !== null && this.access.current().kind === "allowed", "local scope unavailable");
-    const initial = await this.client.saveDraft({ noteId: original.noteId, title: original.title, expectedDraftRevision: 0 });
-    must(initial.kind === "saved" && initial.revision === 1, "original draft admission");
-    await enqueue(this.db, original);
-    const next = await this.client.saveDraft({ noteId: original.noteId, title: newer, expectedDraftRevision: 1 });
-    must(next.kind === "saved" && next.revision === 2, "newer draft was not retained");
-    const saved = await this.client.exportDraft(original.noteId);
-    must(saved.kind === "exported", "newer draft export");
-    const bytes = await fifo(this.db);
-    await this.db.execute("INSERT INTO d19_witness(id,actor,target,expires_at,fifo,draft) VALUES('scope',?,?,?,?,?)",
-      [this.lease.actor, target, this.lease.expiresAt, bytes, saved.text]);
-    must((await this.db.getAll("SELECT id FROM receipts")).length === 0, "offline queue fabricated receipt");
-    await this.client.close();
-    await this.db.close();
-    return "D19_CONNECTED_QUEUED";
+    let phase = "API_OFFLINE";
+    try {
+      phase = "API_OFFLINE";
+      await unreachable(api + "/credentials");
+      phase = "SERVICE_OFFLINE";
+      await unreachable(endpoint + "/probes/liveness");
+      phase = "SCOPE";
+      must(this.lease !== null && this.access.current().kind === "allowed", "local scope unavailable");
+      phase = "INITIAL_DRAFT";
+      const initial = await this.client.saveDraft({ noteId: original.noteId, title: original.title, expectedDraftRevision: 0 });
+      must(initial.kind === "saved" && initial.revision === 1, "original draft admission");
+      phase = "ENQUEUE";
+      await enqueue(this.db, original);
+      phase = "NEWER_DRAFT";
+      const next = await this.client.saveDraft({ noteId: original.noteId, title: newer, expectedDraftRevision: 1 });
+      must(next.kind === "saved" && next.revision === 2, "newer draft was not retained");
+      phase = "EXPORT_DRAFT";
+      const saved = await this.client.exportDraft(original.noteId);
+      must(saved.kind === "exported", "newer draft export");
+      phase = "FIFO";
+      const bytes = await fifo(this.db);
+      phase = "WITNESS";
+      await this.db.execute("INSERT INTO d19_witness(id,actor,target,expires_at,fifo,draft) VALUES('scope',?,?,?,?,?)",
+        [this.lease.actor, target, this.lease.expiresAt, bytes, saved.text]);
+      phase = "RECEIPT_ABSENT";
+      must((await this.db.getAll("SELECT id FROM receipts")).length === 0, "offline queue fabricated receipt");
+      phase = "CLIENT_CLOSE";
+      await this.client.close();
+      phase = "DATABASE_CLOSE";
+      await this.db.close();
+      return "D19_CONNECTED_QUEUED";
+    } catch (error) {
+      // Only the fixed fixture phase crosses the UI boundary, not arbitrary error details.
+      throw new Error("QUEUE_" + phase, { cause: error });
+    }
   }
   async reconnect(session: string) {
     const witness = this.witness;
@@ -212,7 +230,7 @@ export default function App() {
       "owner saw other actor data": "OWNER_PROJECTION_LEAK",
       "other actor acquired FIFO": "FOREIGN_FIFO",
     };
-    const code = /^CREDENTIAL_HTTP_[1-5][0-9]{2}$/u.test(message)
+    const code = /^(?:CREDENTIAL_HTTP_[1-5][0-9]{2}|QUEUE_(?:API_OFFLINE|SERVICE_OFFLINE|SCOPE|INITIAL_DRAFT|ENQUEUE|NEWER_DRAFT|EXPORT_DRAFT|FIFO|WITNESS|RECEIPT_ABSENT|CLIENT_CLOSE|DATABASE_CLOSE))$/u.test(message)
       ? message : Object.hasOwn(codes, message) ? codes[message] : "UNCLASSIFIED";
     setStatus("D19_CONNECTED_FAILED " + code);
   };
