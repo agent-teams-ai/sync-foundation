@@ -44,6 +44,7 @@ export function createSyncPreparation(
       throw new Error("Sync generation composition refused", { cause: plan });
     }
     const built = await plan.prepared.run({
+      signal: resources.signal,
       scope: resources,
       inputs: { host: { [PowerSyncHostContract.id]: generation.host } },
     });
