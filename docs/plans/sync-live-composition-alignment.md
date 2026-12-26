@@ -86,3 +86,32 @@ this adapter needs no second lifecycle-kernel owner.
 Sync PR #30 changes the unpublished loader to return a selected entry and Host
 ports. Its pending integration must carry this run signal into that same shared
 root; this main-based correction does not replace or silently merge that work.
+
+## Native namespace metadata correction — 26 December 2026
+
+The real public Conformance 0.5.3 `checkNamespaces` refused the prior metadata
+with `conformance.namespaces.violation` / `owner-authority`. The module and
+implementation IDs remain in `sync-foundation/`; the owner label changes from
+`agent-teams-sync-foundation` to `sync-foundation`, matching their first segment.
+This navigation label grants no business or cleanup authority. Main has one
+unique declaration; the PR #30 variant additionally includes its routed entry
+and borrowed Host input, for three declarations. All published IDs and capability
+revisions remain unchanged. The old published 0.3.0 archive is not rewritten.
+
+The SDK build now checks actual compiled public entries with the native
+Conformance API, pins their exact ID inventory and rejects the former owner
+label for each declaration. Both fast and full routes run this fresh build;
+the CMS command guard rejects removing or replacing that build gate. The new
+Conformance edge is fixture-only and reuses the already locked 0.5.3 package.
+CMS test/check mapping and the source-bound topology follow the changed profile.
+The main and PR #30 variants retain separate tested source and archive identities;
+applying a metadata correction requires rebuilding and admitting its new bytes,
+not reusing an older artifact on the strength of unchanged IDs.
+
+Actual Core compilation preserves the plan digest across this owner-label fix:
+the fixed-entry test profile remains
+`gm-plan:v1:sha-256:500bdc89fc4c8afb9ff5bac429fe948aba417e0ec176357649273fa64e4cebac`;
+PR #30's routed-plus-borrowed-input profile remains
+`gm-plan:v1:sha-256:4794c79ec48c0ba790d9e356c07c317fa58cc217431e17799b747ba792bfbf8e`.
+Both comparisons compiled successfully before and after; the new artifact bytes
+and the namespace gate, rather than a changed plan digest, establish this correction.

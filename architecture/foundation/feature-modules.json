@@ -158,10 +158,12 @@
       "fixtures/powersync-node/template.test.ts",
       "fixtures/powersync-node/mixed-queue.test.ts",
       "fixtures/powersync-node/lmu.test.ts",
-      "fixtures/powersync-node/gm-contract-consumer.assertions.ts"
+      "fixtures/powersync-node/gm-contract-consumer.assertions.ts",
+      "fixtures/powersync-node/gm-namespaces.assertions.ts"
     ],
     "runtime": "trusted finite TEST Host; independent portable SDK; no dynamic admission claim",
     "checks": [
+      "pnpm build",
       "pnpm architecture:check",
       "pnpm test:packed",
       "pnpm test:packed:services",

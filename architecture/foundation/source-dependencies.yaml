@@ -230,6 +230,7 @@
           "playwright",
           "live-module-updates",
           "@get-modular/resources",
+          "@get-modular/conformance",
           "@journeyapps/wa-sqlite",
           "vite-plugin-pwa",
           "workbox-window",
