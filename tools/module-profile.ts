@@ -76,11 +76,12 @@ function module(value: unknown) {
  */
 export function checkCmsCommands(value: unknown, checks: readonly string[]): void {
   const scripts = record(value);
-  const required = ["architecture:check", "test:packed", "test:packed:services", "format:check", "check"];
+  const required = ["build", "architecture:check", "test:packed", "test:packed:services", "format:check", "check"];
   for (const command of required) {
     assert.ok(checks.includes("pnpm " + command), "missing CMS command: " + command);
   }
   const routes: Readonly<Record<string, string>> = {
+    "build": "stack-toolchain compile --project packages/sync-contracts/tsconfig.build.json && stack-toolchain compile --project packages/sync-foundation/tsconfig.build.json && node tools/embed-contract-types.ts && node fixtures/powersync-node/gm-namespaces.assertions.ts",
     "architecture:check": "node tools/check-feature-modules.ts",
     "test:packed": "node tools/check-packed.ts",
     "test:packed:services": "node tools/check-packed.ts --services",

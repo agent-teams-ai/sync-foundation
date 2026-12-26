@@ -5,7 +5,7 @@ import { PowerSyncConnectorContract, PowerSyncHostContract } from "./command-upl
 export const declaration = declareModule({
   moduleId: "sync-foundation/command-upload",
   implementationId: "sync-foundation/powersync-upload",
-  owner: { authority: "agent-teams-sync-foundation", path: ["command-upload"] },
+  owner: { authority: "sync-foundation", path: ["command-upload"] },
   provides: [PowerSyncConnectorContract.provide()],
   slots: [],
 });
@@ -14,7 +14,7 @@ export const declaration = declareModule({
 export const routedDeclaration = declareModule({
   moduleId: "sync-foundation/command-upload",
   implementationId: "sync-foundation/powersync-upload-input",
-  owner: { authority: "agent-teams-sync-foundation", path: ["command-upload"] },
+  owner: { authority: "sync-foundation", path: ["command-upload"] },
   provides: [PowerSyncConnectorContract.provide()],
   slots: [PowerSyncHostContract.slot("host", required())],
 });

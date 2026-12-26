@@ -194,6 +194,9 @@ importers:
       '@get-modular/assembly':
         specifier: 'catalog:'
         version: 0.8.0
+      '@get-modular/conformance':
+        specifier: 'catalog:'
+        version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
       '@get-modular/core':
         specifier: 'catalog:'
         version: 0.8.0

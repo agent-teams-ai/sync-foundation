@@ -1,15 +1,26 @@
 {
   "schemaVersion": 1,
-  "censusRoots": ["fixtures", "packages"],
+  "censusRoots": [
+    "fixtures",
+    "packages"
+  ],
   "packageRoots": [
     ".",
     "fixtures/powersync-node",
     "packages/sync-contracts",
     "packages/sync-foundation"
   ],
-  "sourceRoots": ["packages/sync-contracts/src", "packages/sync-foundation/src"],
-  "testRoots": ["fixtures/powersync-node", "packages/sync-foundation/tests"],
-  "excludedRoots": ["tools"],
+  "sourceRoots": [
+    "packages/sync-contracts/src",
+    "packages/sync-foundation/src"
+  ],
+  "testRoots": [
+    "fixtures/powersync-node",
+    "packages/sync-foundation/tests"
+  ],
+  "excludedRoots": [
+    "tools"
+  ],
   "toolingFiles": [
     "tools/check-feature-modules.ts",
     "tools/check-notes-example.ts",
@@ -27,7 +38,7 @@
   "derivedFrom": [
     {
       "path": "architecture/foundation/feature-modules.json",
-      "sha256": "1a6f37472aea0a0978b8a87ed8a960ad57aff212117b00de461b6392872f596f"
+      "sha256": "06dd4993d4cf5a3c6eeb3e8c6c8e470fd2dca3cdabddc21bb92da33bb786594e"
     },
     {
       "path": "architecture/foundation/quality-source-coverage.yaml",
