@@ -1161,7 +1161,8 @@ capability id, at any revision (Core still rejects a revision mismatch as
 `assembly.prepare.core-rejected`). Any other slot without a row (`optional`,
 `many`, or `required` with zero or several candidates) fails with
 `assembly.prepare.unresolved-binding` before any factory runs; `error.cause` lists
-every such slot with its candidates and the `groupPath` of its consumer. An
+every such slot with its candidates and the `groupPath` of its consumer within
+the diagnostic allocation ceiling below. An
 `optional` slot always needs a row: `[]` or one provider. Completion does not
 depend on the order or the nesting of `modules`, `roots` or `inputs`. A `"prepared"` result also carries the compiled
 `composition`. Give exactly one of `composition` and `profileId`.
@@ -1218,6 +1219,14 @@ has at most 128 UTF-8 bytes. Root and input aliases are each bounded to 128 UTF-
 entries. Validate alias own-key counts too. These are structural allocation
 ceilings, not another graph engine. No private Core imports. Changes to supported
 Core require rechecking this table against its successful-plan envelope.
+
+Profile completion also bounds the aggregate number of provider references in
+distinct candidate snapshots to 262144, including self-excluding snapshots.
+Repeated slot references to one snapshot do not consume this budget again.
+Exceeding this diagnostic allocation ceiling returns `assembly.prepare.limit`
+before Core or factories, without a partial unresolved-binding list. Explicit
+rows remain governed by the existing carrier limits and do not materialize
+self-excluding diagnostic lists for those slots.
 
 The selected-entry ceiling includes module entries and borrowed input entries
 together. Check it before collecting their metadata or completing a profile.

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { assemblyFor, declareModule, implement } from "@get-modular/assembly";
 import { required } from "@get-modular/core";
+import { scoped } from "@get-modular/resources";
 import { PowerSyncDatabase, Schema, Table, column } from "@powersync/node";
 import { createPowerSyncEntry, createPowerSyncGroup, PowerSyncConnectorContract } from "@agent-teams/sync-foundation/get-modular";
 import { PowerSyncConnectorContract as InertConnectorContract } from "@agent-teams/sync-foundation/get-modular/contracts";
@@ -71,6 +72,73 @@ function createAuthority() {
   };
   return { authority, published };
 }
+
+await test("LMU 0.4.0 close waits for pending public Sync construction without closing borrowed state", { timeout: 30_000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-pending-construction-"));
+  const database = new PowerSyncDatabase({ schema: templateSchema,
+    database: { dbFilename: join(root, "client.sqlite"), implementation: { type: "better-sqlite3" } } });
+  const entered = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const signals = new Map<string, AbortSignal>();
+  const ownerSignals = new Map<string, AbortSignal>();
+  const released: string[] = [];
+  const { authority } = createAuthority();
+  const preparation = createSyncPreparation(database, (description, ownerResources) => {
+    const generation = description.generationId;
+    ownerSignals.set(generation, ownerResources.signal);
+    const declaration = declareModule({ moduleId: "sync-foundation/pending-test",
+      implementationId: "sync-foundation/pending-test/connector",
+      owner: { authority: "sync-foundation", path: ["pending-test"] },
+      provides: [PowerSyncConnectorContract.provide()], slots: [] });
+    return implement<SyncCapabilities>()(declaration, scoped(declaration.implementationId, async (_dependencies, { signal, resources }) => {
+      signals.set(generation, signal);
+      const file = await resources.setup({ name: "connector-owner",
+        setup: () => open(join(root, generation + ".txt"), "w+"),
+        async cleanup(value) { await value.close(); released.push(generation); },
+      });
+      if (generation === "B") { entered.resolve(); await finish.promise; }
+      await file.stat();
+      const connector = { fetchCredentials: async () => null, uploadData: () => Promise.resolve() };
+      return { instance: connector, capabilities: { [PowerSyncConnectorContract.id]: connector } };
+    }));
+  });
+  const initial = preparation.open({ domainId, baseline: authority.read(), request: { attemptId: "initial", candidate: candidate("A") } });
+  let runtime: UpdateRuntime<readonly [SyncOperation], SyncOperationResult> | undefined;
+  try {
+    await database.init();
+    await database.execute("INSERT INTO template_drafts(id, label, revision) VALUES ('pending', 'borrowed', 1)");
+    const prepared = await initial.prepare();
+    runtime = createUpdateRuntime({ domainId, authority, preparation,
+      initial: { candidate: candidate("A"), invoke: prepared.invoke, release: initial.close },
+      compatibility: { check: () => ({ status: "compatible" }) },
+      limits: { maxAttempts: 2, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 2 },
+    });
+    const result = runtime.startUpdate({ attemptId: "pending", candidate: candidate("B") });
+    assert.equal(result.status, "started");
+    await entered.promise;
+    const signal = signals.get("B");
+    assert.ok(signal);
+    assert.equal(signal, ownerSignals.get("B"), "GM receives the captured native owner signal");
+    const closing = runtime.close();
+    assert.equal(runtime.inspect().ownershipReleased, false);
+    assert.equal(result.handle.inspect().preparation.status, "pending");
+    assert.equal(signal.aborted, false, "current LMU waits; close does not cancel pending preparation");
+    assert.equal(released.includes("B"), false);
+    finish.resolve();
+    const outcome = await result.handle.completion;
+    assert.equal(outcome.preparation.status, "failed");
+    assert.equal(outcome.publication.status, "not-requested");
+    assert.equal((await closing).complete, true);
+    assert.equal(signal.aborted, true);
+    assert.equal(released.filter((generation) => generation === "B").length, 1);
+    assert.deepEqual(await database.getAll("SELECT label, revision FROM template_drafts"), [{ label: "borrowed", revision: 1 }]);
+  } finally {
+    finish.resolve();
+    if (runtime === undefined) { await initial.close(); } else { await runtime.close(); }
+    await database.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 function createUploadPreparation(owner: DatabaseSync, database: PowerSyncDatabase, authority: UpdateAuthority) {
   const entered = Promise.withResolvers<void>();

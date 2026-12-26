@@ -50,3 +50,39 @@ Initial sizing: 250–500 production/tooling LOC plus 250–500 tests and
 architecture/profile/docs; complexity 8/10, reliability target 9/10,
 confidence 7/10 before actual CI. Broader template tooling/Docs migration
 must be reviewed against the real Sync fixture graph, not copied blindly.
+
+## Construction signal review — 26 December 2026
+
+The current CMS pin moves from `0a7d5ed2b0a95d517ffcd3dac94373d1164a5f64`
+to `053f0577e363ffce7dfd0375d5aefe8824ab6ec5`, retaining complete upstream bytes
+with SHA-256 `10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`.
+Its reviewed delta bounds aggregate unresolved-binding diagnostic candidates;
+construction and cleanup semantics are unchanged. The native profile and origin
+move together; the source gate continues to verify their identity and bytes.
+This does not qualify registry Assembly 0.8.0 at the newly documented diagnostic
+ceiling; that source-versus-registry qualification remains with the GM provider.
+The single selected connector stays far below the ceiling. Consumer pin review
+and this bounded execution are not a claim about the package's upper bound.
+
+`createSyncPreparation` passes its captured native `resources.signal` to Assembly
+construction. The real pending-factory fixture checks the signal identity,
+retains a native file until settlement and keeps the borrowed SQLite database
+usable after LMU cleanup. LMU 0.4.0 closes ingress and waits for preparation; it
+does not request cancellation of a running factory. This test records the
+selected dependency's behavior and must be revised with a qualified successor.
+Calling custody `close()` before the factory settles would violate the CMS, not
+prove cooperative shutdown. Pending construction cancellation remains unqualified.
+
+The reusable mechanism belongs to LMU: a stop request and construction-only
+signal must reach pending preparation while physical Resources cleanup remains
+after settlement. A shared consumer wrapper would duplicate lifetime policy for
+two one-argument changes. Native `@get-modular/effect` was considered: typed
+failure, native interruption and scoped acquisition benefit a native Effect Host,
+but adopting it under this Promise/Resources port would need an explicitly
+qualified LMU seam. Keep the existing single native owner and the portable
+contract independent of the executor. LMU already owns generation retention;
+this adapter needs no second lifecycle-kernel owner.
+
+Sync PR #30 changes the unpublished loader to return a selected entry and Host
+ports. Its pending integration must carry this run signal into that same shared
+root; this main-based correction does not replace or silently merge that work.
