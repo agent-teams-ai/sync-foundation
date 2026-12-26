@@ -75,15 +75,17 @@ function module(value: unknown) {
  */
 export function checkCmsCommands(value: unknown, checks: readonly string[]): void {
   const scripts = record(value);
-  const required = ["architecture:check", "test:packed", "test:packed:services", "check"];
+  const required = ["build", "architecture:check", "test:packed", "test:packed:services", "check"];
   for (const command of required) {
     assert.ok(checks.includes("pnpm " + command), "missing CMS command: " + command);
   }
   const routes: Readonly<Record<string, string>> = {
+    "build": "stack-toolchain compile --project packages/sync-contracts/tsconfig.build.json && stack-toolchain compile --project packages/sync-foundation/tsconfig.build.json && node tools/embed-contract-types.ts && node fixtures/powersync-node/gm-namespaces.assertions.ts",
     "architecture:check": "node tools/check-feature-modules.ts",
     "test:packed": "node tools/check-packed.ts",
     "test:packed:services": "node tools/check-packed.ts --services",
     "sdk:check": "pnpm check",
+    "check:fast": "pnpm build && pnpm check:static",
     "check:static": "pnpm toolchain:doctor && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry && pnpm architecture:check && pnpm quality:coverage:scope && pnpm typecheck && pnpm lint:typed && pnpm quality:coverage && pnpm foundation:check",
     "check": "pnpm build && pnpm check:static && pnpm test:process && pnpm test && pnpm test:packed:services && pnpm test:example && pnpm test:release && pnpm test:release-workflow",
   };

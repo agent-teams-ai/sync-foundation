@@ -42,7 +42,7 @@ export function createSyncPreparation(
     if (plan.status !== "prepared") {
       throw new Error("Sync generation composition refused", { cause: plan });
     }
-    const built = await plan.prepared.run({ scope: resources });
+    const built = await plan.prepared.run({ signal: resources.signal, scope: resources });
     if (built.status !== "succeeded") {
       throw new Error("Sync generation activation failed", { cause: built });
     }
