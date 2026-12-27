@@ -1,5 +1,7 @@
 import { UpdateType } from "@powersync/common";
 import type { CommonPowerSyncDatabase } from "@powersync/common";
+import { settleRoute } from "@agent-teams/sync-contracts/powersync";
+import type { PowerSyncCommandRoute } from "@agent-teams/sync-contracts/powersync";
 import { settleUpload } from "../application/use-cases/settle-upload.js";
 import { UnsupportedCommandTransactionError } from "./unsupported-command-transaction.js";
 
@@ -14,32 +16,24 @@ export interface PowerSyncUploadOptions<Command, Receipt> {
   ) => Promise<void>;
 }
 
-const settleRoute = Symbol("PowerSync command route");
-
-/** Opaque typed owner binding; construct with createPowerSyncCommandRoute. */
-export interface PowerSyncCommandRoute {
-  readonly table: string;
-  readonly [settleRoute]: (
-    database: CommonPowerSyncDatabase,
-    requestId: string,
-    payload: unknown,
-    complete: () => Promise<void>,
-  ) => Promise<void>;
-}
+export type { PowerSyncCommandRoute } from "@agent-teams/sync-contracts/powersync";
 
 /** Capture one typed owner without erasing the relationship between command and receipt. */
 export function createPowerSyncCommandRoute<Command, Receipt>(
   options: PowerSyncUploadOptions<Command, Receipt>,
 ): PowerSyncCommandRoute {
+  const decode = options.decode.bind(options);
+  const submit = options.submit.bind(options);
+  const persistReceipt = options.persistReceipt.bind(options);
   return Object.freeze({
     table: options.table,
     async [settleRoute](database, requestId, payload, complete) {
-      const command = options.decode(requestId, payload);
+      const command = decode(requestId, payload);
       await settleUpload(
         { command, complete },
         {
-          submit: (value) => options.submit(value),
-          persistReceipt: (value, receipt) => options.persistReceipt(database, value, receipt),
+          submit,
+          persistReceipt: (value, receipt) => persistReceipt(database, value, receipt),
         },
       );
     },

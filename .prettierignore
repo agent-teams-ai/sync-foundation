@@ -1,0 +1,13 @@
+# Immutable release-qualification evidence from 2026-11-29.
+# Format active source/configuration normally; these exact historical bytes
+# are retained as evidence, not authoring inputs.
+/docs/release/preflight-20261129/dependency-licenses.json
+/docs/release/preflight-20261129/package-manifest.proposed.json
+/docs/release/preflight-20261129/release-checks-execution.json
+/docs/release/preflight-20261129/shipped-files.json
+/docs/release/preflight-20261129/sources.json
+
+# Exact platform-specific npm locks recovered from trusted native CI 49449925410.
+# Preserve their reviewed byte digests; both are verified before and after npm ci.
+/tools/qualification/native-service-locks/windows.package-lock.json
+/tools/qualification/native-service-locks/macos.package-lock.json

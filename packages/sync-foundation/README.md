@@ -132,10 +132,18 @@ adopting the candidate; publication and product integration have their own gates
 
 ## Optional finite live preparation (0.4.0 candidate)
 
+For a reusable static assembly, call `prepareSyncUpload(assemblyFor<SyncHostCapabilities>())`
+from the optional GM entry, then run with `inputs: { host: { [PowerSyncHostContract.id]: options } }`.
+The stable `routedPowerSyncEntry` declares a required borrowed Host input:
+typed routes created by `createPowerSyncCommandRoute` and a credential port.
+Different runs supply different owner ports; the prepared graph holds neither.
+The older option-bound groups remain the published 0.3.0 fixed-host compatibility route.
+
 The Host constructs one `createSyncPreparation(database, load)` for its sole
-admitted uploader. The loader returns an already-admitted GM connector entry,
-for example `createPowerSyncEntry(featureOptions)` or
-`createRoutedPowerSyncEntry(options)`. Provide the native LMU compatibility,
+admitted uploader. The corrected unpublished 0.4.0 loader returns a compatible
+already-admitted entry and its borrowed inputs: `{ entry: routedPowerSyncEntry, host: options }`.
+The same declared-input root constructs the selected connector in the LMU
+Resources scope. Provide the native LMU compatibility,
 authority and initial generation ports. Use the existing LMU operation handles
 and reconciliation; no SDK-owned publication/permission policy is introduced.
 
@@ -147,4 +155,14 @@ Use the exact qualified cohort (LMU 0.4.0, Resources 0.2.3, GM 0.8.0; Node
 26.12.1 in this reference). Do not pass this operation adapter as an automatic
 network reconnect mechanism. It does not qualify hot replacement of an
 already-connected PowerSync worker or arbitrary native/mobile products.
+For the connected profile, `createConnectedSyncConnector(database, runtime, readCurrentGeneration)` exposes
+one stable PowerSync callback surface backed by the finite LMU invocation port.
+A busy, refused or failed invocation throws to the existing upstream retry
+owner; it does not acknowledge the queue or start a timer. Use only the same
+borrowed database and an already-admitted Host. The synchronous generation
+reader must observe the existing canonical owner head; a delayed response
+from the old generation is refused rather than handed to the worker. The
+receiver still checks current authority. This does not revoke a token already
+issued to a network stream; token lifetime/revocation remains Host policy. The connected native qualification is a D19 candidate;
+shared browser worker and process-loss recovery require separate evidence.
 See the [D18 scope](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/plans/sync-live-composition-alignment.md).

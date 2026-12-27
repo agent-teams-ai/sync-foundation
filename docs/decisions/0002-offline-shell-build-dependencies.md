@@ -1,6 +1,14 @@
+---
+id: ADR-0002
+type: adr
+status: accepted
+owner: architecture
+summary: Select the reference offline shell build closure and scoped native patches without adding SDK runtime dependencies or replacing the cache owner.
+---
+
 # ADR-0002: Offline shell build dependencies
 
-Status: selected for the reference browser profile, 2026-11-29.
+Status: accepted for the reference browser profile (selected 2026-11-29).
 Source compatibility review is complete; executed acceptance uses the exact
 reviewed lock and the [qualification gate](../integration/qualification.md).
 This decision does not record an unexecuted browser or security PASS.
@@ -131,3 +139,5 @@ compilation passes with the same production build and offline/update journey.
 Remove its native patch registration and regenerate the lock normally; an empty
 patch or a suppressed original check is not removal. Reassess the asset-generator
 peer when the PWA plugin no longer requires those unconditional public types.
+
+The [qualified 2026-12-13 main](https://github.com/agent-teams-ai/sync-foundation/actions/runs/49182930731) establishes the inherited browser/offline build profile. Later dependency or source changes require their own frozen-lock and installed-runtime evidence.

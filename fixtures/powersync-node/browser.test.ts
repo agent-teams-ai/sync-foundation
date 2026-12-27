@@ -1,3 +1,4 @@
+import { browserLiveJourney } from "./browser-live.test-support.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -466,3 +467,5 @@ await test("bounded recovery Host preserves original work and explicit recovery 
 
 await test("two tabs share durable admission, native retry and provider lifetime",
   { timeout: 600_000 }, browserMultiTabJourney);
+
+await test("real Chromium shared worker continues through live connector publication", { timeout: 600_000 }, browserLiveJourney);

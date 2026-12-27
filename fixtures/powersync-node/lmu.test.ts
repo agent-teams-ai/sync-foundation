@@ -8,70 +8,26 @@ import { test } from "node:test";
 import { assemblyFor, declareModule, implement } from "@get-modular/assembly";
 import { required } from "@get-modular/core";
 import { scoped } from "@get-modular/resources";
+import type { PowerSyncBackendConnector } from "@powersync/common";
 import { PowerSyncDatabase, Schema, Table, column } from "@powersync/node";
-import { createPowerSyncEntry, createPowerSyncGroup, PowerSyncConnectorContract } from "@agent-teams/sync-foundation/get-modular";
-import { PowerSyncConnectorContract as InertConnectorContract } from "@agent-teams/sync-foundation/get-modular/contracts";
+import { createPowerSyncGroup, PowerSyncConnectorContract, PowerSyncHostContract, routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
+import { createPowerSyncCommandRoute, createRoutedPowerSyncConnector } from "@agent-teams/sync-foundation/powersync";
+import { PowerSyncConnectorContract as InertConnectorContract, PowerSyncHostContract as InertHostContract } from "@agent-teams/sync-foundation/get-modular/contracts";
 import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
 import type { SyncOperation, SyncOperationResult } from "@agent-teams/sync-foundation/live";
 import { createTemplateAuthoring } from "./templates-client.ts";
 import { createTemplateOwner, initializeTemplateOwner } from "./templates-owner.ts";
 import { templateSchema, templateUploadOptions } from "./templates-sync.ts";
-import type { SyncCapabilities } from "@agent-teams/sync-foundation/get-modular";
+import type { SyncCapabilities, SyncHostCapabilities } from "@agent-teams/sync-foundation/get-modular";
 import { createUpdateRuntime } from "live-module-updates";
 import type {
-  CandidateDescription, Head, PublicationReceipt, PublicationRequest,
   UpdateAuthority, UpdateHandle, UpdateRuntime,
 } from "live-module-updates";
 import { createResourcesPreparation } from "live-module-updates/resources";
+import { candidate, createAuthority, domainId, openSyncTestRuntime } from "./lmu.test-support.ts";
 
 type Action = "inspect" | "upload" | "hold-upload";
 type Reply = { readonly generation: string; readonly status: "ready" | "busy" | "uploaded" };
-
-function candidate(generationId: string, revision = "1"): CandidateDescription {
-  return {
-    generationId, closureId: `fixture/sync-upload/${generationId}`,
-    contract: { id: "fixture/sync-upload", revision }, profile: "cooperative-operation-v1",
-  };
-}
-
-const domainId = "fixture/sync-upload";
-function binding(request: PublicationRequest) { return JSON.stringify(request); }
-
-function createAuthority() {
-  let head: Head = { generationId: "A", revision: "head/1" };
-  const receipts = new Map<string, PublicationReceipt>();
-  const published = Promise.withResolvers<void>();
-  const basis = "schema/1";
-  const authority: UpdateAuthority = {
-    read: () => ({ domainId, head: { ...head }, basis }),
-    publish(request) {
-      const previous = receipts.get(request.attemptId);
-      if (previous !== undefined) {
-        return binding(previous.request) === binding(request)
-          ? structuredClone(previous)
-          : { status: "refused", request, reason: "attempt-payload-mismatch" };
-      }
-      const previousHead = { ...head };
-      if (request.domainId !== domainId || request.basis !== basis ||
-          request.expectedHead.generationId !== head.generationId || request.expectedHead.revision !== head.revision) {
-        const receipt: PublicationReceipt = { status: "rejected", request: structuredClone(request), previousHead, reason: "stale-basis" };
-        receipts.set(request.attemptId, receipt);
-        return structuredClone(receipt);
-      }
-      head = { generationId: request.candidate.generationId, revision: `head/${request.attemptId}` };
-      receipts.set(request.attemptId, { status: "committed", request: structuredClone(request), previousHead, head: { ...head } });
-      published.resolve();
-      return { status: "unknown" }; // The committed publication acknowledgement is deliberately lost.
-    },
-    lookup(request) {
-      const receipt = receipts.get(request.attemptId);
-      return receipt !== undefined && binding(receipt.request) === binding(request)
-        ? { status: "known", receipt: structuredClone(receipt) }
-        : { status: "unknown" };
-    },
-  };
-  return { authority, published };
-}
 
 await test("LMU 0.4.0 close waits for pending public Sync construction without closing borrowed state", { timeout: 30_000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), "sync-pending-construction-"));
@@ -86,11 +42,8 @@ await test("LMU 0.4.0 close waits for pending public Sync construction without c
   const preparation = createSyncPreparation(database, (description, ownerResources) => {
     const generation = description.generationId;
     ownerSignals.set(generation, ownerResources.signal);
-    const declaration = declareModule({ moduleId: "sync-foundation/pending-test",
-      implementationId: "sync-foundation/pending-test/connector",
-      owner: { authority: "sync-foundation", path: ["pending-test"] },
-      provides: [PowerSyncConnectorContract.provide()], slots: [] });
-    return implement<SyncCapabilities>()(declaration, scoped(declaration.implementationId, async (_dependencies, { signal, resources }) => {
+    const declaration = routedPowerSyncEntry.declaration;
+    const entry = implement<SyncHostCapabilities>()(declaration, scoped(declaration.implementationId, async ({ host }, { signal, resources }) => {
       signals.set(generation, signal);
       const file = await resources.setup({ name: "connector-owner",
         setup: () => open(join(root, generation + ".txt"), "w+"),
@@ -98,9 +51,10 @@ await test("LMU 0.4.0 close waits for pending public Sync construction without c
       });
       if (generation === "B") { entered.resolve(); await finish.promise; }
       await file.stat();
-      const connector = { fetchCredentials: async () => null, uploadData: () => Promise.resolve() };
+      const connector: PowerSyncBackendConnector = { fetchCredentials: host.fetchCredentials, uploadData: () => Promise.resolve() };
       return { instance: connector, capabilities: { [PowerSyncConnectorContract.id]: connector } };
     }));
+    return { entry, host: { routes: [], fetchCredentials: async () => null } };
   });
   const initial = preparation.open({ domainId, baseline: authority.read(), request: { attemptId: "initial", candidate: candidate("A") } });
   let runtime: UpdateRuntime<readonly [SyncOperation], SyncOperationResult> | undefined;
@@ -329,6 +283,7 @@ await test("packed LMU replaces a GM upload host while one durable queue and pen
 
 await test("public live Sync preparation retains committed in-flight A and admits B through the sole native FIFO", { timeout: 120_000 }, async () => {
   assert.equal(InertConnectorContract, PowerSyncConnectorContract, "old and new public paths share one descriptor identity");
+  assert.equal(InertHostContract, PowerSyncHostContract);
   const root = await mkdtemp(join(tmpdir(), "sync-public-live-"));
   const owner = new DatabaseSync(join(root, "owner.sqlite"));
   initializeTemplateOwner(owner);
@@ -343,6 +298,12 @@ await test("public live Sync preparation retains committed in-flight A and admit
   const released: string[] = [];
   const credentialReads: string[] = [];
   let loseBReceipt = true;
+  let selectedB = 0;
+  const successorEntry = implement<SyncHostCapabilities>()(routedPowerSyncEntry.declaration, ({ host }) => {
+    selectedB++;
+    const connector = createRoutedPowerSyncConnector(host);
+    return Promise.resolve({ instance: connector, capabilities: { [PowerSyncConnectorContract.id]: connector } });
+  });
   let runtime: UpdateRuntime<readonly [SyncOperation], SyncOperationResult> | undefined;
   let update: UpdateHandle | undefined;
   const preparation = createSyncPreparation(database, async (description, resources) => {
@@ -356,28 +317,35 @@ await test("public live Sync preparation retains committed in-flight A and admit
     opened.push(generation);
     await file.writeFile(generation);
     if (generation === "broken") { throw new Error("Admitted test provider failed during preparation"); }
-    return createPowerSyncEntry({
-      ...templateUploadOptions(async (command) => {
-        // Real effect admission is owned by the receiver, not the LMU lease.
-        assert.equal(authority.read().head.generationId, generation);
-        const result = await submit(command);
-        if (generation === "A") {
-          entered.resolve();
-          await resume.promise;
-        } else if (loseBReceipt) {
-          loseBReceipt = false;
-          throw new Error("fixture-lost-B-receipt");
-        }
-        return result;
-      }),
-      async fetchCredentials() {
-        const bytes = Buffer.alloc(generation.length);
-        await file.read(bytes, 0, bytes.length, 0);
-        assert.equal(bytes.toString(), generation, "use the actual original generation resource");
-        credentialReads.push(generation);
-        return null;
+    async function verifyResource() {
+      const bytes = Buffer.alloc(generation.length);
+      await file.read(bytes, 0, bytes.length, 0);
+      assert.equal(bytes.toString(), generation, "use the actual original generation resource");
+    }
+    return {
+      entry: generation === "A" ? routedPowerSyncEntry : successorEntry,
+      host: {
+        routes: [createPowerSyncCommandRoute(templateUploadOptions(async (command) => {
+          // Real effect admission is owned by the receiver, not the LMU lease.
+          assert.equal(authority.read().head.generationId, generation);
+          const result = await submit(command);
+          if (generation === "A") {
+            entered.resolve();
+            await resume.promise;
+            await verifyResource();
+          } else if (loseBReceipt) {
+            loseBReceipt = false;
+            throw new Error("fixture-lost-B-receipt");
+          }
+          return result;
+        }))],
+        async fetchCredentials() {
+          await verifyResource();
+          credentialReads.push(generation);
+          return null;
+        },
       },
-    });
+    };
   });
   try {
     await database.init();
@@ -385,17 +353,7 @@ await test("public live Sync preparation retains committed in-flight A and admit
     const original = await authoring.createFromDraft(1);
     assert.equal(original.kind, "admitted");
     assert.equal((await authoring.saveName("Newer retained edit", 1)).kind, "saved");
-    const baseline = authority.read();
-    const initial = preparation.open({ domainId, request: { attemptId: "initial", candidate: candidate("A") }, baseline });
-    try {
-      const prepared = await initial.prepare();
-      runtime = createUpdateRuntime({ domainId, authority, preparation,
-        initial: { candidate: candidate("A"), invoke: prepared.invoke, release: initial.close },
-        compatibility: { check: ({ candidate: proposed }) => proposed.contract.id === domainId && proposed.contract.revision === "1"
-          ? { status: "compatible" } : { status: "refused", reason: "schema-incompatible" } },
-        limits: { maxAttempts: 4, maxCandidates: 2, maxRetainedPredecessors: 2, maxActiveWork: 8 },
-      });
-    } catch (error) { await initial.close(); throw error; }
+    runtime = await openSyncTestRuntime(authority, preparation);
     const incompatible = runtime.startUpdate({ attemptId: "incompatible", candidate: candidate("C", "2") });
     assert.equal(incompatible.status, "started");
     assert.equal((await incompatible.handle.completion).planning.status, "refused");
@@ -415,6 +373,7 @@ await test("public live Sync preparation retains committed in-flight A and admit
     assert.equal((await update.reconcile()).publication.status, "committed");
     assert.deepEqual(await runtime.invoke("fetch-credentials"), { status: "returned", generationId: "B", value: { kind: "credentials", credentials: null } });
     assert.deepEqual(credentialReads, ["B"]);
+    assert.equal(selectedB, 1, "the selected B entry, not the default entry, was constructed");
     assert.deepEqual(await runtime.invoke("upload"), { status: "returned", generationId: "B", value: { kind: "busy" } });
     assert.ok(await database.getNextCrudTransaction());
     assert.deepEqual(released, ["broken"], "A still owns its in-flight operation after B is useful");

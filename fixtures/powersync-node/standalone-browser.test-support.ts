@@ -114,8 +114,25 @@ export async function ownerSnapshot(config: ReferenceAppConfig, noteId: string, 
 }
 
 export async function textIs(page: Page, id: string, text: string) {
-  await page.waitForFunction((expected) => document.getElementById(expected.id)?.textContent === expected.text,
-    { id, text }, { timeout: 60_000 });
+  try {
+    await page.waitForFunction((expected) => document.getElementById(expected.id)?.textContent === expected.text,
+      { id, text }, { timeout: 60_000 });
+  } catch (failure) {
+    // Report state without dumping localStorage, request headers, bearer or
+    // actual draft text. Distinguish scope opening from an observation timeout.
+    const state = await page.evaluate((elementId) => ({
+      element: elementId,
+      present: document.getElementById(elementId) !== null,
+      empty: (document.getElementById(elementId)?.textContent ?? "").length === 0,
+      placeholder: document.getElementById(elementId)?.textContent === "—",
+      offline: document.getElementById("offline-status")?.textContent,
+      connection: document.getElementById("connection-status")?.textContent,
+      busy: document.body.getAttribute("aria-busy"),
+      controlled: navigator.serviceWorker.controller !== null,
+      online: navigator.onLine,
+    }), id).catch(() => ({ element: id, pageUnavailable: true }));
+    throw new Error("Standalone text witness did not settle: " + JSON.stringify(state), { cause: failure });
+  }
 }
 
 export async function openPage(context: BrowserContext, url: string, errors: string[], commands: string[]) {

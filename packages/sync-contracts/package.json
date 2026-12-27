@@ -2,12 +2,12 @@
   "name": "@agent-teams/sync-contracts",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "sideEffects": false,
   "files": [
     "dist",
     "README.md"
   ],
+  "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -16,15 +16,19 @@
     "./get-modular": {
       "types": "./dist/get-modular.d.ts",
       "import": "./dist/get-modular.js"
+    },
+    "./powersync": {
+      "types": "./dist/powersync.d.ts",
+      "import": "./dist/powersync.js"
     }
   },
-  "agentTeamsArchitecture": {
-    "role": "platform",
-    "ownerDocument": "ADR-0003"
+  "devDependencies": {
+    "@get-modular/assembly": "catalog:",
+    "@powersync/common": "catalog:"
   },
   "peerDependencies": {
-    "@get-modular/assembly": "^0.8.0",
-    "@powersync/common": "^2.5.0"
+    "@get-modular/assembly": "catalog:",
+    "@powersync/common": "catalog:"
   },
   "peerDependenciesMeta": {
     "@get-modular/assembly": {
@@ -34,8 +38,8 @@
       "optional": true
     }
   },
-  "devDependencies": {
-    "@get-modular/assembly": "0.8.0",
-    "@powersync/common": "2.5.0"
+  "agentTeamsArchitecture": {
+    "role": "platform",
+    "ownerDocument": "ADR-0003"
   }
 }
