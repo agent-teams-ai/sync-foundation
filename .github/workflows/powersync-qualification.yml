@@ -612,23 +612,24 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'native-powersync'
           $evidence = Join-Path $root 'evidence'
           New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          $fixture = Join-Path $env:GITHUB_WORKSPACE 'fixtures/powersync-node/native-service-locks'
+          Copy-Item "$fixture/windows.package.json" "$root/package.json"
+          Copy-Item "$fixture/windows.package-lock.json" "$root/package-lock.json"
           Set-Location $root
-          npm init -y
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # Retain the exact reviewed graph; mysql2 3.26.7 is a newly observed registry resolution.
-          npm pkg set overrides.mysql2=3.26.6
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npm install --save-exact --ignore-scripts --no-audit --no-fund @powersync/service-image@1.29.1
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # Same independently generated graph observed in both successful
-          # native Windows runs. Fail closed on registry resolution drift.
+          # Restore the exact successful Windows graph before accessing the registry.
+          Copy-Item package.json "$evidence/package.json"
           Copy-Item package-lock.json "$evidence/package-lock.json"
           $digest = (Get-FileHash package-lock.json -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path "$evidence/package-lock.sha256" -Value $digest
           if ($digest -ne 'c0fcfcd6dc779f11f1c7c35b33b0b15d3dc515145ffa9a7710d8f5ac5cc14c0b') { throw 'Native service graph differs from reviewed lock' }
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash package-lock.json).Hash -ne (Get-FileHash "$evidence/package-lock.json").Hash) { throw 'Frozen native service lock changed' }
+          if ((Get-FileHash package.json).Hash -ne (Get-FileHash "$evidence/package.json").Hash) { throw 'Frozen native service manifest changed' }
           npm ci --offline --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if ((Get-FileHash package-lock.json).Hash -ne (Get-FileHash "$evidence/package-lock.json").Hash) { throw 'Frozen native service lock changed' }
+          if ((Get-FileHash package.json).Hash -ne (Get-FileHash "$evidence/package.json").Hash) { throw 'Frozen native service manifest changed' }
           @'
           import assert from 'node:assert/strict';
           import { createHash } from 'node:crypto';
@@ -794,14 +795,19 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/native-powersync"
-          npm init -y
-          npm pkg set overrides.mysql2=3.26.7
-          npm install --save-exact --ignore-scripts --no-audit --no-fund @powersync/service-image@1.29.1
+          fixture="$GITHUB_WORKSPACE/fixtures/powersync-node/native-service-locks"
+          cp "$fixture/macos.package.json" package.json
+          cp "$fixture/macos.package-lock.json" package-lock.json
+          cp package.json evidence/package.json
           cp package-lock.json evidence/package-lock.json
           shasum -a 256 package-lock.json | tee evidence/package-lock.sha256
           printf '%s  %s\n' f52dbd921a31ac8b0ff702271c03343da4bc03905980178776cc28de5b423310 package-lock.json | shasum -a 256 -c
+          npm ci --ignore-scripts --no-audit --no-fund
+          cmp package-lock.json evidence/package-lock.json
+          cmp package.json evidence/package.json
           npm ci --offline --ignore-scripts --no-audit --no-fund
           cmp package-lock.json evidence/package-lock.json
+          cmp package.json evidence/package.json
           cat > verify-service.mjs <<'NODE'
           import assert from 'node:assert/strict';
           import { createHash } from 'node:crypto';

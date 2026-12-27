@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -107,4 +108,23 @@ await test("CMS qualification requires canonical accepted ADR metadata and scope
   }
   assert.throws(() => { checkCmsDecision(decision.slice(decision.indexOf("# ADR-0004:"))); },
     /missing CMS ADR frontmatter/u);
+});
+
+await test("native service fixtures retain each reviewed platform graph and matching override", async () => {
+  // Independent immutable CI artifact hashes, not values read from the workflow.
+  for (const [platform, digest, mysql2] of [
+    ["windows", "c0fcfcd6dc779f11f1c7c35b33b0b15d3dc515145ffa9a7710d8f5ac5cc14c0b", "3.26.6"],
+    ["macos", "f52dbd921a31ac8b0ff702271c03343da4bc03905980178776cc28de5b423310", "3.26.7"],
+  ] as const) {
+    const fixture = new URL("../fixtures/powersync-node/native-service-locks/", import.meta.url);
+    const lock = await readFile(new URL(platform + ".package-lock.json", fixture));
+    assert.equal(createHash("sha256").update(lock).digest("hex"), digest, platform);
+    const manifest: unknown = JSON.parse(await readFile(new URL(platform + ".package.json", fixture), "utf8"));
+    assert.ok(typeof manifest === "object" && manifest !== null && "name" in manifest &&
+      "version" in manifest && "dependencies" in manifest && "overrides" in manifest);
+    assert.equal(manifest.name, "native-powersync");
+    assert.equal(manifest.version, "1.0.0");
+    assert.deepEqual(manifest.dependencies, { "@powersync/service-image": "1.29.1" });
+    assert.deepEqual(manifest.overrides, { mysql2 });
+  }
 });
