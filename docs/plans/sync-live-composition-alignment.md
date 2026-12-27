@@ -115,3 +115,26 @@ PR #30's routed-plus-borrowed-input profile remains
 `gm-plan:v1:sha-256:4794c79ec48c0ba790d9e356c07c317fa58cc217431e17799b747ba792bfbf8e`.
 Both comparisons compiled successfully before and after; the new artifact bytes
 and the namespace gate, rather than a changed plan digest, establish this correction.
+
+## Get Modular 0.9 and LMU 0.6 review
+
+For the separate 0.5 candidate the CMS pin is
+`f9b4a0e679505540c019cfe4a518c3af19698269`, with retained whole-document
+SHA-256 `2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317`.
+ADR-0047 requires validating an explicitly scoped selection before the first
+factory. The inline Promise assembly keeps a fully pure selection callable
+without a scope. A scoped selection or a union of pure and scoped selections
+requires the Host's native Resources. The retained type probes and LMU scenario
+check admission and rejection before construction, including a foreign scope.
+The accepted ADR-0004 still defines the same feature boundary and lifetime.
+
+The native Effect adapter could supply typed failure, interruption and scoped
+acquisition for an Effect Host. This Promise entry already uses the Host's
+Resources and LMU settles its generations. Adding another executor at this
+seam would require separate interruption and cleanup evidence. Portable contracts
+stay executor-independent.
+
+The [LMU 0.6.0 release](https://github.com/agent-teams-ai/live-module-updates/actions/runs/52088063734)
+supports Resources 0.3.0. The PostgreSQL fixture pins MikroORM 7.2.14 to satisfy
+LMU's exact installed peers. Sync 0.5 remains pending full source, installed
+platform and release qualification.

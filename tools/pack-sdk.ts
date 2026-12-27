@@ -28,10 +28,10 @@ export function exactCatalogPin(lock: Record<string, unknown>, name: string): st
 // optional peer contracts. Changing a lower bound is a separate API decision.
 const publicPeerRanges = {
   "@powersync/common": "^2.5.0",
-  "@get-modular/assembly": "^0.8.0",
-  "@get-modular/core": "^0.8.0",
-  "@get-modular/resources": "^0.2.3",
-  "live-module-updates": "0.4.0",
+  "@get-modular/assembly": "^0.9.0",
+  "@get-modular/core": "^0.9.0",
+  "@get-modular/resources": "^0.3.0",
+  "live-module-updates": "0.6.0",
 };
 
 export async function packSdkArchive(destination: string): Promise<string> {

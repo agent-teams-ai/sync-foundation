@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { checkNamespaces } from "@get-modular/conformance";
 import { assemblyFor, declareModule, implement } from "@get-modular/assembly";
 import { required } from "@get-modular/core";
-import { scoped } from "@get-modular/resources";
+import { createScope, scoped } from "@get-modular/resources";
 import type { PowerSyncBackendConnector } from "@powersync/common";
 import { PowerSyncDatabase, Schema, Table, column } from "@powersync/node";
-import { createPowerSyncGroup, PowerSyncConnectorContract, PowerSyncHostContract, routedPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
+import { createPowerSyncGroup, PowerSyncConnectorContract, PowerSyncHostContract, routedPowerSyncEntry, powerSyncHostInput, prepareSyncUpload } from "@agent-teams/sync-foundation/get-modular";
 import { createPowerSyncCommandRoute, createRoutedPowerSyncConnector } from "@agent-teams/sync-foundation/powersync";
 import { PowerSyncConnectorContract as InertConnectorContract, PowerSyncHostContract as InertHostContract } from "@agent-teams/sync-foundation/get-modular/contracts";
 import { createSyncPreparation } from "@agent-teams/sync-foundation/live";
@@ -29,7 +30,7 @@ import { candidate, createAuthority, domainId, openSyncTestRuntime } from "./lmu
 type Action = "inspect" | "upload" | "hold-upload";
 type Reply = { readonly generation: string; readonly status: "ready" | "busy" | "uploaded" };
 
-await test("LMU 0.4.0 close waits for pending public Sync construction without closing borrowed state", { timeout: 30_000 }, async () => {
+await test("LMU 0.6.0 close waits for pending public Sync construction without closing borrowed state", { timeout: 30_000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), "sync-pending-construction-"));
   const database = new PowerSyncDatabase({ schema: templateSchema,
     database: { dbFilename: join(root, "client.sqlite"), implementation: { type: "better-sqlite3" } } });
@@ -43,7 +44,7 @@ await test("LMU 0.4.0 close waits for pending public Sync construction without c
     const generation = description.generationId;
     ownerSignals.set(generation, ownerResources.signal);
     const declaration = routedPowerSyncEntry.declaration;
-    const entry = implement<SyncHostCapabilities>()(declaration, scoped(declaration.implementationId, async ({ host }, { signal, resources }) => {
+    const entry = implement<SyncHostCapabilities>()(declaration, async ({ host }, { signal, resources }) => {
       signals.set(generation, signal);
       const file = await resources.setup({ name: "connector-owner",
         setup: () => open(join(root, generation + ".txt"), "w+"),
@@ -53,7 +54,7 @@ await test("LMU 0.4.0 close waits for pending public Sync construction without c
       await file.stat();
       const connector: PowerSyncBackendConnector = { fetchCredentials: host.fetchCredentials, uploadData: () => Promise.resolve() };
       return { instance: connector, capabilities: { [PowerSyncConnectorContract.id]: connector } };
-    }));
+    }, scoped);
     return { entry, host: { routes: [], fetchCredentials: async () => null } };
   });
   const initial = preparation.open({ domainId, baseline: authority.read(), request: { attemptId: "initial", candidate: candidate("A") } });
@@ -411,4 +412,46 @@ await test("public live Sync preparation retains committed in-flight A and admit
       finally { owner.close(); await rm(root, { recursive: true, force: true }); }
     }
   }
+});
+
+await test("D19 static root keeps purity and refuses missing or foreign scope before factories", async () => {
+  let credentials = 0;
+  const host = { routes: [createPowerSyncCommandRoute({ table: "commands", decode: (id: string) => id,
+    submit: async () => { throw Error("unused upload"); }, persistReceipt: async () => { throw Error("unused receipt"); } })],
+    fetchCredentials: async () => { credentials++; return null; } };
+  const inputs = { host: { [PowerSyncHostContract.id]: host } };
+  const pure = await prepareSyncUpload(assemblyFor<SyncHostCapabilities>());
+  assert.equal(pure.status, "prepared");
+  const staticallyPure = await pure.prepared.run({ inputs });
+  assert.equal(staticallyPure.status, "succeeded");
+  assert.equal(await staticallyPure.roots.connector.fetchCredentials(), null);
+  assert.equal(credentials, 1);
+  assert.deepEqual(pure.composition.plan.selections.map(row => row.implementationId).toSorted(),
+    ["sync-foundation/powersync-upload-input", "sync-foundation/upload-host/borrowed"]);
+  checkNamespaces({ namespace: "sync-foundation", declarations: [routedPowerSyncEntry.declaration, powerSyncHostInput.declaration] });
+  let factories = 0; let released = 0;
+  const resourceful = implement<SyncHostCapabilities>()(routedPowerSyncEntry.declaration, async ({ host: ports }, { resources }) => {
+    factories++;
+    await resources.setup({ name: "preflight-custody", setup: () => Promise.resolve({}), cleanup: () => { released++; } });
+    const connector = { fetchCredentials: ports.fetchCredentials, uploadData: async () => { throw Error("unused upload"); } };
+    return { instance: connector, capabilities: { [PowerSyncConnectorContract.id]: connector } };
+  }, scoped);
+  const prepared = await prepareSyncUpload(assemblyFor<SyncHostCapabilities>(), resourceful);
+  assert.equal(prepared.status, "prepared");
+  assert.equal(prepared.composition.digest, pure.composition.digest, "scope requirements do not change the D19 logical module plan");
+  const root = createScope({ name: "D19-static-root" });
+  try {
+    for (const options of [{ inputs }, { inputs, scope: { ...root.resources } }]) {
+      const result: unknown = await Reflect.apply(prepared.prepared.run, undefined, [options]);
+      assert.ok(typeof result === "object" && result !== null && "status" in result && "code" in result && "created" in result);
+      assert.equal(result.status, "failed");
+      assert.equal(result.code, "assembly.run.invalid-context");
+      assert.deepEqual(result.created, []);
+      assert.equal(factories, 0, "scope admission precedes every factory side effect");
+    }
+    const built = await prepared.prepared.run({ inputs, scope: root.resources, signal: root.resources.signal });
+    assert.equal(built.status, "succeeded");
+    assert.equal(factories, 1);
+  } finally { assert.equal((await root.control.close()).complete, true); }
+  assert.equal(released, 1);
 });

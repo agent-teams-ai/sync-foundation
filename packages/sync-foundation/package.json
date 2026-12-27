@@ -1,6 +1,6 @@
 {
   "name": "@agent-teams/sync-foundation",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": false,
   "description": "Owner-controlled command settlement with optional PowerSync and Get Modular adapters.",
   "homepage": "https://github.com/agent-teams-ai/sync-foundation#readme",

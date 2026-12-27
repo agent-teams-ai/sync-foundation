@@ -282,8 +282,8 @@ async function gmContractConsumer(root: string, archive: Archive) {
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "gm-contract-only-consumer", private: true, type: "module", packageManager: "pnpm@11.28.10",
-    dependencies: { [contracts]: "file:" + archive.path, "@get-modular/assembly": "0.8.0",
-      "@get-modular/core": "0.8.0", "@powersync/common": "2.5.0" },
+    dependencies: { [contracts]: "file:" + archive.path, "@get-modular/assembly": "0.9.0",
+      "@get-modular/core": "0.9.0", "@powersync/common": "2.5.0" },
     devDependencies: { "@types/node": "26.6.11" },
   }));
   await run(directory, ["install", "--store-dir", storePath, "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile"]);
@@ -344,10 +344,10 @@ async function sdkContractsConsumer(root: string, archive: Archive) {
   // Exact authoring pins must not narrow the admitted public compatibility contract.
   assert.deepEqual(manifest.peerDependencies, {
     "@powersync/common": "^2.5.0",
-    "@get-modular/assembly": "^0.8.0",
-    "@get-modular/core": "^0.8.0",
-    "@get-modular/resources": "^0.2.3",
-    "live-module-updates": "0.4.0",
+    "@get-modular/assembly": "^0.9.0",
+    "@get-modular/core": "^0.9.0",
+    "@get-modular/resources": "^0.3.0",
+    "live-module-updates": "0.6.0",
   });
   assert.deepEqual(manifest.peerDependenciesMeta, {
     "@powersync/common": { optional: true },

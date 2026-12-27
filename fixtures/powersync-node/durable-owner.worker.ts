@@ -197,8 +197,9 @@ async function openOwner(cleanup: (() => Promise<void>)[]) {
   cleanup.unshift(() => receiver.close());
   const database = await openClient(join(root, lostPublication ? "client-lost-publication.sqlite" : connectedCrash ? "client-connected.sqlite" : "client.sqlite"));
   cleanup.unshift(async () => { await database.close(); });
-  const session = await store.open({ domainId: scenarioDomain, incarnation: "d19-durable-1", initial: candidate("A"),
-    history: { maxAttempts: 4, maxBytes: 65536 }, lock: inheritedLock() });
+  const sessionOptions = { domainId: scenarioDomain, incarnation: "d19-durable-1", initial: candidate("A"),
+    history: { maxAttempts: 4, maxBytes: 65536 }, lock: inheritedLock() };
+  const session = first ? await store.create(sessionOptions) : await store.openExisting(sessionOptions);
   cleanup.unshift(async () => {
     assert.equal((await session.close()).complete, true);
     if (refusal !== undefined) { assert.equal(session.inspect().ownerEpoch, refusal.closedEpoch); }

@@ -25,26 +25,26 @@ catalogs:
       specifier: 2.3.0
       version: 2.3.0
     '@get-modular/assembly':
-      specifier: 0.8.0
-      version: 0.8.0
+      specifier: 0.9.0
+      version: 0.9.0
     '@get-modular/conformance':
-      specifier: 0.5.3
-      version: 0.5.3
+      specifier: 0.7.0
+      version: 0.7.0
     '@get-modular/core':
-      specifier: 0.8.0
-      version: 0.8.0
+      specifier: 0.9.0
+      version: 0.9.0
     '@get-modular/resources':
-      specifier: 0.2.3
-      version: 0.2.3
+      specifier: 0.3.0
+      version: 0.3.0
     '@journeyapps/wa-sqlite':
       specifier: 2.0.10
       version: 2.0.10
     '@mikro-orm/core':
-      specifier: 7.2.13
-      version: 7.2.13
+      specifier: 7.2.14
+      version: 7.2.14
     '@mikro-orm/postgresql':
-      specifier: 7.2.13
-      version: 7.2.13
+      specifier: 7.2.14
+      version: 7.2.14
     '@powersync/common':
       specifier: 2.5.0
       version: 2.5.0
@@ -73,8 +73,8 @@ catalogs:
       specifier: 6.2.18
       version: 6.2.18
     live-module-updates:
-      specifier: 0.4.0
-      version: 0.4.0
+      specifier: 0.6.0
+      version: 0.6.0
     pg:
       specifier: 8.23.1
       version: 8.23.1
@@ -135,7 +135,7 @@ importers:
         version: 3.1.0
       '@get-modular/conformance':
         specifier: 'catalog:'
-        version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
+        version: 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -193,25 +193,25 @@ importers:
         version: 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
       '@get-modular/assembly':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.9.0
       '@get-modular/conformance':
         specifier: 'catalog:'
-        version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
+        version: 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
       '@get-modular/core':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.9.0
       '@get-modular/resources':
         specifier: 'catalog:'
-        version: 0.2.3
+        version: 0.3.0
       '@journeyapps/wa-sqlite':
         specifier: 'catalog:'
         version: 2.0.10
       '@mikro-orm/core':
         specifier: 'catalog:'
-        version: 7.2.13
+        version: 7.2.14
       '@mikro-orm/postgresql':
         specifier: 'catalog:'
-        version: 7.2.13(@mikro-orm/core@7.2.13)
+        version: 7.2.14(@mikro-orm/core@7.2.14)
       '@powersync/web':
         specifier: 'catalog:'
         version: 2.7.0(@powersync/common@2.5.0)(@powersync/shared-internals@1.6.0(@powersync/common@2.5.0))
@@ -229,7 +229,7 @@ importers:
         version: 44.10.1
       live-module-updates:
         specifier: 'catalog:'
-        version: 0.4.0(@get-modular/resources@0.2.3)(@mikro-orm/core@7.2.13)(@mikro-orm/postgresql@7.2.13(@mikro-orm/core@7.2.13))
+        version: 0.6.0(@get-modular/resources@0.3.0)(@mikro-orm/core@7.2.14)(@mikro-orm/postgresql@7.2.14(@mikro-orm/core@7.2.14))
       node-or-bun:
         specifier: 0.3.0
         version: 0.3.0
@@ -253,7 +253,7 @@ importers:
     devDependencies:
       '@get-modular/assembly':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.9.0
       '@powersync/common':
         specifier: 'catalog:'
         version: 2.5.0
@@ -266,19 +266,19 @@ importers:
     devDependencies:
       '@get-modular/assembly':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.9.0
       '@get-modular/core':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.9.0
       '@get-modular/resources':
         specifier: 'catalog:'
-        version: 0.2.3
+        version: 0.3.0
       '@powersync/common':
         specifier: 'catalog:'
         version: 2.5.0
       live-module-updates:
         specifier: 'catalog:'
-        version: 0.4.0(@get-modular/resources@0.2.3)(@mikro-orm/core@7.2.13)(@mikro-orm/postgresql@7.2.13(@mikro-orm/core@7.2.13))
+        version: 0.6.0(@get-modular/resources@0.3.0)(@mikro-orm/core@7.2.14)(@mikro-orm/postgresql@7.2.14(@mikro-orm/core@7.2.14))
 
 packages:
 
@@ -978,24 +978,24 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@get-modular/assembly@0.8.0':
-    resolution: {integrity: sha512-UJjGxv+sXY6BzKXm+ffGAFC9gBK1CehDKQwz24LeLthUdhKT6WkZCjRPj8/Gr8XbFVx83pxdhxNtAXAdN/G5DQ==}
+  '@get-modular/assembly@0.9.0':
+    resolution: {integrity: sha512-LFjMMV6NdCcH4VqWymINdGtPYXLhsDEByyoplhkIhoxnKDgoLNDdG1LhWvMO96foEbWkF3dOrFg0UKl0OtraFg==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/conformance@0.5.3':
-    resolution: {integrity: sha512-jY4PesoXSNjQcMUkAIsVWArYzwEEujBV/5P3RHcmTvaKhnxb3O+joFZNJ4j1Opmh2yrdL1mnPnHLgAYYMhUwjA==}
+  '@get-modular/conformance@0.7.0':
+    resolution: {integrity: sha512-nS/9ssr61nTlgSuBFCKx0Y4W1tagohbbnkBDEUkvOYzRjpveiQzwrtYuU6LFGLcs7kFKCRLnYScOnryDVlHUnQ==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
     peerDependencies:
-      '@get-modular/assembly': ^0.8.0
-      '@get-modular/core': ^0.8.0
-      '@get-modular/resources': ^0.2.3
+      '@get-modular/assembly': ^0.9.0
+      '@get-modular/core': ^0.9.0
+      '@get-modular/resources': ^0.3.0
 
-  '@get-modular/core@0.8.0':
-    resolution: {integrity: sha512-c2zLxvmvSAZPtHXbURkT4LNydqVY2YGRbcoF58hc2tvNe/JzH/6cVZbpO3XEQZXJ2z4W3eBPK9vpN8U9wmXMMQ==}
+  '@get-modular/core@0.9.0':
+    resolution: {integrity: sha512-h2vQBCjA8qq9cg0NutO7+Yr5XCeV+8g7FV9x2NuCKasqwkazJVqZ5naw0PcywqUmxkCXenrygXCHIlkyFCN7pA==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/resources@0.2.3':
-    resolution: {integrity: sha512-+xIC7t81AsDIzWQRcP1qLplnJE0BmGou+6y2LkHJoDyu5lrwbDNKQyCMLC5OALfxbotJp0hdp1oN3OA5ocftZw==}
+  '@get-modular/resources@0.3.0':
+    resolution: {integrity: sha512-+iYMhlWc+BdghulCrjQDyEZKwLam2lCM9/fMOiiLq6zVNlI7AYKUx/Rw0c14Xqx8oeTkbEp7dccdp0RJniD1vA==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
   '@humanfs/core@0.19.2':
@@ -1238,8 +1238,8 @@ packages:
   '@microsoft/tsdoc@0.17.1':
     resolution: {integrity: sha512-VHyYyyoH63jFoO3shpw9Zfijk5v/9p/VrClW35z0/q6ooK7sSmxpzOkS4iZPxs3vO4XtBW4H38HRAKkAMIK7DA==}
 
-  '@mikro-orm/core@7.2.13':
-    resolution: {integrity: sha512-KvSwvt3sHVh0tmd2cxfXcDdR4zDMKZR4daInDSRftODQAmcH42lkFhsDxrnM6MWAV2lsQgGDB5pRc3vTJNbm+A==}
+  '@mikro-orm/core@7.2.14':
+    resolution: {integrity: sha512-fompiJbQlBhK0LjLUqJi1ebQu8FoG4OMK7McwWgEhtLL0k3S0tdZqAyvvDLd+OvB4izFyPUCday3eLIz6ExXFw==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
       dataloader: 2.2.3
@@ -1247,17 +1247,17 @@ packages:
       dataloader:
         optional: true
 
-  '@mikro-orm/postgresql@7.2.13':
-    resolution: {integrity: sha512-BSO860Mrzvmu7WCMNIvWFORD++Vrbn0DuCjqJVprCQyRexGBl/m9IhByAh6nodg1ZXYGq3RnguxdPlE7eZG9Lw==}
+  '@mikro-orm/postgresql@7.2.14':
+    resolution: {integrity: sha512-8CspgMS3VBJyzwesnux2Mn1dxY+ANgvGhroP2EIktAnd4jFuG2QX6JiFD87PQFXBiJN7hdnXCda+itB+V9q3oQ==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
-      '@mikro-orm/core': 7.2.13
+      '@mikro-orm/core': 7.2.14
 
-  '@mikro-orm/sql@7.2.13':
-    resolution: {integrity: sha512-xoRl9kfpH+sIdg0Zen7C9L5DMAS4jzIaSjwt26p5aJ63fZZLuQ1lHsZceZaIxw6dJ6RuWBIuVnsaFJQhLAsUcQ==}
+  '@mikro-orm/sql@7.2.14':
+    resolution: {integrity: sha512-1INnh4CsaJkcw2D8w+H0+fCHkgjjodQXiFa41y5SQ8mEdwabhTGIwS+AkF3CfggFDcnrRSEh+mCNuzxnz968Ng==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
-      '@mikro-orm/core': 7.2.13
+      '@mikro-orm/core': 7.2.14
 
   '@napi-rs/wasm-runtime@1.1.6':
     resolution: {integrity: sha512-ZLv/JdUfkvOy9eCnnBaGfiO+XimbjebAeO+MRQqD/B+FR1tnRN0tpKSJHRbE8sFfS6aqsXZ67TQjfwfsxULVbg==}
@@ -3164,13 +3164,13 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  live-module-updates@0.4.0:
-    resolution: {integrity: sha512-n4tviCqFsPwKVGVKY2Zzddo8qwxousIxhbNH2UUyCE3oh4CFht4VgkAZYr5Lgx0nANmbhc7Pr1So7Ihg8s8Vdw==}
-    engines: {node: 24.22.3 || 26.12.1}
+  live-module-updates@0.6.0:
+    resolution: {integrity: sha512-8QmFeimPNSEwrHrfwMbZJfdOEyNUyMfxQUvkFT4D7Ufz/SPmK+XSKUgAuWMUK9lvMuxoqDAbvAPt7qng+SyBQQ==}
+    engines: {node: '>=24.22.3 <25 || >=26.12.1 <27'}
     peerDependencies:
-      '@get-modular/resources': ^0.2.2
-      '@mikro-orm/core': 7.2.13
-      '@mikro-orm/postgresql': 7.2.13
+      '@get-modular/resources': ^0.2.2 || ^0.3.0
+      '@mikro-orm/core': 7.2.14
+      '@mikro-orm/postgresql': 7.2.14
     peerDependenciesMeta:
       '@get-modular/resources':
         optional: true
@@ -3426,8 +3426,8 @@ packages:
     resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
     engines: {node: '>=0.10.0'}
 
-  postgres-interval@4.1.0:
-    resolution: {integrity: sha512-nJLACcOHi2iyRuMJeW6CuIA0Dc0i1YEpRr26XDyHAfxPjYUJOFxwZjmOc5oFFctTTh/OlRAMlnlXEJvr170fJg==}
+  postgres-interval@4.1.1:
+    resolution: {integrity: sha512-5aTyRq8JEMsJ3vxIObeQVcUNmpfaDm6dL8lmhuDYqx7ZActRedLkUM/lcPn71gN6sTUy2TmZ0Itc7QI2CsS8Lg==}
     engines: {node: '>=12'}
 
   prelude-ls@1.2.1:
@@ -4890,19 +4890,19 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@get-modular/assembly@0.8.0':
+  '@get-modular/assembly@0.9.0':
     dependencies:
-      '@get-modular/core': 0.8.0
+      '@get-modular/core': 0.9.0
 
-  '@get-modular/conformance@0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)':
+  '@get-modular/conformance@0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)':
     dependencies:
-      '@get-modular/assembly': 0.8.0
-      '@get-modular/core': 0.8.0
-      '@get-modular/resources': 0.2.3
+      '@get-modular/assembly': 0.9.0
+      '@get-modular/core': 0.9.0
+      '@get-modular/resources': 0.3.0
 
-  '@get-modular/core@0.8.0': {}
+  '@get-modular/core@0.9.0': {}
 
-  '@get-modular/resources@0.2.3': {}
+  '@get-modular/resources@0.3.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -5096,25 +5096,25 @@ snapshots:
 
   '@microsoft/tsdoc@0.17.1': {}
 
-  '@mikro-orm/core@7.2.13': {}
+  '@mikro-orm/core@7.2.14': {}
 
-  '@mikro-orm/postgresql@7.2.13(@mikro-orm/core@7.2.13)':
+  '@mikro-orm/postgresql@7.2.14(@mikro-orm/core@7.2.14)':
     dependencies:
-      '@mikro-orm/core': 7.2.13
-      '@mikro-orm/sql': 7.2.13(@mikro-orm/core@7.2.13)
+      '@mikro-orm/core': 7.2.14
+      '@mikro-orm/sql': 7.2.14(@mikro-orm/core@7.2.14)
       kysely: 0.29.9
       pg: 8.23.1
       pg-connection-string: 2.14.1
       pg-cursor: 2.22.1(pg@8.23.1)
       postgres-array: 3.0.4
       postgres-date: 2.1.0
-      postgres-interval: 4.1.0
+      postgres-interval: 4.1.1
     transitivePeerDependencies:
       - pg-native
 
-  '@mikro-orm/sql@7.2.13(@mikro-orm/core@7.2.13)':
+  '@mikro-orm/sql@7.2.14(@mikro-orm/core@7.2.14)':
     dependencies:
-      '@mikro-orm/core': 7.2.13
+      '@mikro-orm/core': 7.2.14
       kysely: 0.29.9
 
   '@napi-rs/wasm-runtime@1.1.6(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':
@@ -6604,11 +6604,11 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  live-module-updates@0.4.0(@get-modular/resources@0.2.3)(@mikro-orm/core@7.2.13)(@mikro-orm/postgresql@7.2.13(@mikro-orm/core@7.2.13)):
+  live-module-updates@0.6.0(@get-modular/resources@0.3.0)(@mikro-orm/core@7.2.14)(@mikro-orm/postgresql@7.2.14(@mikro-orm/core@7.2.14)):
     optionalDependencies:
-      '@get-modular/resources': 0.2.3
-      '@mikro-orm/core': 7.2.13
-      '@mikro-orm/postgresql': 7.2.13(@mikro-orm/core@7.2.13)
+      '@get-modular/resources': 0.3.0
+      '@mikro-orm/core': 7.2.14
+      '@mikro-orm/postgresql': 7.2.14(@mikro-orm/core@7.2.14)
 
   locate-path@6.0.0:
     dependencies:
@@ -6886,7 +6886,7 @@ snapshots:
     dependencies:
       xtend: 4.0.2
 
-  postgres-interval@4.1.0: {}
+  postgres-interval@4.1.1: {}
 
   prelude-ls@1.2.1: {}
 
