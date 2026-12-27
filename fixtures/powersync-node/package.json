@@ -24,6 +24,7 @@
     "@connectrpc/connect": "catalog:",
     "@connectrpc/connect-node": "catalog:",
     "@get-modular/assembly": "catalog:",
+    "@get-modular/conformance": "catalog:",
     "@get-modular/core": "catalog:",
     "@get-modular/resources": "catalog:",
     "@journeyapps/wa-sqlite": "catalog:",
@@ -40,7 +41,6 @@
     "vite": "catalog:",
     "vite-plugin-pwa": "catalog:",
     "workbox-build": "catalog:",
-    "workbox-window": "catalog:",
-    "@get-modular/conformance": "catalog:"
+    "workbox-window": "catalog:"
   }
 }
