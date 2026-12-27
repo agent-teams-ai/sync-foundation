@@ -9,5 +9,5 @@
 
 # Exact platform-specific npm locks recovered from trusted native CI 49449925410.
 # Preserve their reviewed byte digests; both are verified before and after npm ci.
-/fixtures/powersync-node/native-service-locks/windows.package-lock.json
-/fixtures/powersync-node/native-service-locks/macos.package-lock.json
+/tools/qualification/native-service-locks/windows.package-lock.json
+/tools/qualification/native-service-locks/macos.package-lock.json

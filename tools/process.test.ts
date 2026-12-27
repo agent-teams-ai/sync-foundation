@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -111,12 +111,18 @@ await test("CMS qualification requires canonical accepted ADR metadata and scope
 });
 
 await test("native service fixtures retain each reviewed platform graph and matching override", async () => {
+  // Platform setup inputs must never enter the deliberately flat packed Host.
+  const host = new URL("../fixtures/powersync-node/", import.meta.url);
+  const unexpected = (await readdir(host, { withFileTypes: true }))
+    .filter(entry => !["node_modules", "dist", ".cache"].includes(entry.name) && !entry.isFile())
+    .map(entry => entry.name);
+  assert.deepEqual(unexpected, [], "native service fixtures must stay outside the copied Host inventory");
   // Independent immutable CI artifact hashes, not values read from the workflow.
   for (const [platform, digest, mysql2] of [
     ["windows", "c0fcfcd6dc779f11f1c7c35b33b0b15d3dc515145ffa9a7710d8f5ac5cc14c0b", "3.26.6"],
     ["macos", "f52dbd921a31ac8b0ff702271c03343da4bc03905980178776cc28de5b423310", "3.26.7"],
   ] as const) {
-    const fixture = new URL("../fixtures/powersync-node/native-service-locks/", import.meta.url);
+    const fixture = new URL("./qualification/native-service-locks/", import.meta.url);
     const lock = await readFile(new URL(platform + ".package-lock.json", fixture));
     assert.equal(createHash("sha256").update(lock).digest("hex"), digest, platform);
     const manifest: unknown = JSON.parse(await readFile(new URL(platform + ".package.json", fixture), "utf8"));

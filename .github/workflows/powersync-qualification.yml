@@ -612,7 +612,7 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'native-powersync'
           $evidence = Join-Path $root 'evidence'
           New-Item -ItemType Directory -Path $evidence -Force | Out-Null
-          $fixture = Join-Path $env:GITHUB_WORKSPACE 'fixtures/powersync-node/native-service-locks'
+          $fixture = Join-Path $env:GITHUB_WORKSPACE 'tools/qualification/native-service-locks'
           Copy-Item "$fixture/windows.package.json" "$root/package.json"
           Copy-Item "$fixture/windows.package-lock.json" "$root/package-lock.json"
           Set-Location $root
@@ -795,7 +795,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/native-powersync"
-          fixture="$GITHUB_WORKSPACE/fixtures/powersync-node/native-service-locks"
+          fixture="$GITHUB_WORKSPACE/tools/qualification/native-service-locks"
           cp "$fixture/macos.package.json" package.json
           cp "$fixture/macos.package-lock.json" package-lock.json
           cp package.json evidence/package.json
