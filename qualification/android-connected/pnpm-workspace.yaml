@@ -1,0 +1,4 @@
+patchedDependencies:
+  cross-fetch@4.1.0: patches/cross-fetch@4.1.0.patch
+
+nodeLinker: hoisted

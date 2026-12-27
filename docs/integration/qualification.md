@@ -494,3 +494,9 @@ The checker's `configured_not_qualified` result means configuration recognition.
 Central registration, managed Docs admission, required-check enforcement,
 production adoption and public release retain their separate owner requirements.
 Caller changes must follow reviewed adoption of an accepted immutable revision.
+
+## C2 native Notes input boundary
+
+The [owned Android TEST profile](../../qualification/android-connected/README.md) records the exact RN/PowerSync/native package, decoder, temporary supported typing condition and native-only declaration patch. The existing audited Notes exporter remains the single semantic source; the native materializer verifies the pinned upstream app and frozen SDK identity. Browser caller API and durable semantics remain covered by the real Notes fixture. No public SDK export/dependency manifest, module identity or accepted CMS/ADR byte changes in this correction.
+
+The Android KVM packet/hoisted layout/APK identities and bounded connected receipt are recorded in that profile. Actual native compilation and runtime are separate from Node/Browser checks. The owner limits this delivery to Android and Browser; iOS is excluded without a completed runtime claim. Historical iOS plan/evidence and existing product gates remain unchanged. Publication remains pending registry age and ordinary required release admission. The early split-only `sync-c2-portable-source.patch` evidence is superseded by the complete durable native fixture correction; it was never the full executed native dependency candidate.

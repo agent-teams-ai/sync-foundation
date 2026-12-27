@@ -1,0 +1,40 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -125,5 +125,24 @@
+     "whatwg",
+     "xhr",
+     "ajax"
+-  ]
++  ],
++  "exports": {
++    ".": {
++      "react-native": {
++        "types": "./native.d.ts",
++        "default": "./dist/react-native-ponyfill.js"
++      },
++      "types": "./index.d.ts",
++      "browser": "./dist/browser-ponyfill.js",
++      "default": "./dist/node-ponyfill.js"
++    },
++    "./polyfill": {
++      "types": "./index.d.ts",
++      "react-native": "./dist/react-native-polyfill.js",
++      "browser": "./dist/browser-polyfill.js",
++      "default": "./dist/node-polyfill.js"
++    },
++    "./dist/*": "./dist/*",
++    "./package.json": "./package.json"
++  }
+ }
+diff --git a/native.d.ts b/native.d.ts
+new file mode 100644
+--- /dev/null
++++ b/native.d.ts
+@@ -0,0 +1,6 @@
++declare const nativeFetch: typeof globalThis.fetch;
++export { nativeFetch as fetch };
++export default nativeFetch;
++export const Request: typeof globalThis.Request;
++export const Response: typeof globalThis.Response;
++export const Headers: typeof globalThis.Headers;
