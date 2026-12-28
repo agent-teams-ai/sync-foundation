@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { runTool } from "./process.ts";
 import { checkCmsCommands, checkCmsDecision } from "./module-profile.ts";
-import { committedTree, git, isolatedEnvironment, requiredFile, sourceObservation } from "./release-observation.ts";
+import { committedTree, git, inventory, isolatedEnvironment, requiredFile, sourceObservation } from "./release-observation.ts";
 
 await test("qualification commands await real completion, preserve exact env and reject nonzero exits", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "sync-process-policy-"));
@@ -132,5 +132,23 @@ await test("native service fixtures retain each reviewed platform graph and matc
     assert.equal(manifest.version, "1.0.0");
     assert.deepEqual(manifest.dependencies, { "@powersync/service-image": "1.29.1" });
     assert.deepEqual(manifest.overrides, { mysql2 });
+  }
+});
+
+await test("release inventory admits only the named Android manifest as a private non-versioned package", async () => {
+  const root = await mkdtemp(join(tmpdir(), "sync-release-inventory-"));
+  try {
+    const environment = await isolatedEnvironment(root);
+    const workspace = join(import.meta.dirname, "..");
+    const tree = (await sourceObservation(workspace, environment)).tree;
+    const path = "qualification/android-connected/package.json";
+    const android = inventory(tree).find((entry) => entry.manifestPath === path);
+    assert.ok(android);
+    assert.equal(android.classification, "private");
+    assert.equal(android.versioning, "unversioned");
+    const unexpected = new Map(tree).set("qualification/unknown/package.json", requiredFile(tree, path));
+    assert.throws(() => inventory(unexpected), /all actual source package manifests must be classified/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
