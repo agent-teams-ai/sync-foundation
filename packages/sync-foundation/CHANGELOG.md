@@ -1,5 +1,16 @@
 # @agent-teams/sync-foundation
 
+## 0.5.0 (unreleased candidate)
+
+- Target the GM 0.9/Resources 0.3 cohort and optional LMU 0.6 in a new minor.
+- Preserve the D19 `{ entry, host }` loader and logical module identities.
+- Retain NoScope for pure preparation and require native Resources for scoped
+  or union selections, with pre-factory scope refusal and type probes.
+- Refresh the native lock for the public cohort. The PostgreSQL fixture selects
+  MikroORM Core and PostgreSQL 7.2.14 for LMU's optional durable peers.
+- Retain the revised CMS and its rejecting checks. Release qualification is
+  pending.
+
 ## 0.4.0 (source candidate)
 
 ### Minor Changes

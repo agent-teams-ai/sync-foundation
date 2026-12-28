@@ -29,8 +29,9 @@ persistence and credential fetch.
 ## Installation
 
 For a source candidate use its exact source-bound qualified SDK archive. The
-0.4.0 live-composition candidate is separate from the published 0.3.0
-and 0.2.0 releases. Do not infer publication from its source manifest:
+0.5.0 forward TEST candidate targets GM 0.9 and derives from the 0.4.0 D19
+contract. It is separate from published releases. Do not infer publication
+from its source manifest:
 
 ```sh
 npm install --save-exact ./sync-foundation.tgz
@@ -55,6 +56,20 @@ It is not a runtime dependency and is not required when installing the public SD
 Install the optional `@powersync/common` peer when using the PowerSync entry;
 the Get Modular entry also requires `@get-modular/assembly`. Use versions
 compatible with the peer ranges in the package manifest.
+
+The 0.5 forward cohort uses Core/Assembly `^0.9.0`, Resources `^0.3.0` and,
+for the optional live entry, LMU `0.6.0`. Keep the 0.4 cohort for GM 0.8;
+its peer range is not extended across the new GM minor. The GM implementation
+entry exposes resource-aware preparation types, so install Resources with that
+entry even for a pure selection; it creates no Resources owner for a pure entry.
+Portable and inert contract entries retain their separate peer closures.
+
+`prepareSyncUpload` keeps a statically pure selection scope-free. A scoped entry
+or a real pure/scoped union requires the Host's native Resources facet. Pass a
+raw factory and `scoped` as the third argument to `implement`; do not pre-wrap
+it. The live loader still returns `{ entry, host }`. LMU remains the sole attempt
+owner, and the existing adapter passes that same owner's scope and signal.
+Do not erase the entry scope type or create another owner to satisfy the type.
 
 ## Public entries
 
@@ -132,10 +147,18 @@ adopting the candidate; publication and product integration have their own gates
 
 ## Optional finite live preparation (0.4.0 candidate)
 
+For a reusable static assembly, call `prepareSyncUpload(assemblyFor<SyncHostCapabilities>())`
+from the optional GM entry, then run with `inputs: { host: { [PowerSyncHostContract.id]: options } }`.
+The stable `routedPowerSyncEntry` declares a required borrowed Host input:
+typed routes created by `createPowerSyncCommandRoute` and a credential port.
+Different runs supply different owner ports; the prepared graph holds neither.
+The older option-bound groups remain the published 0.3.0 fixed-host compatibility route.
+
 The Host constructs one `createSyncPreparation(database, load)` for its sole
-admitted uploader. The loader returns an already-admitted GM connector entry,
-for example `createPowerSyncEntry(featureOptions)` or
-`createRoutedPowerSyncEntry(options)`. Provide the native LMU compatibility,
+admitted uploader. The corrected unpublished 0.4.0 loader returns a compatible
+already-admitted entry and its borrowed inputs: `{ entry: routedPowerSyncEntry, host: options }`.
+The same declared-input root constructs the selected connector in the LMU
+Resources scope. Provide the native LMU compatibility,
 authority and initial generation ports. Use the existing LMU operation handles
 and reconciliation; no SDK-owned publication/permission policy is introduced.
 
@@ -143,8 +166,19 @@ A `fetch-credentials` invocation selects the current generation. An `upload`
 invocation holds the original generation and borrowed database through actual
 completion. Concurrent upload returns `{ kind: "busy" }`; it does not complete
 or acknowledge a native queue entry. LMU, GM and Resources are optional peers.
-Use the exact qualified cohort (LMU 0.4.0, Resources 0.2.3, GM 0.8.0; Node
-26.12.1 in this reference). Do not pass this operation adapter as an automatic
+The 0.5 candidate uses LMU 0.6.0, Resources 0.3.0 and Get Modular 0.9.0 on
+Node 26.12.1 in this reference. Published 0.3.0 users follow their existing
+package guide. Do not pass this operation adapter as an automatic
 network reconnect mechanism. It does not qualify hot replacement of an
 already-connected PowerSync worker or arbitrary native/mobile products.
+For the connected profile, `createConnectedSyncConnector(database, runtime, readCurrentGeneration)` exposes
+one stable PowerSync callback surface backed by the finite LMU invocation port.
+A busy, refused or failed invocation throws to the existing upstream retry
+owner; it does not acknowledge the queue or start a timer. Use only the same
+borrowed database and an already-admitted Host. The synchronous generation
+reader must observe the existing canonical owner head; a delayed response
+from the old generation is refused rather than handed to the worker. The
+receiver still checks current authority. This does not revoke a token already
+issued to a network stream; token lifetime/revocation remains Host policy. The connected native qualification is a D19 candidate;
+shared browser worker and process-loss recovery require separate evidence.
 See the [D18 scope](https://github.com/agent-teams-ai/sync-foundation/blob/main/docs/plans/sync-live-composition-alignment.md).

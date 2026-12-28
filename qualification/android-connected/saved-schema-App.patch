@@ -1,0 +1,51 @@
+--- a/app/App.tsx
++++ b/app/App.tsx
+@@ -124,6 +124,22 @@
+     await unreachable(endpoint + "/probes/liveness");
+     must(this.access.current().kind === "allowed", "cached scope expired");
+     must(await fifo(this.db) === row.fifo, "original bytes changed after process death");
++    const savedView = await this.client.read(original.noteId);
++    if (savedView.kind === "available" && savedView.value.reason?.code === "notes.unsupported-version") {
++      const denied = await this.client.saveDraft({ noteId: original.noteId, title: "must not replace future draft", expectedDraftRevision: 2 });
++      must(denied.kind === "refused" && denied.reason.code === "notes.unsupported-version", "future schema was writable");
++      const exported = await this.client.exportDraft(original.noteId);
++      must(exported.kind === "exported", "future draft export unavailable");
++      const future: unknown = JSON.parse(exported.text);
++      const prior: unknown = JSON.parse(row.draft);
++      must(typeof future === "object" && future !== null && "sourceFormatVersion" in future &&
++        future.sourceFormatVersion === 3 && "complete" in future && future.complete === false, "future draft export discriminator");
++      must(JSON.stringify({ ...future, sourceFormatVersion: 2, complete: true }) === JSON.stringify(prior), "future draft lost recoverable fields");
++      must(await fifo(this.db) === row.fifo, "schema refusal modified original FIFO");
++      must((await this.db.getAll("SELECT id FROM receipts")).length === 0, "schema refusal fabricated receipt");
++      await this.client.close(); await this.db.close();
++      return "D19_CONNECTED_SCHEMA_REFUSED";
++    }
+     const saved = await this.client.exportDraft(original.noteId);
+     must(saved.kind === "exported" && saved.text === row.draft, "newer draft changed after process death");
+     must((await this.db.getAll("SELECT id FROM receipts")).length === 0, "offline reopen fabricated receipt");
+@@ -185,6 +201,16 @@
+         ? "_" + error.message : "";
+       throw new Error("QUEUE_" + phase + detail, { cause: error });
+     }
++  }
++  async storeFutureSchema() {
++    must(this.witness !== null && this.access.current().kind === "allowed", "known recovered scope required");
++    const row = await this.db.getOptional<{ format_version: number; revision: number }>(
++      "SELECT format_version,revision FROM note_drafts WHERE id=?", [original.noteId]);
++    must(row?.format_version === 2 && row.revision === 2, "known compatible draft required");
++    await this.db.execute("UPDATE note_drafts SET format_version=3 WHERE id=?", [original.noteId]);
++    must(await fifo(this.db) === this.witness.fifo, "schema injection changed original FIFO");
++    await this.client.close(); await this.db.close();
++    return "D19_CONNECTED_SCHEMA_STORED";
+   }
+   async reconnect(session: string) {
+     const witness = this.witness;
+@@ -279,6 +305,8 @@
+         run(value => initial ? value.authenticateInitial(input) : value.reconnect(input));
+       }} />
+     </>}
++    {status === "D19_CONNECTED_REOPEN_READY" && <Button accessibilityLabel="d19-future-schema" title="TEST future saved schema"
++      onPress={() => run(value => value.storeFutureSchema())} />}
+     {status === "D19_CONNECTED_PROJECTED" && <Button accessibilityLabel="d19-queue" title="Queue offline" onPress={() => run(value => value.queueOffline())} />}
+   </View>;
+ }

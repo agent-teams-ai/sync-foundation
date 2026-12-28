@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.c2.json",
+  "include": ["codec-check.ts"]
+}

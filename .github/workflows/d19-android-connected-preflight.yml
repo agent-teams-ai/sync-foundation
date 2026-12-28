@@ -1,0 +1,277 @@
+name: D19 Android connected native preflight
+on:
+  push:
+    branches: [qualification/d19-android-connected]
+permissions:
+  contents: read
+jobs:
+  native-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [baseline, wrong-target, saved-schema]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.12.1"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        with:
+          version: "11.28.10"
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - name: Export exact independent SDK and Notes inputs
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/android-evidence"
+          pnpm example:prepare "$RUNNER_TEMP/notes-source"
+          jq -e --arg sha "$GITHUB_SHA" '.sourceRevision == $sha and .sourceDirty == false' "$RUNNER_TEMP/notes-source/example-manifest.json"
+          cp "$RUNNER_TEMP/notes-source/example-manifest.json" "$RUNNER_TEMP/android-evidence/"
+          pnpm typecheck
+      - name: Obtain maintained native upstream app at the compatible release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: powersync-ja/powersync-js
+          ref: 770a4f652361ec59a6a155bd002b67eed07c4728
+          path: native-upstream
+          sparse-checkout: demos/react-native-barebones
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Prepare the maintained native app from audited Notes and exact frozen inputs
+        run: |
+          set -euo pipefail
+          node --test tools/prepare-android-notes.test.ts
+          node tools/prepare-android-notes.ts "$RUNNER_TEMP/notes-source" "$GITHUB_WORKSPACE/native-upstream/demos/react-native-barebones" "$RUNNER_TEMP/mobile"
+          cd "$RUNNER_TEMP/mobile"
+          cp pnpm-lock.yaml "$RUNNER_TEMP/android-evidence/pnpm-lock.yaml"
+          cp package.json "$RUNNER_TEMP/android-evidence/package.json"
+          cp pnpm-workspace.yaml "$RUNNER_TEMP/android-evidence/pnpm-workspace.yaml"
+          cp native-inputs.json "$RUNNER_TEMP/android-evidence/native-inputs.json"
+          pnpm install --frozen-lockfile --strict-peer-dependencies --ignore-scripts
+          cmp pnpm-lock.yaml "$RUNNER_TEMP/android-evidence/pnpm-lock.yaml"
+      - name: Reject browser and private imports in the actual native closure
+        run: |
+          pnpm exec node --test tools/check-android-notes.test.ts
+          node tools/check-android-notes.ts "$RUNNER_TEMP/mobile" > "$RUNNER_TEMP/android-evidence/native-source-graph.json"
+      - name: Strictly typecheck the maintained native app and its actual imported closure
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile"
+          pnpm exec tsc --version | tee "$RUNNER_TEMP/android-evidence/typescript-version.txt"
+          grep -Fx 'Version 7.0.2' "$RUNNER_TEMP/android-evidence/typescript-version.txt"
+          pnpm exec tsc --project tsconfig.c2.json
+          pnpm exec tsc --project tsconfig.codec-check.json
+          for mode in existing missing supplied; do
+            node --input-type=module -e "import('./codec-check.ts').then(({ checkNativeDecoderGuard }) => checkNativeDecoderGuard('$mode'))"
+          done
+          pnpm exec tsc --project tsconfig.c2.json --listFilesOnly > "$RUNNER_TEMP/android-evidence/native-program-files.txt"
+          if grep -E '/lib\.dom\.' "$RUNNER_TEMP/android-evidence/native-program-files.txt"; then exit 1; fi
+      - name: Verify installed native fetch request URL and no-store policy
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createRequire } from 'node:module';
+          import { writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const rootRequire = createRequire(join(process.cwd(), 'package.json'));
+          const nativeRequire = createRequire(rootRequire.resolve('react-native/package.json'));
+          const { Request } = nativeRequire('whatwg-fetch');
+          assert.equal(nativeRequire('whatwg-fetch/package.json').version, '3.6.20');
+          const url = 'http://127.0.0.1:4174/credentials';
+          const before = new Request(url, { cache: 'no-store' });
+          const after = new Request(url, { headers: { 'Cache-Control': 'no-store' } });
+          assert.match(before.url, /^http:\/\/127\.0\.0\.1:4174\/credentials\?_=[0-9]+$/u);
+          assert.equal(after.url, url);
+          assert.equal(after.headers.get('Cache-Control'), 'no-store');
+          writeFileSync(join(process.env.RUNNER_TEMP, 'android-evidence', 'fetch-route.json'), JSON.stringify({
+            version: '3.6.20', previousCacheOptionChangesRoute: true, requestHeaderPreservesRoute: true
+          }, null, 2) + '\n');
+          NODE
+      - name: Diagnose exact official Gradle plugin resolution before installing the SDK
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/android-evidence"
+          cd "$RUNNER_TEMP/mobile"
+          cp node_modules/@react-native/gradle-plugin/settings.gradle.kts "$evidence/react-native-plugin-settings.gradle.kts"
+          # Record only the official coordinates and HTTP response status. No
+          # alternative mirror, disabled TLS or substitute plugin is allowed.
+          marker=org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom
+          implementation=org/gradle/toolchains/foojay-resolver/1.0.0/foojay-resolver-1.0.0.pom
+          for repo in https://plugins.gradle.org/m2 https://repo.maven.apache.org/maven2; do
+            for item in "$marker" "$implementation"; do
+              printf '%s/%s ' "$repo" "$item"
+              curl --silent --show-error --location --proto '=https' --max-time 30 --output /dev/null --write-out '%{http_code}\n' "$repo/$item" || true
+            done
+          done | tee "$evidence/official-plugin-http-status.txt"
+          cd android
+          cp gradle/wrapper/gradle-wrapper.properties "$evidence/"
+          # The included build exposes the actual Gradle resolver failure
+          # without requiring Android platform/NDK/emulator installation.
+          ./gradlew -p ../node_modules/@react-native/gradle-plugin help --no-daemon --info --stacktrace 2>&1 | tee "$evidence/gradle-plugin-resolution.log"
+      - name: Prepare exact SDK and native emulator prerequisites
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_HOME"
+          test -e /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          java -version 2>&1 | tee "$RUNNER_TEMP/android-evidence/java.txt"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$tools/sdkmanager" ]]; then
+            tools="$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" -type f -print | sort -V | tail -n 1)"
+            tools="${tools%/sdkmanager}"
+          fi
+          test -x "$tools/sdkmanager" && test -x "$tools/avdmanager"
+          printf "%s\n" "$tools" > "$RUNNER_TEMP/android-evidence/sdkmanager-path.txt"
+          # Official SDK inventory from 49390752430 names API 37.0 with
+          # a minor-level suffix; RN 0.87 still declares compileSdk 37.
+          # Retain the exact major/minor SDK and build-tools, not a fallback.
+          "$tools/sdkmanager" --list --channel=0 > "$RUNNER_TEMP/android-evidence/sdk-available.txt"
+          grep -E 'platforms;android-37\.0[[:space:]]' "$RUNNER_TEMP/android-evidence/sdk-available.txt"
+          "$tools/sdkmanager" --channel=0 --install "platforms;android-37.0" "build-tools;37.0.0"
+          test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -s "$ANDROID_HOME/platforms/android-37.0/source.properties"
+          cp "$ANDROID_HOME/platforms/android-37.0/source.properties" "$RUNNER_TEMP/android-evidence/compile-sdk.properties"
+          "$tools/sdkmanager" --install "ndk;27.1.12297006" "system-images;android-36;google_apis;x86_64" "platform-tools" "emulator"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          "$ANDROID_HOME/platform-tools/adb" version > "$RUNNER_TEMP/android-evidence/adb-version.txt"
+          # 49398020484 verified the official emulator lacks libpulse.so.0
+          # on the minimal Ubuntu runner. Use Ubuntu's signed native package.
+          test -f /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get --yes --no-install-recommends install libpulse0
+          dpkg-query -W libpulse0 > "$RUNNER_TEMP/android-evidence/emulator-system-deps.txt"
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" > "$RUNNER_TEMP/android-evidence/emulator-ldd.txt"
+          "$ANDROID_HOME/emulator/emulator" -version > "$RUNNER_TEMP/android-evidence/emulator-version.txt" 2>&1 || { cat "$RUNNER_TEMP/android-evidence/emulator-version.txt"; exit 1; }
+          "$tools/sdkmanager" --list_installed > "$RUNNER_TEMP/android-evidence/android-sdk.txt"
+          # Keep avdmanager and emulator on one explicit, runner-owned AVD
+          # home. Do not depend on HOME changing between steps.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/d19-android-user"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/d19-avd"
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$tools/avdmanager" create avd --force --name d19-native --path "$ANDROID_AVD_HOME/d19-native.avd" --package "system-images;android-36;google_apis;x86_64"
+          test -s "$ANDROID_AVD_HOME/d19-native.ini"
+          test -s "$ANDROID_AVD_HOME/d19-native.avd/config.ini"
+          cp "$ANDROID_AVD_HOME/d19-native.ini" "$RUNNER_TEMP/android-evidence/avd.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee "$RUNNER_TEMP/android-evidence/avd-list.txt"
+          grep -qx d19-native "$RUNNER_TEMP/android-evidence/avd-list.txt"
+      - name: Build actual embedded JS release APK using upstream debug signing only
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile/android"
+          cmp gradle/wrapper/gradle-wrapper.properties "$RUNNER_TEMP/android-evidence/gradle-wrapper.properties"
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/android-evidence/gradle-build.log"
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          unzip -l "$apk" | grep -F 'assets/index.android.bundle'
+          sha256sum "$apk" > "$RUNNER_TEMP/android-evidence/apk.sha256"
+      - name: Build the separate saved-format refusal companion
+        if: matrix.scenario == 'saved-schema'
+        run: |
+          set -euo pipefail
+          sha256sum "$RUNNER_TEMP/mobile/android/app/build/outputs/apk/release/app-release.apk" > "$RUNNER_TEMP/android-evidence/baseline-apk.sha256"
+          # Apply only to a new generated TEST app; the maintained baseline stays unchanged.
+          cd "$RUNNER_TEMP"
+          git apply --check -p2 --directory=mobile "$GITHUB_WORKSPACE/qualification/android-connected/saved-schema-App.patch"
+          git apply -p2 --directory=mobile "$GITHUB_WORKSPACE/qualification/android-connected/saved-schema-App.patch"
+          cd mobile
+          pnpm exec tsc --project tsconfig.c2.json
+          sha256sum App.tsx > "$RUNNER_TEMP/android-evidence/schema-App.sha256"
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/android-evidence/schema-gradle-build.log"
+          sha256sum app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/android-evidence/schema-apk.sha256"
+          test "$(cut -d ' ' -f1 "$RUNNER_TEMP/android-evidence/baseline-apk.sha256")" != "$(cut -d ' ' -f1 "$RUNNER_TEMP/android-evidence/schema-apk.sha256")"
+      - name: Install actual APK and exercise connected owner, offline restart and native retry
+        run: |
+          set -euo pipefail
+          adb="$ANDROID_HOME/platform-tools/adb"
+          test -x "$adb"
+          test -s "$ANDROID_AVD_HOME/d19-native.ini"
+          export ANDROID_SERIAL=emulator-5554
+          timeout --kill-after=5 15 "$adb" start-server
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx d19-native
+          "$ANDROID_HOME/emulator/emulator" -avd d19-native -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/android-evidence/emulator.log" 2>&1 &
+          emulator_pid=$!
+          cleanup() {
+            if [[ -n "${PS_IMAGE:-}" && -n "${PS_CLIENT_AUTH_KEY:-}" ]]; then
+              (cd fixtures/powersync-node && timeout --kill-after=5 30 docker compose logs --tail=150 > "$RUNNER_TEMP/android-evidence/services.log") || true
+              (cd fixtures/powersync-node && timeout --kill-after=5 60 docker compose down -v) || true
+            fi
+            if timeout --kill-after=3 5 "$adb" get-state 2>/dev/null | grep -qx device; then
+              timeout --kill-after=3 10 "$adb" logcat -d -t 500 > "$RUNNER_TEMP/android-evidence/logcat.txt" 2>&1 || true
+              timeout --kill-after=3 10 "$adb" emu kill || true
+            fi
+            kill "$emulator_pid" 2>/dev/null || true
+            for attempt in $(seq 1 10); do
+              if ! kill -0 "$emulator_pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if kill -0 "$emulator_pid" 2>/dev/null; then kill -KILL "$emulator_pid" 2>/dev/null || true; fi
+            wait "$emulator_pid" 2>/dev/null || true
+            timeout --kill-after=3 10 "$adb" kill-server || true
+          }
+          trap cleanup EXIT
+          # Detect an early emulator failure instead of leaving a waiting adb
+          # process until the whole job times out.
+          ready=0
+          for attempt in $(seq 1 90); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              tail -80 "$RUNNER_TEMP/android-evidence/emulator.log"
+              exit 1
+            fi
+            if timeout --kill-after=2 4 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then tail -80 "$RUNNER_TEMP/android-evidence/emulator.log"; exit 1; fi
+          timeout --kill-after=2 5 "$adb" devices -l > "$RUNNER_TEMP/android-evidence/adb-devices.txt"
+          grep -E '^emulator-5554[[:space:]]+device([[:space:]]|$)' "$RUNNER_TEMP/android-evidence/adb-devices.txt"
+          "$adb" shell getprop ro.build.version.sdk > "$RUNNER_TEMP/android-evidence/emulator-api.txt"
+          "$adb" shell getprop ro.product.cpu.abi > "$RUNNER_TEMP/android-evidence/emulator-abi.txt"
+          test "$(tr -d '\r\n' < "$RUNNER_TEMP/android-evidence/emulator-abi.txt")" = x86_64
+          timeout --kill-after=5 90 "$adb" install "$RUNNER_TEMP/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          export SYNC_QUALIFICATION_SOURCE_SHA="$GITHUB_SHA"
+          export SYNC_QUALIFICATION_OUTPUT="$RUNNER_TEMP/android-evidence"
+          export PS_CLIENT_AUTH_KEY="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
+          echo "::add-mask::$PS_CLIENT_AUTH_KEY"
+          export PS_ENDPOINT=http://127.0.0.1:8080
+          export PS_IMAGE="$(node -p 'JSON.parse(require("node:fs").readFileSync("fixtures/powersync-node/service-pin.json", "utf8")).powersync')"
+          bash tools/pull-qualified-images.sh "$PS_IMAGE" "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"
+          (cd fixtures/powersync-node && docker compose up --pull never -d --wait --wait-timeout 90)
+          for i in $(seq 1 60); do
+            if curl --fail --silent "$PS_ENDPOINT/probes/liveness" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent "$PS_ENDPOINT/probes/liveness" >/dev/null
+          pnpm build
+          export SYNC_C2_DISPOSABLE_PROFILE=com.reactnativebarebones
+          export SYNC_C2_EXPECTED_APK_SHA256="$(sha256sum "$RUNNER_TEMP/mobile/android/app/build/outputs/apk/release/app-release.apk" | cut -d ' ' -f1)"
+          case '${{ matrix.scenario }}' in
+            baseline)
+              pnpm --filter @agent-teams/sync-powersync-qualification exec node --test android-connected.test.ts
+              test -s "$SYNC_QUALIFICATION_OUTPUT/android-connected-notes.json"
+              ;;
+            wrong-target)
+              pnpm --filter @agent-teams/sync-powersync-qualification exec node --test android-wrong-target.test.ts
+              ;;
+            saved-schema)
+              export SYNC_C2_BASELINE_APK_SHA256="$(cut -d ' ' -f1 "$RUNNER_TEMP/android-evidence/baseline-apk.sha256")"
+              pnpm --filter @agent-teams/sync-powersync-qualification exec node --test android-saved-schema.test.ts
+              ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: d19-android-connected-${{ matrix.scenario }}-${{ github.sha }}
+          path: ${{ runner.temp }}/android-evidence/
+          if-no-files-found: warn

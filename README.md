@@ -37,6 +37,7 @@ retain their own gates. Fully Local products retain their independent authority.
 | Run the standalone Notes frontend and backend | [Canonical first-app walkthrough](docs/integration/offline-client-quickstart.md) |
 | Build or extend an SDK using the required shared route | [Universal SDK adoption](docs/integration/universal-sdk.md) |
 | Run development commands through the shared process mechanism | [node-or-bun guidance](AGENTS.md#development-process-execution) |
+| Architecture decision index | [Accepted decisions](docs/decisions/README.md) |
 | Fully Local decision and its history | [ADR-0003](docs/decisions/0003-local-authority-and-sdk-engineering.md) |
 | Wire a new feature/backend and preserve ownership | [Consumer integration checklist](docs/integration/consumer-readiness.md) |
 | Understand durable authoring, visible states and recovery | [Client contracts](docs/integration/offline-client-contracts.md) |

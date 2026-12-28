@@ -26,7 +26,12 @@ export const sdkRoot = "packages/sync-foundation";
 export const contractsRoot = "packages/sync-contracts";
 export const contractsName = "@agent-teams/sync-contracts";
 export const fixtureRoot = "fixtures/powersync-node";
-export const manifestPaths = ["package.json", sdkRoot + "/package.json", contractsRoot + "/package.json", fixtureRoot + "/package.json"] as const;
+const androidRoot = "qualification/android-connected";
+const androidManifest = androidRoot + "/package.json";
+export const manifestPaths = [
+  "package.json", sdkRoot + "/package.json", contractsRoot + "/package.json", fixtureRoot + "/package.json",
+  androidManifest,
+] as const;
 export const intentId = "sync-sdk-release-qualification";
 export const intentPath = ".changeset/" + intentId + ".md";
 export const intentSummary = "Qualify the Sync Foundation SDK release and portable contract boundary.";
@@ -201,6 +206,13 @@ export function inventory(tree: CapturedTree): readonly WorkspacePackage[] {
     const before = manifest(tree, path);
     const name = string(before.semantic.name);
     const root = dirname(path);
+    if (path === androidManifest) {
+      // The disposable Android authoring fixture is outside the Changesets workspace.
+      assert.equal(name, "ReactNativeBarebones");
+      assert.equal(before.semantic.private, true);
+      assert.equal(before.semantic.version, "0.0.1");
+      return { name, root, manifestPath: path, classification: "private", versioning: "unversioned", before };
+    }
     const expected = root === "." ? "@agent-teams/sync-foundation-workspace" : root === sdkRoot ? sdkName : root === contractsRoot ? contractsName : fixtureName;
     assert.equal(name, expected);
     const publicSdk = root === sdkRoot;

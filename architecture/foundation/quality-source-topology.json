@@ -1,47 +1,37 @@
 {
   "schemaVersion": 1,
-  "censusRoots": [
-    "fixtures",
-    "packages"
-  ],
+  "censusRoots": ["fixtures", "packages"],
   "packageRoots": [
     ".",
     "fixtures/powersync-node",
-    "packages/sync-foundation",
-    "packages/sync-contracts"
+    "packages/sync-contracts",
+    "packages/sync-foundation"
   ],
-  "sourceRoots": [
-    "packages/sync-foundation/src",
-    "packages/sync-contracts/src"
-  ],
-  "testRoots": [
-    "fixtures/powersync-node",
-    "packages/sync-foundation/tests"
-  ],
-  "excludedRoots": [
-    "tools"
-  ],
+  "sourceRoots": ["packages/sync-contracts/src", "packages/sync-foundation/src"],
+  "testRoots": ["fixtures/powersync-node", "packages/sync-foundation/tests"],
+  "excludedRoots": ["tools"],
   "toolingFiles": [
     "tools/check-feature-modules.ts",
+    "tools/check-notes-example.ts",
     "tools/check-packed.ts",
     "tools/check-release.ts",
-    "tools/release-observation.ts",
     "tools/embed-contract-types.ts",
-    "tools/pack-sdk.ts",
     "tools/module-profile.ts",
-    "tools/process.ts",
-    "tools/process.test.ts",
+    "tools/pack-sdk.ts",
     "tools/prepare-notes-example.ts",
-    "tools/check-notes-example.ts"
+    "tools/process.test.ts",
+    "tools/process.ts",
+    "tools/quality-topology.ts",
+    "tools/release-observation.ts"
   ],
   "derivedFrom": [
     {
       "path": "architecture/foundation/feature-modules.json",
-      "sha256": "d206c497a6be00b78e03247df40e20502f5e666c9b9da62ef6beaf5b024a5735"
+      "sha256": "95a9db5d5f66a0e35558197bdbfe1c4ba435d63d64a8f0c8676d3b886e379693"
     },
     {
       "path": "architecture/foundation/quality-source-coverage.yaml",
-      "sha256": "73637805286f1280f99dd91d2c8afabc02adcfe86cb0c6e7ea3bba53130a0df0"
+      "sha256": "125997e023a478395ad5d2924f3924389edff33e857de9218ad6739b6530c88f"
     }
   ]
 }

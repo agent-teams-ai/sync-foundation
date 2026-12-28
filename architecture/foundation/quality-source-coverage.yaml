@@ -5,13 +5,14 @@
   "topologyPath": "architecture/foundation/quality-source-topology.json",
   "lintConfigPath": ".oxlintrc.type-aware.json",
   "toolchainConfigPath": "toolchain.config.json",
-  "scripts": {
-    "fast": "check:fast",
-    "full": "check",
-    "scope": "quality:coverage:scope",
-    "typed": "quality:coverage"
-  },
+  "scripts":
+    {
+      "fast": "check:fast",
+      "full": "check",
+      "scope": "quality:coverage:scope",
+      "typed": "quality:coverage",
+    },
   "budgetMs": 300000,
   "nativeChecks": [],
-  "assets": []
+  "assets": [],
 }

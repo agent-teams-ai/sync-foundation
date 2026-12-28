@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { checkNamespaces } from "@get-modular/conformance";
-import { createPowerSyncEntry } from "@agent-teams/sync-foundation/get-modular";
+import { createPowerSyncEntry, routedPowerSyncEntry, powerSyncHostInput } from "@agent-teams/sync-foundation/get-modular";
 
 const fixed = createPowerSyncEntry({
   table: "namespace-test",
@@ -10,9 +10,11 @@ const fixed = createPowerSyncEntry({
   fetchCredentials: async () => null,
 });
 // Explicit inventory of the SDK's actual public entries and borrowed inputs.
-const declarations = [fixed.declaration];
+const declarations = [fixed.declaration, routedPowerSyncEntry.declaration, powerSyncHostInput.declaration];
 assert.deepEqual(declarations.map(({ moduleId, implementationId }) => [moduleId, implementationId]), [
   ["sync-foundation/command-upload", "sync-foundation/powersync-upload"],
+  ["sync-foundation/command-upload", "sync-foundation/powersync-upload-input"],
+  ["sync-foundation/upload-host", "sync-foundation/upload-host/borrowed"],
 ], "Published module and implementation IDs must remain unchanged");
 checkNamespaces({ namespace: "sync-foundation", declarations });
 for (const declaration of declarations) {

@@ -4,13 +4,7 @@
     "noEmit": false,
     "outDir": "dist/desktop",
     "rootDir": ".",
-    "lib": [
-      "ES2024",
-      "DOM",
-      "DOM.Iterable"
-    ]
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
-  "files": [
-    "desktop-host.ts"
-  ]
+  "files": ["desktop-host.ts"]
 }
